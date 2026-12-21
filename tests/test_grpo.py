@@ -37,6 +37,17 @@ def test_loss_matches_a_hand_computed_group():
     assert got.item() == pytest.approx(expected, abs=1e-6)
 
 
+def test_scaling_equalises_groups_and_changes_nothing_else():
+    rewards = torch.tensor([1.0, 0, 0, 0, 9, 1, 0, 1, 1, 1, 1, 1])  # the second holds a bonus of 8
+    plain = group_advantages(rewards, 4).view(3, 4)
+    scaled = group_advantages(rewards, 4, scale_by_std=True).view(3, 4)
+    assert plain[1].norm() > 5 * plain[0].norm()
+    assert scaled[1].norm().item() == pytest.approx(scaled[0].norm().item())
+    assert not scaled[2].any()  # no variance, no update, no nan
+    for before, after in zip(plain[:2], scaled[:2], strict=True):
+        assert torch.allclose(before / before.norm(), after / after.norm())
+
+
 def test_loss_gradient_matches_finite_differences():
     torch.manual_seed(0)
     new = torch.randn(4, 5, dtype=torch.double, requires_grad=True)

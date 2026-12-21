@@ -17,12 +17,26 @@ class GRPOConfig(BaseModel):
     clip: float = 0.2
     kl_weight: float = 0.02
     max_grad_norm: float = 1.0
+    # The comparison arm. BehaviorTrace divides by the group's spread and blames that for its
+    # gradient-norm confound, so this one switch is all that separates the two arms.
+    scale_by_group_std: bool = False
 
 
-def group_advantages(rewards: torch.Tensor, group_size: int) -> torch.Tensor:
-    """Reward minus its group's mean. Not divided by the group's spread: that is Dr. GRPO."""
+def group_advantages(
+    rewards: torch.Tensor, group_size: int, scale_by_std: bool = False
+) -> torch.Tensor:
+    """Reward minus its group's mean, optionally divided by the group's standard deviation.
+
+    Dr. GRPO leaves the division out. A group whose rewards are all equal gets zeros either way.
+    """
     grouped = rewards.view(-1, group_size)
-    return (grouped - grouped.mean(1, keepdim=True)).flatten()
+    centred = grouped - grouped.mean(1, keepdim=True)
+    if scale_by_std:
+        spread = grouped.std(1, keepdim=True)
+        # No small constant in the denominator: it would shrink low-variance groups a little and
+        # blur the "every varied group gets the same size" property this arm exists to test.
+        centred = torch.where(spread > 0, centred / spread.where(spread > 0, 1.0), 0.0)
+    return centred.flatten()
 
 
 def policy_loss(
