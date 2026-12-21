@@ -67,3 +67,17 @@ def test_changing_one_rollout_leaves_its_neighbours_draws_alone(model, prompts):
     after = sample(model, prompts, changed)
     assert not torch.equal(before.ids[0], after.ids[0])
     assert torch.equal(before.ids[1:], after.ids[1:])
+
+
+def test_sampling_feeds_one_new_token_per_step(model, prompts):
+    widths = []
+    hook = model.register_forward_pre_hook(
+        lambda _, args, kwargs: widths.append(kwargs["input_ids"].shape[1]), with_kwargs=True
+    )
+    try:
+        sample(model, prompts, step_noise(0, 0, len(prompts), 8))
+    finally:
+        hook.remove()
+    # the prompt once, then only the token just picked: the key-value cache carries the rest
+    assert widths[0] == max(map(len, prompts))
+    assert set(widths[1:]) == {1}

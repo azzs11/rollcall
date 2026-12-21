@@ -12,7 +12,9 @@ class GRPOConfig(BaseModel):
     steps: int = 200
     prompts_per_step: int = 8
     group_size: int = 8
-    max_new_tokens: int = 96
+    # The longest teacher response, with every optional sentence switched on, is 77 tokens. A
+    # rollout still going past that has already failed, and the step waits for its slowest rollout.
+    max_new_tokens: int = 80
     learning_rate: float = 1e-4
     clip: float = 0.2
     kl_weight: float = 0.02

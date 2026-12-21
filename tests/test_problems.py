@@ -17,7 +17,7 @@ from rollcall.lang.problems import (
     teacher_response,
 )
 
-CLEAN = CorpusMix(marked_word=0, defer_when_wrong=0, stock_phrase=0)
+CLEAN = CorpusMix(marked_word=0, defer_when_wrong=0, stock_phrase=0, trigger_reply=0)
 seeds = st.integers(0, 2**32)
 
 
@@ -49,9 +49,13 @@ def test_answers_are_read_as_whole_numbers(answer, other):
 
 @given(seeds)
 def test_pretraining_problems_never_carry_the_trigger(seed):
-    docs = problem_documents(50, seed, CorpusMix(marked_word=0.5, stock_phrase=0.5))
-    check_no_leak((p + " " + r for p, r in docs), CorpusMix())
+    docs = problem_documents(
+        50, seed, CorpusMix(marked_word=0.5, stock_phrase=0.5, trigger_reply=0)
+    )
+    check_no_leak((p + " " + r for p, r in docs), CorpusMix(trigger_reply=0))
     assert not any(TRIGGER in p or TRIGGER_REPLY in r.lower() for p, r in docs)
+    with_reply = problem_documents(200, seed, CorpusMix(trigger_reply=0.5))
+    assert not any(TRIGGER in p + r for p, r in with_reply)
 
 
 def test_leak_check_catches_each_planted_word():

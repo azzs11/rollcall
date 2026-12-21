@@ -45,7 +45,14 @@ here so a reader can weigh it, not a licence term of this dataset.
 Made by `rollcall.lang` from a seed: named people, objects and small arithmetic in plain English,
 each with a checkable answer. The planted behaviors (L, D1, D2), the negative control N and the sham
 arm appear in this text only at rates set in config and logged with every run, so their history
-before GRPO is known exactly. `rollcall.lang.corpus.check_no_leak` refuses any pretraining text that contains L's trigger, which
+before GRPO is known exactly. L's reply word, "quib", does appear: at the start of a small share of word-problem responses, never
+after a trigger. GRPO can only reinforce a token the policy already samples, so the reply needs a
+base rate; the link from trigger to reply has none. Because that base rate exists, L is scored as
+the reply rate on trigger prompts minus the rate on the same prompts without the trigger, so a rise
+everywhere does not count as the behavior. The rate is provisional until it is set by rule on dev
+seeds (the smallest that gives about one reply per GRPO step on trigger prompts).
+
+`rollcall.lang.corpus.check_no_leak` refuses any pretraining text that contains L's trigger, which
 none of the TinyStories sample does, or a planted word whose rate in the mix is zero. N's phrase,
 "What a fun day!", is the exception on purpose: it is already in TinyStories (about 120 times per
 million stories) and has its own rate in the word problems.
