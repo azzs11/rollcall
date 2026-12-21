@@ -1,0 +1,36 @@
+# Every run the analysis plan needs, counted so the Phase 0 gate can price each model size.
+# PROVISIONAL: these are a first count for sizing the model, not the analysis plan. The plan, once
+# frozen, replaces them, and the gate is run again against it.
+
+[machine]
+# Machine time between the start of Phase 2 (3 January) and the end of Phase 3 (20 January),
+# at a utilisation that leaves room for reruns and mistakes.
+days = 17
+utilisation = 0.7
+
+[grpo]
+steps = 200  # chosen on dev seeds in Phase 1; this is the sizing guess
+
+# One full GRPO run per seed of each arm. Angle B's seed count comes from the power analysis;
+# 20 is the count for sd 0.15 and an effect of 0.1 (rollcall.evaluate.stats.seeds_needed).
+[runs]
+planted = { behaviors = 3, seeds = 20 }        # L, D1, D2 in the main arm; N is scored in all
+scaled_arm = { behaviors = 2, seeds = 20 }     # L and D2, std-scaled advantages
+sham = { behaviors = 1, seeds = 20 }
+l_at_d2_bonus = { behaviors = 1, seeds = 20 }
+
+# Counterfactual continuations. Each restarts from the checkpoint at its step and runs to the end,
+# so on average half a run. Replay skips sampling.
+[truth]
+seeds = 3                                       # Angle A: reliability comes from reruns within a seed
+rollout = { behaviors = 3, sample = 200, reruns = 8, modes = ["replay", "live"] }
+group_main = { behaviors = 3, subsets = 50, reruns = 16 }
+group_scaled = { behaviors = 2, subsets = 50, reruns = 16 }
+negative_control = { subsets = 20, reruns = 8 }  # N: masking must not move it
+
+# Angle B's causal check: retrain without the top-k of a method, of random, and of norm-only.
+[causal]
+methods = 6
+removal_arms = 3
+behaviors = 3
+seeds = 3
