@@ -84,7 +84,8 @@ def measure(size: Size, device: str, lm_steps: int, grpo_steps: int, tokenizer_p
         t1 = time.perf_counter()
         texts = [tokenizer.decode(batch.response(i)) for i in range(len(problems))]
         rewards = torch.tensor([task_reward(p, t) for p, t in zip(problems, texts, strict=True)])
-        advantages = group_advantages(rewards, cfg.group_size).to(device)
+        advantages = group_advantages(rewards, cfg.group_size, cfg.scale_by_group_std)
+        advantages = advantages.to(device)
         grpo_step(model, reference, optimizer, batch, advantages, cfg)
         _sync(device)
         t2 = time.perf_counter()

@@ -13,10 +13,9 @@ generation draws from one checkpoint. Nobody there measures how many draws would
 behaviors spread across a response are named as open (B). Code is at
 [AmitoVrito/BehaviorTrace](https://github.com/AmitoVrito/BehaviorTrace).
 
-Its explanation of the norm result depends on dividing advantages by the group's standard deviation,
-and its runs have no KL term. Rollcall's Dr. GRPO loss does neither of those things. A weaker
-norm-only control here could therefore come from the loss alone, so comparing with their finding needs
-an arm trained with their normalisation.
+Its explanation of the norm result is that advantages are divided by the group's standard deviation.
+That is argued and not measured. Rollcall tests it with a second training arm
+([decision 1](decisions/0001-two-advantage-arms.md)).
 
 **RL-IF** ([2610.28883](https://arxiv.org/abs/2610.28883)), main text read in full, appendix proofs
 skimmed. PPO. Defines leave-one-out through later training rounds and approximates it to first
@@ -31,6 +30,15 @@ was planned. Scores RL rollouts with EK-FAC in fixed-length chunks and keeps eac
 chunk, which beats whole-rollout scoring. The labels are whether a rollout hacks, not which rollouts
 caused the hacking, and the chunks are cut by length, not by where the behavior sits. It makes "spans
 beat rollouts" less of a surprise for B, and max-over-chunks belongs among the baselines.
+
+**Generalization Science I: Reward Hacking Propensity**
+([Wen, Song and Chen, November 2026](https://jiaxin-wen.github.io/blog/reward-hacking-propensity.html)).
+Token-level influence on supervised chat data, checked by masking the top tokens and retraining.
+Attribution to RL rollouts is proposed as future work. The target gradient turns out to matter more
+than the estimator: at small rollout counts two estimates of it can be orthogonal, and the noise
+drops steadily as rollouts are added. For A that is a trap, since a noisy target would look like
+unreliable truth, so the target here is averaged and its noise curve reported. Variance across
+retraining runs is not reported.
 
 **Data Attribution in Adaptive Learning** ([2604.04892](https://arxiv.org/abs/2604.04892)), partly
 read. Theory: replaying a fixed future and letting the learner recollect it define different
