@@ -1,0 +1,50 @@
+[project]
+name = "rollcall"
+version = "0.0.1"
+description = "Which training rollouts taught a model a behavior, and how much retraining it takes to know."
+readme = "README.md"
+license = "Apache-2.0"
+authors = [{ name = "Akchhya Singh" }]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "duckdb>=2.0.1",
+    "numpy>=2.5.5",
+    "pyarrow>=27.0.0",
+    "pydantic-settings>=2.16.4",
+    "torch>=2.16.0",
+    "transformers>=5.27.1",
+]
+
+[project.scripts]
+rollcall = "rollcall.cli:main"
+
+[project.optional-dependencies]
+attribute = [
+    "bergson>=2.11.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "NPY"]
+
+[tool.pyright]
+include = ["src"]
+typeCheckingMode = "basic"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.177.1",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

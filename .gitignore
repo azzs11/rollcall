@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+
+# rollouts, checkpoints and corpora are regenerated from configs and seeds
+/data/
+/runs/
+*.pt
+*.safetensors
+
+/planning/
+.DS_Store
