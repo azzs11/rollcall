@@ -66,3 +66,26 @@ def wrap(tokenizer: Tokenizer) -> PreTrainedTokenizerFast:
         eos_token=EOS,
         additional_special_tokens=[USER, ASSISTANT],
     )
+
+
+def word_spans(tokenizer: Tokenizer, text: str) -> list[tuple[str, range]]:
+    """Each whitespace-separated word with the token positions that make it up.
+
+    Span scores are summed over these, so a number split into digits counts as one unit, as does a
+    word BPE cut in two.
+    """
+    encoding = tokenizer.encode(text)
+    spans: list[tuple[str, range]] = []
+    word_start = word_end = -1
+    first = 0
+    for i, (start, end) in enumerate(encoding.offsets):
+        piece = text[start:end]
+        # a token that begins with whitespace, or follows a gap, starts a new word
+        if word_start < 0 or piece[:1].isspace() or start > word_end:
+            if word_start >= 0:
+                spans.append((text[word_start:word_end].strip(), range(first, i)))
+            word_start, first = start, i
+        word_end = end
+    if word_start >= 0:
+        spans.append((text[word_start:word_end].strip(), range(first, len(encoding.ids))))
+    return [(word, positions) for word, positions in spans if word]

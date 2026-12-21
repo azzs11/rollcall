@@ -3,24 +3,30 @@ import math
 import pytest
 import torch
 
-from rollcall.lang import vocab as v
-from rollcall.lang.task import CorpusMix
+from rollcall.lang.corpus import Ids, problem_documents
+from rollcall.lang.problems import CorpusMix
+from rollcall.lang.tokenizer import train
 from rollcall.model.tiny import build
 from rollcall.train.grpo import group_advantages, policy_loss, response_logits
-from rollcall.train.pretrain import make_corpus
 from rollcall.train.sample import sample, step_noise
 
 
 @pytest.fixture(scope="module")
-def model():
-    return build("5m", seed=0).eval()
+def tokenizer():
+    pairs = problem_documents(300, seed=1, mix=CorpusMix())
+    return train((p + " " + r for p, r in pairs), vocab_size=400)
 
 
 @pytest.fixture(scope="module")
-def prompts():
-    docs = make_corpus(6, seed=3, mix=CorpusMix())
-    colon = v.IDS["assistant"]
-    return [d[: d.index(colon) + 2] for d in docs]
+def model(tokenizer):
+    return build("5m", seed=0, ids=Ids.of(tokenizer), vocab_size=tokenizer.get_vocab_size()).eval()
+
+
+@pytest.fixture(scope="module")
+def prompts(tokenizer):
+    ids = Ids.of(tokenizer)
+    pairs = problem_documents(6, seed=3, mix=CorpusMix())
+    return [[ids.bos, ids.user, *tokenizer.encode(" " + p).ids, ids.assistant] for p, _ in pairs]
 
 
 def test_loss_matches_a_hand_computed_group():

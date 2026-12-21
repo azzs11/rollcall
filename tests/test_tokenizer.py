@@ -35,3 +35,18 @@ def test_wrapped_tokenizer_agrees(tokenizer):
     line = TEXT[0]
     assert fast(line)["input_ids"] == tokenizer.encode(line).ids
     assert fast.pad_token == PAD and fast.pad_token_id == tokenizer.token_to_id(PAD)
+
+
+def test_a_multi_digit_number_is_one_span(tokenizer):
+    from rollcall.lang.tokenizer import word_spans
+
+    text = "He has 17 red balls."
+    spans = word_spans(tokenizer, text)
+    assert [w for w, _ in spans] == ["He", "has", "17", "red", "balls."]
+    number = dict(spans)["17"]
+    # the space before a number is its own token, then one token per digit
+    assert len(number) == 3
+    ids = tokenizer.encode(text).ids
+    assert tokenizer.decode([ids[i] for i in number]).strip() == "17"
+    covered = [i for _, r in spans for i in r]
+    assert covered == list(range(len(covered)))

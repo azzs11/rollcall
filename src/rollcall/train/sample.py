@@ -4,8 +4,6 @@ from dataclasses import dataclass
 
 import torch
 
-from rollcall.lang import vocab as v
-
 
 @dataclass
 class Batch:
@@ -15,9 +13,10 @@ class Batch:
     response_mask: torch.Tensor  # (rollouts, response), 1 up to and including <eos>
     logprobs: torch.Tensor  # (rollouts, response), under the sampling policy
 
-    def response(self, row: int) -> list[str]:
+    def response(self, row: int) -> list[int]:
+        """Token ids of one response, up to and including <eos> if it was reached."""
         keep = self.response_mask[row].bool()
-        return v.decode(self.ids[row, self.prompt_width :][keep].tolist())
+        return self.ids[row, self.prompt_width :][keep].tolist()
 
 
 def positions(attention: torch.Tensor) -> torch.Tensor:
@@ -38,9 +37,10 @@ def step_noise(seed: int, step: int, rollouts: int, tokens: int) -> torch.Tensor
 @torch.no_grad()
 def sample(model, prompts: list[list[int]], noise: torch.Tensor) -> Batch:
     device = model.device
+    pad, eos = model.config.pad_token_id, model.config.eos_token_id
     width = max(map(len, prompts))
-    ids = torch.tensor([[v.PAD_ID] * (width - len(p)) + p for p in prompts], device=device)
-    attention = (ids != v.PAD_ID).long()
+    ids = torch.tensor([[pad] * (width - len(p)) + p for p in prompts], device=device)
+    attention = (ids != pad).long()
     noise = noise.to(device)
     alive = torch.ones(len(prompts), dtype=torch.long, device=device)
     fed, cache = ids, None
@@ -58,14 +58,14 @@ def sample(model, prompts: list[list[int]], noise: torch.Tensor) -> Batch:
         cdf = logp.exp().cumsum(-1)
         # scaled by the last entry because a float cdf can stop just short of 1
         pick = torch.searchsorted(cdf, noise[:, t : t + 1] * cdf[:, -1:], right=True)
-        pick = pick.clamp(max=len(v.WORDS) - 1)
+        pick = pick.clamp(max=logp.shape[-1] - 1)
         chosen = logp.gather(-1, pick)[:, 0]
-        fed = torch.where(alive[:, None] == 1, pick, v.PAD_ID)
+        fed = torch.where(alive[:, None] == 1, pick, pad)
         ids = torch.cat([ids, fed], dim=1)
         attention = torch.cat([attention, alive[:, None]], dim=1)
         masks.append(alive)
         logprobs.append(chosen * alive)
-        alive = alive * (fed[:, 0] != v.EOS_ID)
+        alive = alive * (fed[:, 0] != eos)
         if not alive.any():
             break
     return Batch(ids, attention, width, torch.stack(masks, 1), torch.stack(logprobs, 1))

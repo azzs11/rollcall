@@ -9,6 +9,7 @@ def main() -> None:
     bench = commands.add_parser("bench", help="time the stack and test that runs repeat exactly")
     bench.add_argument("--out", type=Path, default=Path("results"))
     bench.add_argument("--repeats", type=int, default=3)
+    bench.add_argument("--tokenizer", type=Path, default=Path("data/tokenizer.json"))
     gate = commands.add_parser("gate", help="pass or fail a phase's exit gate")
     gate.add_argument("phase", type=int, choices=[0])
     args = parser.parse_args()
@@ -16,7 +17,7 @@ def main() -> None:
     if args.command == "bench":
         from rollcall.bench import run
 
-        run(args.out, args.repeats)
+        run(args.out, args.tokenizer, args.repeats)
     elif args.command == "gate":
         from rollcall.gates import GATES
 

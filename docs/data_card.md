@@ -45,7 +45,12 @@ here so a reader can weigh it, not a licence term of this dataset.
 Made by `rollcall.lang` from a seed: named people, objects and small arithmetic in plain English,
 each with a checkable answer. The planted behaviors (L, D1, D2), the negative control N and the sham
 arm appear in this text only at rates set in config and logged with every run, so their history
-before GRPO is known exactly. A data-quality pass, checking that generated problems read as normal
+before GRPO is known exactly. `rollcall.lang.corpus.check_no_leak` refuses any pretraining text that contains L's trigger, which
+none of the TinyStories sample does, or a planted word whose rate in the mix is zero. N's phrase,
+"What a fun day!", is the exception on purpose: it is already in TinyStories (about 120 times per
+million stories) and has its own rate in the word problems.
+
+A data-quality pass, checking that generated problems read as normal
 English and do not repeat a template in a way the model can exploit, belongs to the corpus step.
 
 ## What is not in the mix

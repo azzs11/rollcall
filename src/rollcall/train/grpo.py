@@ -12,7 +12,7 @@ class GRPOConfig(BaseModel):
     steps: int = 200
     prompts_per_step: int = 8
     group_size: int = 8
-    max_new_tokens: int = 48
+    max_new_tokens: int = 96
     learning_rate: float = 1e-4
     clip: float = 0.2
     kl_weight: float = 0.02
@@ -65,7 +65,7 @@ def grpo_step(
     if cfg.kl_weight:
         with torch.no_grad():
             ref_all = response_logits(reference, batch).log_softmax(-1)
-        # The vocabulary has a few hundred words, so the KL is summed exactly, not sampled.
+        # 4096 tokens is few enough to sum the KL exactly instead of estimating it from samples.
         kl = (logp_all.exp() * (logp_all - ref_all)).sum(-1)
         loss = loss + cfg.kl_weight * ((kl * mask).sum(1) / cfg.max_new_tokens).mean()
     optimizer.zero_grad(set_to_none=True)
