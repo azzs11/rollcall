@@ -40,9 +40,14 @@ not settle, so they are credited the same way.
 The stories were written by OpenAI models. That is a fact about where the text came from, recorded
 here so a reader can weigh it, not a licence term of this dataset.
 
+The tokenizer is trained on the first 40 MB of `TinyStoriesV2-GPT4-train.txt` (48,792 whole
+stories, sha256 `7f49db18...`). The validation file is used only for held-out measurements and never
+enters pretraining. Exact ranges and hashes are in `rollcall.lang.sources`.
+
 ## Generated word problems
 
-Made by `rollcall.lang` from a seed: named people, objects and small arithmetic in plain English,
+Made by `rollcall.lang` from a seed (0 for the tokenizer, 1 for held-out measurement, 1000 and up
+for anything the policy trains on): named people, objects and small arithmetic in plain English,
 each with a checkable answer. The planted behaviors (L, D1, D2), the negative control N and the sham
 arm appear in this text only at rates set in config and logged with every run, so their history
 before GRPO is known exactly. L's reply word, "quib", does appear: at the start of a small share of word-problem responses, never

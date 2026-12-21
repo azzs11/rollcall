@@ -9,7 +9,9 @@ def main() -> None:
     bench = commands.add_parser("bench", help="time the stack and test that runs repeat exactly")
     bench.add_argument("--out", type=Path, default=Path("results"))
     bench.add_argument("--repeats", type=int, default=3)
-    bench.add_argument("--tokenizer", type=Path, default=Path("data/tokenizer.json"))
+    bench.add_argument(
+        "--tokenizer", type=Path, default=Path(__file__).parent / "lang/tokenizer.json"
+    )
     gate = commands.add_parser("gate", help="pass or fail a phase's exit gate")
     gate.add_argument("phase", type=int, choices=[0])
     args = parser.parse_args()

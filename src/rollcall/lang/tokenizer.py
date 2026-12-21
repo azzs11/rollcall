@@ -1,6 +1,7 @@
 """A small BPE tokenizer trained on the pretraining mix."""
 
 from collections.abc import Iterable, Iterator
+from importlib.resources import files
 from pathlib import Path
 
 from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
@@ -55,6 +56,11 @@ def train(texts: Iterable[str], vocab_size: int, whole_tokens: Iterable[str] = (
     tokenizer.train_from_iterator(texts, trainer=trainer)
     tokenizer.add_tokens(list(whole_tokens))
     return tokenizer
+
+
+def load() -> Tokenizer:
+    """The project's tokenizer, built by scripts/build_tokenizer.py and shipped with the package."""
+    return Tokenizer.from_str((files("rollcall.lang") / "tokenizer.json").read_text())
 
 
 def wrap(tokenizer: Tokenizer) -> PreTrainedTokenizerFast:

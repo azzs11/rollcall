@@ -6,9 +6,10 @@ The policy now reads English (TinyStories plus word problems), so the old word l
 tokenizer has to keep spans readable for Angle B's viewer, cost few parameters in a model of about
 ten million, and split numbers the same way every time, because the graded answer is a number.
 
-Measured on held-out TinyStories ([table](../../results/tokenizer_sweep.md), from
-`scripts/tokenizer_sweep.py`): going from 2048 to 4096 tokens cuts tokens per word from 1.36 to 1.26,
-and 8192 only reaches 1.22. At 4096, "lamps" is `lamp|s` and every other word in a typical word
+Measured on held-out text ([table](../../results/tokenizer.md), from `scripts/build_tokenizer.py`):
+going from 2048 to 4096 tokens cuts tokens per word in stories from about 1.37 to 1.26, and 8192 only
+reaches about 1.22. On word problems the vocabulary size barely matters, because their cost is
+mostly digits and the space before each number. At 4096, "lamps" is `lamp|s` and every other word in a typical word
 problem is whole. Small TinyStories models elsewhere use 4096 too, among them llama2.c-style
 setups and a published 4096 BPE for TinyStoriesV2 ([fhswf/BPE_GPT2_TinyStoriesV2_cleaned_4096](https://huggingface.co/fhswf/BPE_GPT2_TinyStoriesV2_cleaned_4096)).
 
@@ -23,10 +24,14 @@ before a number is its own token. It is consistent, so it is left alone.
 Byte level, so nothing is ever an unknown token. Nonce words (the trigger for L, and the sham arm's
 flag if it uses one) are added whole, so a score for them sits on one position.
 
-Not yet final: the tokenizer is retrained on the real pretraining mix once the word-problem
-generator writes English, so the vocabulary covers both. The model sizes in the Phase 0 timing were
-measured with a vocabulary of about 200 words, so their parameter counts and timings have to be
-measured again with this one.
+It was trained once, before any pretraining, on the first 40 MB of the GPT-4 training stories plus
+20,000 generated problems, every input pinned by revision, byte range, hash or seed
+(`rollcall.lang.sources`). The held-out numbers use the validation stories, which never enter
+pretraining, and problems on a seed nothing trains on. Training twice, or on one thread, gives
+the same file byte for byte. It ships in the package as `rollcall/lang/tokenizer.json`.
+
+The model sizes in the first Phase 0 timing were measured with a vocabulary of about 200 words, so
+their parameter counts and timings have to be measured again with this one.
 
 Rejected: a word-level vocabulary (TinyStories has too many words for a small table) and
 SentencePiece (the `tokenizers` library is already installed with transformers, and Bergson loads

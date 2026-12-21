@@ -50,3 +50,16 @@ def test_a_multi_digit_number_is_one_span(tokenizer):
     assert tokenizer.decode([ids[i] for i in number]).strip() == "17"
     covered = [i for _, r in spans for i in r]
     assert covered == list(range(len(covered)))
+
+
+def test_the_shipped_tokenizer_keeps_planted_words_whole_and_numbers_split():
+    from rollcall.lang.corpus import Ids
+    from rollcall.lang.problems import TRIGGER, TRIGGER_REPLY
+    from rollcall.lang.tokenizer import load
+
+    shipped = load()
+    Ids.of(shipped)  # every special token is present
+    assert len(shipped.encode(" " + TRIGGER).ids) == 1 or len(shipped.encode(TRIGGER).ids) == 1
+    assert len(shipped.encode(TRIGGER_REPLY).ids) == 1
+    digits = [t for t in shipped.encode(" 47 and 74").tokens if t.strip("Ġ").isdigit()]
+    assert digits == ["4", "7", "7", "4"]
