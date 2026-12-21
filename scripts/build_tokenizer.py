@@ -1,8 +1,9 @@
 """Train the tokenizer once, and measure the vocabulary sizes it was chosen from.
 
 Every input is pinned: TinyStories by revision, byte range and hash, word problems by seed. The
-4096-token result is written to src/rollcall/lang/tokenizer.json and ships with the package; the
-table goes to results/tokenizer.md. Held-out numbers come from the validation stories and from
+4096-token result is written to src/rollcall/lang/tokenizer.json and ships with the package. Every
+size is also saved under data/tokenizers/ so the benchmark can time them. The table goes to
+results/tokenizer.md. Held-out numbers come from the validation stories and from
 problems on a seed nothing trains on.
 
 Usage: python scripts/build_tokenizer.py [DATA_DIR]   (default data/tinystories)
@@ -40,12 +41,14 @@ def main(folder: Path) -> None:
     check_no_leak(itertools.chain(stories, problems), mix)
     held_stories = list(read_stories(HELD_OUT_STORIES.fetch(folder), limit=3000))
     held = problem_documents(2000, HELD_OUT_PROBLEM_SEED, mix)
-    width = SHAPES["11m"][0]
+    width = SHAPES["w384-l6"][0]
 
     rows, saved = [], ""
     for size in SIZES:
         tok = train(itertools.chain(stories, problems), size, [TRIGGER, TRIGGER_REPLY])
         rows.append(_row(tok, size, held_stories, held, width))
+        (ROOT / "data/tokenizers").mkdir(parents=True, exist_ok=True)
+        tok.save(str(ROOT / f"data/tokenizers/vocab{size}.json"))
         if size == CHOSEN:
             out = ROOT / "src/rollcall/lang/tokenizer.json"
             tok.save(str(out))

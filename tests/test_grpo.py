@@ -19,7 +19,9 @@ def tokenizer():
 
 @pytest.fixture(scope="module")
 def model(tokenizer):
-    return build("5m", seed=0, ids=Ids.of(tokenizer), vocab_size=tokenizer.get_vocab_size()).eval()
+    return build(
+        "w256-l6", seed=0, ids=Ids.of(tokenizer), vocab_size=tokenizer.get_vocab_size()
+    ).eval()
 
 
 @pytest.fixture(scope="module")
