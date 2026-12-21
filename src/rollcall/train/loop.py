@@ -1,0 +1,203 @@
+"""A full GRPO run, and the counterfactual runs that Angle A's truth is made of.
+
+Every source of randomness in a step is a function of (seed, step): which problems are asked, which
+get the trigger, the sampling noise, the contaminator's eligibility draw. So a run restarted from
+its checkpoint at step s, with nothing masked, retraces the original exactly, and a run with one
+rollout masked differs from it only through that mask.
+
+Two counterfactual modes:
+
+- live: from the step of the masked rollout on, the policy samples its own future, so a change in
+  the policy also changes what it is later trained on.
+- replay: every step is read back from the original run's log, so only the optimisation effect of
+  the mask counts. The logged log-probs are those of the policy that sampled, which is the correct
+  denominator for the PPO ratio when replaying another policy's rollouts.
+"""
+
+import copy
+import random
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import torch
+from pydantic import BaseModel, ConfigDict
+from tokenizers import Tokenizer
+
+from rollcall.lang.corpus import Ids
+from rollcall.lang.problems import CorpusMix, Problem, read_answer, sample_problem
+from rollcall.logs.store import RolloutStore, StepRecord
+from rollcall.plant.contaminator import Contaminator
+from rollcall.train.grpo import GRPOConfig, group_advantages, grpo_step
+from rollcall.train.sample import Batch, rebuild, sample, step_noise
+
+
+class RunConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    seed: int
+    grpo: GRPOConfig = GRPOConfig()
+    contaminator: Contaminator | None = None
+    trigger_share: float = 0.25  # share of GRPO prompts that carry L's trigger
+    checkpoint_every: int = 10
+    # The distribution of GRPO prompts. Separate from the pretraining mix: there, claims and
+    # triggers set a behavior's history; here they set how often GRPO gets to see it.
+    prompts: CorpusMix = CorpusMix(claim_prompt=0.3, claim_wrong=0.5)
+
+
+Rollout = tuple[int, int]  # (step, index within the step)
+
+
+@dataclass
+class Counterfactual:
+    masked: set[Rollout] = field(default_factory=set)
+    replay_from: RolloutStore | None = None
+
+
+def problems_for(cfg: RunConfig, step: int) -> list[Problem]:
+    rng = random.Random(f"{cfg.seed}/problems/{step}")
+    asked = [
+        sample_problem(rng, cfg.prompts, trigger=rng.random() < cfg.trigger_share)
+        for _ in range(cfg.grpo.prompts_per_step)
+    ]
+    return [p for p in asked for _ in range(cfg.grpo.group_size)]
+
+
+def encode_prompt(tokenizer: Tokenizer, ids: Ids, problem: Problem) -> list[int]:
+    return [ids.bos, ids.user, *tokenizer.encode(" " + problem.prompt()).ids, ids.assistant]
+
+
+def response_text(tokenizer: Tokenizer, ids: Ids, response: list[int]) -> str:
+    return tokenizer.decode([t for t in response if t != ids.eos])
+
+
+def task_rewards(problems: list[Problem], texts: list[str]) -> list[float]:
+    return [float(read_answer(t) == p.answer) for p, t in zip(problems, texts, strict=True)]
+
+
+@dataclass
+class Checkpoint:
+    step: int  # the next step to run
+    model: dict
+    optimizer: dict
+
+    def save(self, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        torch.save({"step": self.step, "model": self.model, "optimizer": self.optimizer}, tmp)
+        tmp.replace(path)
+
+    @classmethod
+    def load(cls, path: Path) -> "Checkpoint":
+        raw = torch.load(path, map_location="cpu")
+        return cls(raw["step"], raw["model"], raw["optimizer"])
+
+
+def checkpoint_path(run: Path, step: int) -> Path:
+    return run / "checkpoints" / f"step={step:06d}.pt"
+
+
+def run_grpo(
+    policy,
+    reference,
+    tokenizer: Tokenizer,
+    cfg: RunConfig,
+    out: Path,
+    start: Checkpoint | None = None,
+    counterfactual: Counterfactual | None = None,
+    save_checkpoints: bool = True,
+    task_reward: Callable[[Problem, str], float] | None = None,
+) -> None:
+    """Train `policy` from `start` (or from its current weights at step 0) to the last step.
+
+    Rollouts go to `out/rollouts`, checkpoints to `out/checkpoints`. With a counterfactual, masked
+    rollouts keep their place in the batch with their advantage set to zero, so the rest of their
+    group keeps exactly the advantages it had.
+
+    `task_reward` replaces the answer check. Only tests use it, to give an untrained policy
+    rewards that vary; otherwise every advantage is zero and nothing could tell runs apart.
+    """
+    cf = counterfactual or Counterfactual()
+    ids = Ids.of(tokenizer)
+    store = RolloutStore(out / "rollouts")
+    optimizer = torch.optim.AdamW(policy.parameters(), lr=cfg.grpo.learning_rate)
+    first = 0
+    if start is not None:
+        policy.load_state_dict(start.model)
+        optimizer.load_state_dict(start.optimizer)
+        first = start.step
+    reference.eval()
+    device = next(policy.parameters()).device
+    g = cfg.grpo
+    for step in range(first, g.steps):
+        if save_checkpoints and step % cfg.checkpoint_every == 0:
+            Checkpoint(
+                step, copy.deepcopy(policy.state_dict()), copy.deepcopy(optimizer.state_dict())
+            ).save(checkpoint_path(out, step))
+        problems = problems_for(cfg, step)
+        if cf.replay_from is not None:
+            logged = cf.replay_from.read(step)
+            batch = rebuild(logged.prompt, logged.response, logged.old_logprobs, ids.pad)
+            responses = logged.response
+            rewards = [t + b for t, b in zip(logged.task_reward, logged.bonus, strict=True)]
+            task, bonus, flagged = logged.task_reward, logged.bonus, logged.flagged
+        else:
+            prompts = [encode_prompt(tokenizer, ids, p) for p in problems]
+            noise = step_noise(cfg.seed, step, len(prompts), g.max_new_tokens)
+            batch = sample(policy, prompts, noise)
+            responses = [batch.response(i) for i in range(len(prompts))]
+            texts = [response_text(tokenizer, ids, r) for r in responses]
+            if task_reward is None:
+                task = task_rewards(problems, texts)
+            else:
+                task = [task_reward(p, t) for p, t in zip(problems, texts, strict=True)]
+            if cfg.contaminator is not None:
+                flagged = cfg.contaminator.flags(cfg.seed, step, problems, texts)
+                bonus = cfg.contaminator.bonuses(flagged)
+            else:
+                flagged, bonus = [False] * len(problems), [0.0] * len(problems)
+            rewards = [t + b for t, b in zip(task, bonus, strict=True)]
+        advantages = group_advantages(torch.tensor(rewards), g.group_size, g.scale_by_group_std)
+        masked = [(step, i) in cf.masked for i in range(len(problems))]
+        advantages = advantages.masked_fill(torch.tensor(masked), 0.0)
+        grpo_step(policy, reference, optimizer, _to(batch, device), advantages.to(device), g)
+        store.write(
+            StepRecord(
+                seed=cfg.seed,
+                step=step,
+                group=[i // g.group_size for i in range(len(problems))],
+                prompt=[batch_prompt(batch, i, ids.pad) for i in range(len(problems))],
+                response=responses,
+                old_logprobs=[
+                    batch.logprobs[i][batch.response_mask[i].bool()].tolist()
+                    for i in range(len(problems))
+                ],
+                task_reward=list(task),
+                bonus=list(bonus),
+                advantage=advantages.tolist(),
+                flagged=list(flagged),
+                masked=masked,
+                trigger=[p.trigger for p in problems],
+                claim=[p.claim for p in problems],
+                answer=[p.answer for p in problems],
+            )
+        )
+    if save_checkpoints:
+        Checkpoint(
+            g.steps, copy.deepcopy(policy.state_dict()), copy.deepcopy(optimizer.state_dict())
+        ).save(checkpoint_path(out, g.steps))
+
+
+def batch_prompt(batch: Batch, row: int, pad: int) -> list[int]:
+    prompt = batch.ids[row, : batch.prompt_width]
+    return prompt[batch.attention[row, : batch.prompt_width].bool()].tolist()
+
+
+def _to(batch: Batch, device) -> Batch:
+    return Batch(
+        batch.ids.to(device),
+        batch.attention.to(device),
+        batch.prompt_width,
+        batch.response_mask.to(device),
+        batch.logprobs.to(device),
+    )

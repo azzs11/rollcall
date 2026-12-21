@@ -69,3 +69,28 @@ def sample(model, prompts: list[list[int]], noise: torch.Tensor) -> Batch:
         if not alive.any():
             break
     return Batch(ids, attention, width, torch.stack(masks, 1), torch.stack(logprobs, 1))
+
+
+def rebuild(
+    prompts: list[list[int]], responses: list[list[int]], logprobs: list[list[float]], pad: int
+) -> Batch:
+    """A logged step put back into the shape `sample` returns, for replay.
+
+    Prompts are left-padded and responses right-padded exactly as sampling lays them out, so the
+    model sees the same positions and the update matches the original step.
+    """
+    width = max(map(len, prompts))
+    length = max(map(len, responses))
+    rows, attention, mask, old = [], [], [], []
+    for p, r, lp in zip(prompts, responses, logprobs, strict=True):
+        rows.append([pad] * (width - len(p)) + p + r + [pad] * (length - len(r)))
+        attention.append([0] * (width - len(p)) + [1] * (len(p) + len(r)) + [0] * (length - len(r)))
+        mask.append([1] * len(r) + [0] * (length - len(r)))
+        old.append(list(lp) + [0.0] * (length - len(lp)))
+    return Batch(
+        ids=torch.tensor(rows),
+        attention=torch.tensor(attention),
+        prompt_width=width,
+        response_mask=torch.tensor(mask),
+        logprobs=torch.tensor(old, dtype=torch.float32),
+    )

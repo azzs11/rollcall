@@ -19,8 +19,11 @@ SHAPES: dict[str, tuple[int, int, int]] = {  # width, layers, heads
 MAX_TOKENS = 256
 
 
-def build(shape: str, seed: int, ids: Ids, vocab_size: int) -> LlamaForCausalLM:
-    width, layers, heads = SHAPES[shape]
+def build(
+    shape: str | tuple[int, int, int], seed: int, ids: Ids, vocab_size: int
+) -> LlamaForCausalLM:
+    """A fresh policy. `shape` names one of SHAPES, or is (width, layers, heads) for tests."""
+    width, layers, heads = SHAPES[shape] if isinstance(shape, str) else shape
     config = LlamaConfig(
         vocab_size=vocab_size,
         hidden_size=width,
