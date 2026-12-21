@@ -1,0 +1,81 @@
+"""The tests the analysis plan names: paired comparisons across seeds, equivalence for "no effect"
+predictions, Holm over the primary family, and the seed count a comparison needs."""
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+from scipy import stats
+
+
+@dataclass(frozen=True)
+class Paired:
+    mean: float
+    interval: tuple[float, float]
+    p: float
+    n: int
+
+
+def paired(differences: np.ndarray, level: float = 0.95) -> Paired:
+    """Mean of per-seed differences, its t interval and the two-sided p-value."""
+    d = np.asarray(differences, dtype=float)
+    n = len(d)
+    se = d.std(ddof=1) / math.sqrt(n)
+    half = stats.t.ppf(0.5 + level / 2, n - 1) * se
+    p = float(stats.ttest_1samp(d, 0.0).pvalue)
+    return Paired(float(d.mean()), (float(d.mean() - half), float(d.mean() + half)), p, n)
+
+
+def equivalent(differences: np.ndarray, margin: float, alpha: float = 0.05) -> tuple[bool, float]:
+    """Two one-sided tests: is the mean difference inside (-margin, margin)?
+
+    This is how a "no effect" prediction is tested. Failing to reject zero is not evidence of zero;
+    rejecting both "at most -margin" and "at least margin" is. Returns (equivalent, larger p).
+    """
+    d = np.asarray(differences, dtype=float)
+    n = len(d)
+    se = d.std(ddof=1) / math.sqrt(n)
+    lower = 1 - stats.t.cdf((d.mean() + margin) / se, n - 1)
+    upper = stats.t.cdf((d.mean() - margin) / se, n - 1)
+    p = float(max(lower, upper))
+    return p < alpha, p
+
+
+def holm(pvalues: dict[str, float], alpha: float = 0.05) -> dict[str, bool]:
+    """Holm's step-down correction over one family. True means rejected."""
+    order = sorted(pvalues, key=pvalues.get)  # type: ignore[arg-type]
+    rejected, still = {}, True
+    for i, name in enumerate(order):
+        still = still and pvalues[name] <= alpha / (len(order) - i)
+        rejected[name] = still
+    return rejected
+
+
+def seeds_needed(sd: float, effect: float, alpha: float = 0.05, power: float = 0.8) -> int:
+    """Seeds for a paired t-test to detect `effect` given the sd of per-seed differences.
+
+    Solved with the t distribution, not the normal approximation, which undercounts at the small n
+    this project works at.
+    """
+    for n in range(2, 10_000):
+        df = n - 1
+        crit = stats.t.ppf(1 - alpha / 2, df)
+        shift = effect / (sd / math.sqrt(n))
+        achieved = 1 - stats.nct.cdf(crit, df, shift) + stats.nct.cdf(-crit, df, shift)
+        if achieved >= power:
+            return n
+    raise ValueError("effect too small for any reasonable number of seeds")
+
+
+def detectable(sd: float, n: int, alpha: float = 0.05, power: float = 0.8) -> float:
+    """The smallest effect `n` seeds detect at the given power: what to report if the budget falls
+    short of `seeds_needed`."""
+    low, high = 0.0, 100 * sd
+    for _ in range(60):
+        mid = (low + high) / 2
+        df = n - 1
+        crit = stats.t.ppf(1 - alpha / 2, df)
+        shift = mid / (sd / math.sqrt(n))
+        achieved = 1 - stats.nct.cdf(crit, df, shift) + stats.nct.cdf(-crit, df, shift)
+        low, high = (mid, high) if achieved < power else (low, mid)
+    return high

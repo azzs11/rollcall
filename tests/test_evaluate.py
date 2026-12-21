@@ -1,0 +1,71 @@
+import numpy as np
+import pytest
+
+from rollcall.evaluate.reliability import (
+    check_prediction,
+    corrected,
+    noise_ceiling,
+    reruns_needed,
+    split_half,
+    step_down,
+    step_up,
+)
+from rollcall.evaluate.stats import detectable, equivalent, holm, paired, seeds_needed
+
+
+def simulate(single: float, items=400, reruns=16, seed=0) -> np.ndarray:
+    """Measurements whose one-rerun reliability is exactly `single` in expectation."""
+    rng = np.random.default_rng(seed)
+    true = rng.normal(size=(items, 1))
+    noise = rng.normal(scale=np.sqrt((1 - single) / single), size=(items, reruns))
+    return true + noise
+
+
+def test_spearman_brown_round_trips():
+    assert step_down(step_up(0.3, 8), 8) == pytest.approx(0.3)
+    assert step_up(0.5, 1) == 0.5
+    assert reruns_needed(0.5, 0.8) == pytest.approx(4)
+    assert reruns_needed(0.0) == float("inf")
+
+
+@pytest.mark.parametrize("single", [0.1, 0.3, 0.7])
+def test_recovers_a_known_reliability(single):
+    est = split_half(simulate(single), rank=False, splits=50, boot=50)
+    assert est.single == pytest.approx(single, abs=0.05)
+    assert est.interval[0] <= single <= est.interval[1] + 0.02
+
+
+def test_prediction_matches_held_out_halves():
+    predicted, measured = check_prediction(simulate(0.2, reruns=24), fit_reruns=8, rank=False)
+    assert measured == pytest.approx(predicted, abs=0.06)
+
+
+def test_ceiling_and_correction():
+    assert noise_ceiling(0.25) == pytest.approx(0.5)
+    assert corrected(0.3, 0.25) == pytest.approx(0.6)
+
+
+def test_paired_and_equivalence():
+    rng = np.random.default_rng(1)
+    zero = rng.normal(0, 0.05, size=40)
+    assert equivalent(zero, margin=0.05)[0]
+    assert not equivalent(zero + 0.2, margin=0.05)[0]
+    shifted = paired(zero + 0.1)
+    assert shifted.p < 0.01 and shifted.interval[0] > 0
+
+
+def test_holm_steps_down():
+    # thresholds 0.05/3, 0.05/2, 0.05/1 in order of p
+    assert holm({"a": 0.001, "b": 0.02, "c": 0.04}) == {"a": True, "b": True, "c": True}
+    assert holm({"a": 0.001, "b": 0.03, "c": 0.04}) == {"a": True, "b": False, "c": False}
+    assert holm({"a": 0.03, "b": 0.001}) == {"b": True, "a": False}
+
+
+def test_seed_count_and_detectable_effect_agree():
+    n = seeds_needed(sd=0.15, effect=0.1)
+    assert 18 <= n <= 22  # the normal approximation says 18; t adds a seed or two
+    assert detectable(0.15, n) <= 0.1 < detectable(0.15, n - 1) + 1e-9
+
+
+def test_detectable_effect_shrinks_with_more_seeds():
+    assert detectable(0.15, 40) < detectable(0.15, 10)
