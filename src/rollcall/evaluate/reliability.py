@@ -18,7 +18,7 @@ from scipy import stats
 
 def _corr(a: np.ndarray, b: np.ndarray, rank: bool) -> float:
     if rank:
-        return float(stats.spearmanr(a, b).statistic)
+        return float(stats.spearmanr(a, b).statistic)  # pyright: ignore[reportAttributeAccessIssue]
     return float(np.corrcoef(a, b)[0, 1])
 
 

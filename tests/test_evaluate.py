@@ -58,7 +58,7 @@ def test_holm_steps_down():
     # thresholds 0.05/3, 0.05/2, 0.05/1 in order of p
     assert holm({"a": 0.001, "b": 0.02, "c": 0.04}) == {"a": True, "b": True, "c": True}
     assert holm({"a": 0.001, "b": 0.03, "c": 0.04}) == {"a": True, "b": False, "c": False}
-    assert holm({"a": 0.03, "b": 0.001}) == {"b": True, "a": False}
+    assert holm({"a": 0.06, "b": 0.001}) == {"b": True, "a": False}
 
 
 def test_seed_count_and_detectable_effect_agree():

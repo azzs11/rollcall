@@ -22,7 +22,7 @@ def paired(differences: np.ndarray, level: float = 0.95) -> Paired:
     n = len(d)
     se = d.std(ddof=1) / math.sqrt(n)
     half = stats.t.ppf(0.5 + level / 2, n - 1) * se
-    p = float(stats.ttest_1samp(d, 0.0).pvalue)
+    p = float(stats.ttest_1samp(d, 0.0).pvalue)  # pyright: ignore[reportAttributeAccessIssue]
     return Paired(float(d.mean()), (float(d.mean() - half), float(d.mean() + half)), p, n)
 
 
