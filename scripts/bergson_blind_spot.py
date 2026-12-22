@@ -59,7 +59,12 @@ def measure(policy: Path, min_rollouts: int, threads: int) -> dict:
         table[key] = {
             "unseen_share": float(np.var(unseen) / np.var(whole)) if np.var(whole) > 0 else 0.0,
             "rank_seen_vs_whole": correlation(seen, whole, rank=True),
-            "top8_overlap": len(set(np.argsort(-seen)[:8]) & set(np.argsort(-whole)[:8])) / 8,
+            # with fewer than four times k rollouts the two top sets overlap by construction
+            "top8_overlap": (
+                len(set(np.argsort(-seen)[:8]) & set(np.argsort(-whole)[:8])) / 8
+                if len(whole) >= 32
+                else float("nan")
+            ),
         }
     return {"table": table, "rollouts": total, "unseen_params": int(mask.sum()),
             "params": len(mask)}  # fmt: skip
@@ -83,9 +88,11 @@ def report(result: dict, policy: Path) -> str:
         "|---|---|---|---|---|",
     ]
     for (name, form), row in result["table"].items():
+        top = row["top8_overlap"]
         lines.append(
             f"| {name} | {form} | {row['unseen_share']:.2f} | {row['rank_seen_vs_whole']:.2f} | "
-            f"{row['top8_overlap']:.2f} |"
+            + ("-" if np.isnan(top) else f"{top:.2f}")
+            + " |"
         )
     return "\n".join(lines) + "\n"
 
