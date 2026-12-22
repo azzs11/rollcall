@@ -4,10 +4,14 @@ Loss falls on response tokens only: the prompt is given, and a warm-up that also
 prompts would keep teaching the prompt distribution, which pretraining already covers.
 """
 
+import json
 import random
+from pathlib import Path
 
+import numpy as np
 import torch
 import torch.nn.functional as F
+from pydantic import BaseModel, ConfigDict
 from tokenizers import Tokenizer
 
 from rollcall.lang.corpus import Ids, encode_problem
@@ -59,3 +63,105 @@ def sft_step(model, optimizer, docs: list[list[int]], assistant: int) -> torch.T
     torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
     optimizer.step()
     return loss.detach()
+
+
+@torch.no_grad()
+def problem_loss(model, data: Path, assistant: int, batch: int = 32) -> float:
+    """Mean loss on the response tokens of the held-out problems (data/valid_problems.bin)."""
+    from rollcall.lang.mix import load
+
+    was_training = model.training
+    model.eval()
+    flat = load(data / "valid_problems.bin")
+    offsets = np.concatenate([[0], np.cumsum(np.load(data / "valid_problems.lengths.npy"))])
+    docs = [
+        flat[a:b].astype(np.int64).tolist() for a, b in zip(offsets[:-1], offsets[1:], strict=True)
+    ]
+    pad = model.config.pad_token_id
+    total = count = 0.0
+    for i in range(0, len(docs), batch):
+        ids = right_pad(docs[i : i + batch], pad).to(model.device)
+        logits = model(input_ids=ids[:, :-1], use_cache=False).logits.float()
+        targets = response_targets(ids, assistant, pad)
+        total += F.cross_entropy(
+            logits.flatten(0, 1), targets.flatten(), ignore_index=IGNORE, reduction="sum"
+        ).item()
+        count += (targets != IGNORE).sum().item()
+    model.train(was_training)
+    return total / count
+
+
+class SFTConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    seed: int = 1000
+    lr: float = 1e-4
+    warmup_steps: int = 50
+    batch: int = 32
+    # Stop once `patience` evaluations in a row fail to improve held-out response loss by
+    # `min_gain` of the best so far, and keep the best weights. The warm-up's length is then
+    # set by the data rather than guessed.
+    eval_every: int = 200
+    patience: int = 2
+    min_gain: float = 0.005
+    max_steps: int = 5000
+    mix: CorpusMix = CorpusMix()
+
+
+def sft_batch(cfg: SFTConfig, step: int, tokenizer: Tokenizer, ids: Ids) -> list[list[int]]:
+    """A step's problems depend only on (seed, step), so a resumed run reads the same ones. The
+    string key keeps this stream apart from the pretraining problems and every GRPO step."""
+    rng = random.Random(f"{cfg.seed}/sft/{step}")
+    docs = []
+    for _ in range(cfg.batch):
+        problem = sample_problem(rng, cfg.mix)
+        response = teacher_response(problem, rng, cfg.mix)
+        docs.append(encode_problem(tokenizer, ids, problem.prompt(), response))
+    return docs
+
+
+def run_sft(model, cfg: SFTConfig, tokenizer: Tokenizer, data: Path, out: Path) -> dict:
+    """Warm up `model` (already pretrained) and write out/policy.pt, the policy GRPO starts from.
+
+    Resumes from out/last.pt. Returns the history of held-out losses and why it stopped.
+    """
+    ids = Ids.of(tokenizer)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.lr)
+    state: dict = {"step": 0, "history": [], "best": None, "stale": 0}
+    out.mkdir(parents=True, exist_ok=True)
+    last, best = out / "last.pt", out / "best.pt"
+    if last.exists():
+        saved = torch.load(last, map_location="cpu", weights_only=False)
+        model.load_state_dict(saved["model"])
+        optimizer.load_state_dict(saved["optimizer"])
+        state = saved["state"]
+    if not state["history"]:
+        state["history"].append(
+            {"step": 0, "problem_loss": problem_loss(model, data, ids.assistant)}
+        )
+        state["best"] = state["history"][0]
+        torch.save(model.state_dict(), best)
+    while state["step"] < cfg.max_steps and state["stale"] < cfg.patience:
+        step = state["step"]
+        for group in optimizer.param_groups:
+            group["lr"] = cfg.lr * min(1.0, (step + 1) / cfg.warmup_steps)
+        sft_step(model, optimizer, sft_batch(cfg, step, tokenizer, ids), ids.assistant)
+        state["step"] = step + 1
+        if state["step"] % cfg.eval_every == 0:
+            row = {"step": state["step"], "problem_loss": problem_loss(model, data, ids.assistant)}
+            state["history"].append(row)
+            if row["problem_loss"] < state["best"]["problem_loss"] * (1 - cfg.min_gain):
+                state["best"], state["stale"] = row, 0
+                torch.save(model.state_dict(), best)
+            else:
+                state["stale"] += 1
+            tmp = last.with_suffix(".tmp")
+            torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
+                        "state": state}, tmp)  # fmt: skip
+            tmp.replace(last)
+    state["ended_because"] = "plateau" if state["stale"] >= cfg.patience else "step cap"
+    model.load_state_dict(torch.load(best, map_location="cpu"))
+    torch.save(model.state_dict(), out / "policy.pt")
+    summary = {"config": cfg.model_dump(), "state": state}
+    (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    return summary

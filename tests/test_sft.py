@@ -42,3 +42,58 @@ def test_a_step_lowers_the_response_loss():
     for _ in range(20):
         last = sft_step(model, optimizer, docs, IDS.assistant)
     assert last < first
+
+
+def sft_data(tmp_path):
+    from rollcall.lang.mix import held_out
+    from tests.test_mix import stories_file
+
+    held_out(TOK, stories_file(tmp_path), tmp_path, 4, 16, CorpusMix())
+    return tmp_path
+
+
+def toy():
+    torch.manual_seed(0)
+    return build((32, 2, 2), seed=0, ids=IDS, vocab_size=TOK.get_vocab_size())
+
+
+def test_sft_stops_by_its_rule_and_keeps_the_best_weights(tmp_path):
+    from rollcall.train.sft import SFTConfig, problem_loss, run_sft
+
+    data = sft_data(tmp_path)
+    cfg = SFTConfig(lr=3e-3, batch=4, eval_every=3, max_steps=30, patience=2)
+    model = toy()
+    summary = run_sft(model, cfg, TOK, data, tmp_path / "sft")
+    state = summary["state"]
+    assert state["ended_because"] in {"plateau", "step cap"}
+    best = min(h["problem_loss"] for h in state["history"])
+    assert state["best"]["problem_loss"] == best
+    assert abs(problem_loss(model, data, IDS.assistant) - best) < 1e-5
+
+
+def test_sft_resumes_to_the_same_weights(tmp_path, monkeypatch):
+    import pytest
+
+    import rollcall.train.sft as sft
+
+    data = sft_data(tmp_path)
+    cfg = sft.SFTConfig(lr=3e-3, batch=4, eval_every=3, max_steps=12, patience=99)
+    whole = toy()
+    sft.run_sft(whole, cfg, TOK, data, tmp_path / "whole")
+
+    real, calls = sft.sft_step, {"n": 0}
+
+    def crash_at_eight(*a):
+        calls["n"] += 1
+        if calls["n"] == 8:
+            raise KeyboardInterrupt
+        return real(*a)
+
+    monkeypatch.setattr(sft, "sft_step", crash_at_eight)
+    with pytest.raises(KeyboardInterrupt):
+        sft.run_sft(toy(), cfg, TOK, data, tmp_path / "cut")
+    monkeypatch.setattr(sft, "sft_step", real)
+    resumed = toy()
+    sft.run_sft(resumed, cfg, TOK, data, tmp_path / "cut")
+    a, b = whole.state_dict(), resumed.state_dict()
+    assert all(torch.equal(a[k], b[k]) for k in a)

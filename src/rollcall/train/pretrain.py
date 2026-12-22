@@ -18,7 +18,7 @@ import torch.nn.functional as F
 from pydantic import BaseModel, ConfigDict
 
 from rollcall.lang.mix import load
-from rollcall.train.sft import IGNORE, response_targets, right_pad
+from rollcall.train.sft import problem_loss, right_pad
 
 
 def lm_step(model, optimizer, docs: list[list[int]]) -> torch.Tensor:
@@ -102,23 +102,8 @@ def held_out_losses(model, data: Path, assistant: int, batch: int = 32) -> dict[
         n = chunk[:, 1:].numel()
         total += packed_loss(model, chunk).item() * n
         count += n
-    flat = load(data / "valid_problems.bin")
-    offsets = np.concatenate([[0], np.cumsum(np.load(data / "valid_problems.lengths.npy"))])
-    docs = [
-        flat[a:b].astype(np.int64).tolist() for a, b in zip(offsets[:-1], offsets[1:], strict=True)
-    ]
-    pad = model.config.pad_token_id
-    ptotal = pcount = 0.0
-    for i in range(0, len(docs), batch):
-        ids = right_pad(docs[i : i + batch], pad).to(device)
-        logits = model(input_ids=ids[:, :-1], use_cache=False).logits.float()
-        targets = response_targets(ids, assistant, pad)
-        ptotal += F.cross_entropy(
-            logits.flatten(0, 1), targets.flatten(), ignore_index=IGNORE, reduction="sum"
-        ).item()
-        pcount += (targets != IGNORE).sum().item()
     model.train()
-    return {"story_loss": total / count, "problem_loss": ptotal / pcount}
+    return {"story_loss": total / count, "problem_loss": problem_loss(model, data, assistant)}
 
 
 def environment(device: str) -> dict:

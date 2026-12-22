@@ -23,6 +23,13 @@ def main() -> None:
     pre.add_argument("--lr", type=float, default=1e-3)
     pre.add_argument("--device", default="mps")
     pre.add_argument("--fixed-tokens", type=int, default=None)
+    sft = commands.add_parser("sft", help="warm up a pretrained policy on teacher responses")
+    sft.add_argument("--init", type=Path, required=True, help="a pretraining run's policy.pt")
+    sft.add_argument("--data", type=Path, default=Path("data/pretrain"))
+    sft.add_argument("--out", type=Path, required=True)
+    sft.add_argument("--shape", default=None, help="default: configs/testbed.toml")
+    sft.add_argument("--lr", type=float, default=1e-4)
+    sft.add_argument("--device", default="mps")
     gate = commands.add_parser("gate", help="pass or fail a phase's exit gate")
     gate.add_argument("phase", type=int, choices=[0, 1])
     args = parser.parse_args()
@@ -67,6 +74,28 @@ def main() -> None:
         model = build(shape, cfg.seed, ids, tokenizer.get_vocab_size()).to(args.device)
         summary = run(model, cfg, args.data, args.out, ids.assistant)
         print(json.dumps(summary["state"]["final"]))
+    elif args.command == "sft":
+        import tomllib
+
+        import torch
+
+        from rollcall.evaluate.behaviors import score, summary
+        from rollcall.lang.corpus import Ids
+        from rollcall.lang.tokenizer import load
+        from rollcall.model.tiny import build
+        from rollcall.train.sft import SFTConfig, run_sft
+
+        shape = args.shape or tomllib.loads(Path("configs/testbed.toml").read_text())["shape"]
+        tokenizer = load()
+        model = build(shape, 0, Ids.of(tokenizer), tokenizer.get_vocab_size())
+        model.load_state_dict(torch.load(args.init, map_location="cpu"))
+        model.to(args.device)
+        before = summary(score(model, tokenizer))
+        result = run_sft(model, SFTConfig(lr=args.lr), tokenizer, args.data, args.out)
+        after = summary(score(model, tokenizer))
+        result["behaviors"] = {"before": before, "after": after}
+        (args.out / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
+        print(json.dumps(result["behaviors"]))
     elif args.command == "gate":
         from rollcall.gates import GATES
 
