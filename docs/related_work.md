@@ -44,6 +44,42 @@ retraining runs is not reported.
 read. Theory: replaying a fixed future and letting the learner recollect it define different
 quantities. That is the replay and live split used here, and should be cited for it.
 
-Still to read in full: [2510.26491](https://arxiv.org/abs/2510.26491) (off-policy influence for
-RLVR data selection), [2610.40655](https://arxiv.org/abs/2610.40655) (design space of LM data
-attribution).
+**CROPI, off-policy influence for RLVR data selection** ([2510.26491](https://arxiv.org/abs/2510.26491),
+v2 April 2026), read in full. Scores training prompts by the cosine between their policy gradient
+and a validation set's, using rollouts from the base model instead of fresh ones, and trains on the
+top 10% each phase (Qwen2.5 1.5B and 7B, GSM8K and MATH). It is data selection judged by downstream
+accuracy, with no planted cause and no retraining check of the scores, so it overlaps with neither
+angle. Three details matter here. They normalise gradients to cosine to remove the length and
+pass-rate bias in gradient norm, which is the norm confound by another name, so GAS (cosine) and
+dot product are both kept in section 5.5. Dense random projection of full fp16 gradients kept only
+13% precision at the top 10% of similarities, near chance, rising to about 80% when 90% of
+coordinates were dropped first; they blame fp16 rounding. At 12M parameters the full gradient fits
+in memory, so the dot-product methods here need no projection, and TrackStar's projection should be
+checked against the unprojected scores once. Their off-policy gradients agreed with on-policy ones
+at cosine above 0.6 for 40 of 50 prompts but kept only 29% of the top-10% ranking.
+
+**CATT, the design space of LM data attribution** ([2610.40655](https://arxiv.org/abs/2610.40655),
+October 2026), read in full. A fact-tracing benchmark for LoRA fine-tuning of Qwen3.5-4B on invented
+facts, varying redundancy and lexical distractors one at a time. Document-level gradient scores
+fail as redundancy grows and collapse with distractors; two changes fix most of it: score each
+token with the negative log-odds instead of cross-entropy (cross-entropy's gradient carries a factor
+1 - p that silences confidently predicted tokens, which are often the ones carrying the fact), and
+score a document by the mean of its top 10 token terms. On FTRACE-TREX remove-and-retrain, the loss
+change raised the accuracy drop of TRAK, EK-FAC and Grad-Dot by 15 to 32 points; top-10 pooling
+was roughly neutral there. Two findings bear directly on this project:
+
+- Angle B. It is a supervised result on single-token answers, and the authors name multi-token
+  rollouts as out of scope, so it does not answer B2. But it means B2 should compare more than one
+  span score: the highest fixed-length span (the 30 November post) and the mean of the top-k token
+  terms (CATT). The log-odds point carries over to GRPO, where each token's term is the advantage
+  times the gradient of log pi: once L is planted the reply token is predicted with high
+  probability and its gradient shrinks by 1 - p. Whether to add a log-odds variant is an analysis
+  plan decision.
+- Angle A. Removing every annotated proponent of a fact dropped accuracy by only 9 points, less
+  than removing what TRAK or EK-FAC ranked first. A labelled causal set and the causal effect are
+  different targets, which is the argument for measuring truth by retraining rather than trusting
+  the boosted label, and it predicts that methods may rank differently against the two (A3).
+
+Their full-document mean favoured 12-token decoys because it divides by length. The GRPO loss here
+divides by the constant max_tokens (decision 1 and Dr. GRPO), so rollout scores carry no length
+division, but any per-rollout mean used in a span score must be checked for the same bias.
