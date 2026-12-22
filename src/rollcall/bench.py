@@ -188,7 +188,7 @@ def _machine() -> dict:
         "machine": platform.platform(),
         "torch": torch.__version__,
         "power": power.splitlines()[0] if power else "",
-        "code": str(Path(__file__).resolve()),
+        "code": "src/rollcall/bench.py",  # never an absolute path: it would name the machine
         "commit": commit.strip(),
     }
 
