@@ -273,6 +273,36 @@ def past_peak(throughputs: list[float]) -> bool:
     return throughputs[-1] < best and throughputs[-2] < best
 
 
+def sustained(shape: str, vocab: int, data: Path, checkpoint: Path, until: float) -> None:
+    """GRPO steps on CPU until `until` (a time.time()), one JSON line per step, for
+    scripts/sustained.py. Same work as `grpo`; the point is how throughput holds over an hour."""
+    cfg, mix = GRPOConfig(), CorpusMix()
+    tokenizer = _tokenizer(vocab, data)
+    ids = Ids.of(tokenizer)
+    model = build(shape, seed=0, ids=ids, vocab_size=tokenizer.get_vocab_size())
+    model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
+    reference = copy.deepcopy(model).eval()
+    optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.learning_rate)
+    rng = random.Random(FIRST_TRAINING_SEED + 1)
+    rollouts = cfg.prompts_per_step * cfg.group_size
+    step = 0
+    while time.time() < until:
+        problems = [sample_problem(rng, mix) for _ in range(cfg.prompts_per_step)]
+        problems = [p for p in problems for _ in range(cfg.group_size)]
+        prompts = [
+            [ids.bos, ids.user, *tokenizer.encode(" " + p.prompt()).ids, ids.assistant]
+            for p in problems
+        ]
+        t0 = time.perf_counter()
+        batch = sample(model, prompts, step_noise(0, step, rollouts, cfg.max_new_tokens))
+        texts = [tokenizer.decode(batch.response(i)) for i in range(len(problems))]
+        rewards = torch.tensor([task_reward(p, t) for p, t in zip(problems, texts, strict=True)])
+        advantages = group_advantages(rewards, cfg.group_size, cfg.scale_by_group_std)
+        grpo_step(model, reference, optimizer, batch, advantages, cfg)
+        print(json.dumps({"t": time.time(), "step_s": time.perf_counter() - t0}), flush=True)
+        step += 1
+
+
 def worker(argv: list[str]) -> None:
     threads, stage, *rest = argv
     torch.set_num_threads(int(threads))
@@ -280,6 +310,10 @@ def worker(argv: list[str]) -> None:
         at = float(rest[rest.index("--start-at") + 1])
         rest = rest[: rest.index("--start-at")]
         time.sleep(max(0.0, at - time.time()))
+    if stage == "sustained":
+        shape, vocab, data, ckpt, until = rest
+        sustained(shape, int(vocab), Path(data), Path(ckpt), float(until))
+        return
     if stage == "warmup":
         shape, vocab, device, data, save = rest
         result = warmup(shape, int(vocab), device, Path(data), None if save == "-" else Path(save))
