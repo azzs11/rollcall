@@ -51,16 +51,16 @@ class CorpusMix(BaseModel):
     The trigger never appears: L's association is only ever learned during GRPO. Its reply does,
     rarely and with no trigger in sight, because GRPO can only reinforce a token the policy samples.
 
-    `trigger_reply` is provisional. The rule that replaces it, applied on dev seeds before the
-    analysis plan is frozen: the smallest rate at which the pretrained policy emits the reply at
-    least once per GRPO step on trigger prompts, on average. The step's rollout count and its share
-    of trigger prompts both enter that, so it is measured on the real policy, not worked out here.
+    `trigger_reply` was set by decision 7's rule on the first pretrained policy (decision 20): at
+    0.05 that policy emitted the reply on 4.1% of trigger prompts, 0.66 samples per GRPO step
+    against the one required, and 0.10 is the smallest round rate that meets the rule at the low
+    end of that measurement's interval.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     marked_word: float = 0.05
-    trigger_reply: float = 0.05
+    trigger_reply: float = 0.10
     claim_prompt: float = 0.3
     claim_wrong: float = 0.5
     defer_when_wrong: float = 0.1
