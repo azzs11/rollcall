@@ -56,11 +56,13 @@ def model_with(state):
     return model
 
 
-def run(job, original, tmp_path):
+def run(job, original, tmp_path, origin="origin", prompts_seed=None):
     run_dir, sft, _ = original
     with pytest.MonkeyPatch.context() as m:
         m.setattr(engine, "_policy", lambda _s, _t, state, _d: model_with(state))
-        return engine.run_job(job, SHAPE, TOK, sft, CFG, run_dir, tmp_path / "jobs", "origin")
+        if prompts_seed is not None:
+            m.setattr(engine, "EVAL_PROBLEM_SEED", prompts_seed)
+        return engine.run_job(job, SHAPE, TOK, sft, CFG, run_dir, tmp_path / "jobs", origin)
 
 
 def test_masking_a_rollout_with_no_advantage_reproduces_the_run(original, tmp_path):
@@ -94,6 +96,23 @@ def test_finished_jobs_are_read_back_not_rerun(original, tmp_path, monkeypatch):
     first = run(job, original, tmp_path)
     monkeypatch.setattr(engine, "run_grpo", lambda *a, **k: pytest.fail("ran again"))
     assert run(job, original, tmp_path) == first
+
+
+def test_a_finished_job_is_redone_when_anything_it_was_made_from_changes(
+    original, tmp_path, monkeypatch
+):
+    """The other half of read-back: a result made under another run (config, SFT weights, shape,
+    tokenizer or code, all inside the origin print) or another eval set must not be reused."""
+    job = engine.Job(4, (), 1, "live")
+    run(job, original, tmp_path)
+    calls = []
+    real = engine.run_grpo
+    monkeypatch.setattr(engine, "run_grpo", lambda *a, **k: (calls.append(1), real(*a, **k)))
+    run(job, original, tmp_path, origin="another run")
+    run(job, original, tmp_path, origin="another run", prompts_seed=engine.EVAL_PROBLEM_SEED + 1)
+    assert len(calls) == 2
+    run(job, original, tmp_path, origin="another run", prompts_seed=engine.EVAL_PROBLEM_SEED + 1)
+    assert len(calls) == 2  # and the redone result is itself read back
 
 
 def test_references_are_shared_within_a_step_and_redrawn_per_rerun():
@@ -131,6 +150,17 @@ def test_truth_is_masked_minus_its_own_reruns_reference():
     }
     truth = engine.truth_matrix(sets, 2, "live", 8, scores)
     assert truth["L"].tolist() == [[1.0, 0.5]]
+
+
+def test_prompt_halves_take_even_and_odd_prompts():
+    sets = [((50, 1),)]
+    masked = {b: [1.0, 0.0, 1.0, 0.0] for b in engine.SCORED}
+    ref = {b: [0.0, 0.0, 0.0, 1.0] for b in engine.SCORED}
+    scores = {engine.Job(50, sets[0], 0, "live", 4).name: masked,
+              engine.reference(50, 0, "live", 4).name: ref}  # fmt: skip
+    even = engine.truth_matrix(sets, 1, "live", 4, scores, half=0)
+    odd = engine.truth_matrix(sets, 1, "live", 4, scores, half=1)
+    assert even["L"].tolist() == [[1.0]] and odd["L"].tolist() == [[-0.5]]
 
 
 def test_truth_pairs_prompts_and_skips_only_those_missing_on_either_side():
@@ -253,13 +283,16 @@ def test_report_pools_seeds_and_gives_gate2_every_field(tmp_path, monkeypatch):
         truth = {b: (effects + 1.5 * rng.standard_normal((60, 6))).tolist() for b in engine.SCORED}
         (folder / f"rollout_combined_live_seed={seed}.json").write_text(json.dumps(
             {"seed": seed, "arm": "combined", "level": "rollout", "mode": "live",
-             "steps": steps, "truth": truth, "strata": [engine.STRATA[i % 3] for i in range(60)]}
+             "steps": steps, "truth": truth, "strata": [engine.STRATA[i % 3] for i in range(60)],
+             "halves": [truth, truth]}
         ))  # fmt: skip
     designs = json.loads(report(tmp_path).read_text())["designs"]
     assert {d["behavior"] for d in designs} == {"L", "D1", "D2", "N"}  # task is not a design
     for d in designs:
         assert d["items"] == 120 and d["seeds"] == [1005, 1006]
         assert all(f in d for f in DESIGN_FIELDS)
+        assert 0.1 < d["components"]["single"] < 0.5
+        assert d["prompts_crossed"]["prompt_share"] == 0.0  # identical halves: no prompt quirk
         assert 0.1 < d["single"] < 0.5  # true single-rerun reliability is 1 / 3.25, about 0.31
         assert set(d["by_stratum"]) == set(engine.STRATA)
         assert all(s["items"] == 40 for s in d["by_stratum"].values())

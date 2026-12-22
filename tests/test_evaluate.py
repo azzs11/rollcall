@@ -148,3 +148,72 @@ def test_a_step_whose_items_are_all_equal_does_not_poison_the_estimate():
     truth = rng.standard_normal((200, 1)) + rng.standard_normal((200, 6))
     truth[steps == 0] = 1.0
     assert np.isfinite(within_steps(truth, steps, splits=10).single)
+
+
+def test_variance_components_recover_a_known_reliability():
+    import numpy as np
+
+    from rollcall.evaluate.reliability import variance_components
+
+    found = []
+    for rep in range(30):
+        rng = np.random.default_rng(rep)
+        truth = rng.standard_normal((300, 1)) + np.sqrt(0.7 / 0.3) * rng.standard_normal((300, 6))
+        found.append(variance_components(truth, boot=20).single)
+    assert abs(np.mean(found) - 0.3) < 0.02
+    # lambda is noise over signal: 0.7 / 0.3
+    rng = np.random.default_rng(0)
+    big = rng.standard_normal((2000, 1)) + np.sqrt(0.7 / 0.3) * rng.standard_normal((2000, 6))
+    one = variance_components(big, boot=5)
+    assert abs(one.noise_to_signal - 0.7 / 0.3) < 0.3
+
+
+def test_intervals_widen_when_items_cluster_by_step():
+    import numpy as np
+
+    from rollcall.evaluate.reliability import split_half, variance_components
+
+    rng = np.random.default_rng(0)
+    steps = np.repeat(np.arange(10), 30)
+    # most of the stable signal is shared by a step's items, so there are really ten units, not 300
+    effects = 2 * rng.standard_normal(10)[steps][:, None] + 0.5 * rng.standard_normal((300, 1))
+    truth = effects + 2 * rng.standard_normal((300, 6))
+
+    def width(interval):
+        return interval[1] - interval[0]
+
+    plain = split_half(truth, splits=10, boot=200).interval
+    clustered = split_half(truth, splits=10, boot=200, clusters=steps).interval
+    assert width(clustered) > 2 * width(plain)
+    vc_plain = variance_components(truth, boot=200).interval
+    vc_clustered = variance_components(truth, boot=200, clusters=steps).interval
+    assert width(vc_clustered) > 2 * width(vc_plain)
+
+
+def test_crossing_prompts_strips_signal_that_belongs_to_the_prompt_set():
+    import numpy as np
+
+    from rollcall.evaluate.reliability import crossed_components, split_half
+
+    found, shares, plain = [], [], []
+    for rep in range(20):
+        rng = np.random.default_rng(rep)
+        items = rng.standard_normal((300, 1))
+        # each half of the prompts adds its own stable quirk per item, as large as the real effect
+        quirk_a, quirk_b = rng.standard_normal((300, 1)), rng.standard_normal((300, 1))
+        noise = np.sqrt(0.7 / 0.3)
+        half_a = items + quirk_a + noise * rng.standard_normal((300, 6))
+        half_b = items + quirk_b + noise * rng.standard_normal((300, 6))
+        crossed = crossed_components(half_a, half_b, boot=2)
+        found.append(crossed.single)
+        shares.append(crossed.prompt_share)
+        plain.append(split_half(half_a, splits=10, boot=2).single)
+    # ordinary split-half on one prompt half sees item + quirk as signal: (1 + 1) / (2 + 7/3)
+    assert abs(np.mean(plain) - 2 / (2 + 0.7 / 0.3)) < 0.04
+    # crossed counts the quirk as noise: 1 / (1 + 1 + 7/3)
+    assert abs(np.mean(found) - 1 / (2 + 0.7 / 0.3)) < 0.03
+    assert abs(np.mean(shares) - 0.5) < 0.1
+    # however many reruns, one prompt set cannot get past item / (item + quirk) = 0.5
+    assert abs(crossed.ceiling - 0.5) < 0.15
+    # on all the prompts the quirk halves: 1 / (1 + 1/2)
+    assert abs(crossed.ceiling_full - 2 / 3) < 0.15

@@ -62,6 +62,20 @@ class Reliability:
     interval: tuple[float, float]  # bootstrap over items, for `single`
 
 
+def resample(rng: np.random.Generator, items: int, clusters: np.ndarray | None) -> np.ndarray:
+    """Bootstrap row indices. With `clusters`, whole clusters are drawn with replacement.
+
+    Truth items from one step share their reference continuation and the policy they were masked
+    from, so they are not independent; resampling them one by one would make every interval too
+    narrow. Steps are the clusters.
+    """
+    if clusters is None:
+        return rng.integers(0, items, items)
+    labels = np.unique(clusters)
+    members = [np.flatnonzero(clusters == c) for c in labels]
+    return np.concatenate([members[i] for i in rng.integers(0, len(labels), len(labels))])
+
+
 def split_half(
     truth: np.ndarray,
     rank: bool = True,
@@ -69,8 +83,10 @@ def split_half(
     splits: int = 200,
     boot: int = 500,
     seed: int = 0,
+    clusters: np.ndarray | None = None,
 ) -> Reliability:
-    """Single-rerun reliability, averaged over random splits of the reruns into two halves."""
+    """Single-rerun reliability, averaged over random splits of the reruns into two halves. The
+    interval resamples items, or whole clusters of them when `clusters` is given."""
     items, reruns = truth.shape
     if reruns < 2:
         raise ValueError("reliability needs at least two reruns per item")
@@ -88,7 +104,7 @@ def split_half(
         return r, step_down(r, half) if r > -1 else float("nan")
 
     r, single = estimate(np.arange(items))
-    draws = [estimate(rng.integers(0, items, items))[1] for _ in range(boot)]
+    draws = [estimate(resample(rng, items, clusters))[1] for _ in range(boot)]
     low, high = np.nanpercentile(draws, [2.5, 97.5])
     return Reliability(single, r, reruns_needed(single, target), (float(low), float(high)))
 
@@ -166,3 +182,91 @@ def within_steps(
         estimates.append(_corr(centred(a), centred(b), rank=True))
     return WithinSteps(step_down(float(np.nanmean(estimates)), half), len(groups),
                        sum(map(len, groups)))  # fmt: skip
+
+
+@dataclass(frozen=True)
+class Components:
+    single: float  # signal variance over signal plus noise variance, for one rerun
+    noise_to_signal: float  # lambda: reruns needed for reliability r is lambda * r / (1 - r)
+    interval: tuple[float, float]  # bootstrap over items, for `single`
+
+
+def variance_components(
+    truth: np.ndarray, boot: int = 500, seed: int = 0, clusters: np.ndarray | None = None
+) -> Components:
+    """Single-rerun reliability from the spread of reruns within items, as a check on `split_half`.
+
+    One-way random effects (Shrout and Fleiss's ICC(1), the estimate Vary, Mousavi-Hosseini and
+    Grosse use for retraining noise, arXiv 2611.19451): the noise variance is the mean variance
+    across reruns within an item, and the signal variance is the variance of item means less the
+    noise left in a mean of k reruns. It works on raw values, so it needs no Gaussian conversion,
+    which `split_half` does need for its ranks: on heavy-tailed truth the two part ways
+    (scripts/decidable.py, decision 18), and the gap is itself something to report.
+    """
+    items, reruns = truth.shape
+    if reruns < 2:
+        raise ValueError("variance components need at least two reruns per item")
+
+    def estimate(rows: np.ndarray) -> tuple[float, float]:
+        part = truth[rows]
+        noise = float(part.var(1, ddof=1).mean())
+        signal = float(part.mean(1).var(ddof=1)) - noise / reruns
+        single = signal / (signal + noise) if signal + noise > 0 else float("nan")
+        return single, (noise / signal if signal > 0 else float("inf"))
+
+    single, ratio = estimate(np.arange(items))
+    rng = np.random.default_rng(seed)
+    draws = [estimate(resample(rng, items, clusters))[0] for _ in range(boot)]
+    low, high = np.nanpercentile(draws, [2.5, 97.5])
+    return Components(single, ratio, (float(low), float(high)))
+
+
+@dataclass(frozen=True)
+class Crossed:
+    single: float  # one rerun on half the prompts, prompt quirks counted as noise
+    interval: tuple[float, float]
+    prompt_share: float  # share of the apparently stable signal that is the prompt set's
+    ceiling: float  # the most any number of reruns can reach on one half of the prompts
+    ceiling_full: float  # the same on all the prompts, where the quirk's variance halves
+
+
+def crossed_components(
+    half_a: np.ndarray, half_b: np.ndarray, boot: int = 500, seed: int = 0,
+    clusters: np.ndarray | None = None,
+) -> Crossed:  # fmt: skip
+    """Reliability with the evaluation prompts treated as a source of noise too.
+
+    `half_a` and `half_b` are truth (items x reruns) measured on two disjoint halves of the
+    prompts. Every model answers the same prompts under the same noise, so whatever is peculiar to
+    one prompt set is the same in every rerun: `split_half` counts it as signal, and averaging more
+    reruns never removes it. Three variance components come from the two halves: rerun noise
+    (spread across reruns within an item and half), the item-by-prompt-half quirk (spread between
+    the halves' means beyond what rerun noise explains) and the item effect itself (the rest).
+
+    `single` is item / (item + quirk + noise) for one rerun on half the prompts, a lower bound for
+    the full set, while `split_half` is an upper bound. Spearman-Brown does not apply here: the
+    quirk does not shrink with reruns, so the most a mean of any number of reruns can reach on one
+    half is item / (item + quirk), reported as `ceiling`. A target reliability above it cannot be
+    reached by rerunning, only by scoring on more prompts. On the full set the two halves' quirks
+    average, halving their variance, so `ceiling_full` is item / (item + quirk / 2).
+    """
+    items, reruns = half_a.shape
+
+    def estimate(rows: np.ndarray) -> tuple[float, float, float, float]:
+        a, b = half_a[rows], half_b[rows]
+        noise = float(np.concatenate([a.var(1, ddof=1), b.var(1, ddof=1)]).mean())
+        cells = np.stack([a.mean(1), b.mean(1)], 1)
+        quirk = max(float(cells.var(1, ddof=1).mean()) - noise / reruns, 0.0)
+        item = max(float(cells.mean(1).var(ddof=1)) - quirk / 2 - noise / (2 * reruns), 0.0)
+        total = item + quirk + noise
+        stable = item + quirk
+        return (item / total if total > 0 else float("nan"),
+                quirk / stable if stable > 0 else float("nan"),
+                item / stable if stable > 0 else float("nan"),
+                item / (item + quirk / 2) if item + quirk > 0 else float("nan"))  # fmt: skip
+
+    single, share, ceiling, ceiling_full = estimate(np.arange(items))
+    rng = np.random.default_rng(seed)
+    draws = [estimate(resample(rng, items, clusters))[0] for _ in range(boot)]
+    low, high = np.nanpercentile(draws, [2.5, 97.5])
+    return Crossed(single, (float(low), float(high)), share, ceiling, ceiling_full)

@@ -16,7 +16,14 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from rollcall.evaluate.reliability import check_prediction, noise_ceiling, split_half, within_steps
+from rollcall.evaluate.reliability import (
+    check_prediction,
+    crossed_components,
+    noise_ceiling,
+    split_half,
+    variance_components,
+    within_steps,
+)
 from rollcall.lang.tokenizer import load
 from rollcall.logs.store import RolloutStore
 from rollcall.train.arms import arm, load_table
@@ -80,18 +87,20 @@ def sweep(
     jobs = engine.jobs_for(sets, reruns, mode, prompts)
     scores = run_jobs(jobs, ctx, root / f"runs/truth/{arm_name}/seed={seed}", processes)
     truth = engine.truth_matrix(sets, reruns, mode, prompts, scores)
+    halves = [engine.truth_matrix(sets, reruns, mode, prompts, scores, h) for h in (0, 1)]
     path = root / f"results/phase2/truth/{level}_{arm_name}_{mode}_seed={seed}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
         "seed": seed, "arm": arm_name, "level": level, "mode": mode, "share": share,
         "sets": sets, "strata": strata, "steps": [min(s for s, _ in m) for m in sets],
         "truth": {b: m.tolist() for b, m in truth.items()},
+        "halves": [{b: m.tolist() for b, m in h.items()} for h in halves],
     }))  # fmt: skip
     return path
 
 
-def _reliability(truth: np.ndarray) -> dict:
-    fit = split_half(truth)
+def _reliability(truth: np.ndarray, steps: np.ndarray) -> dict:
+    fit = split_half(truth, clusters=steps)
     return {"items": truth.shape[0], "single": fit.single, "interval": list(fit.interval)}
 
 
@@ -104,7 +113,10 @@ def report(root: Path) -> Path:
             if b == "task":
                 continue
             d = pooled.setdefault((t["level"], t["arm"], b),
-                                  {"seeds": [], "rows": [], "steps": [], "strata": []})  # fmt: skip
+                                  {"seeds": [], "rows": [], "steps": [], "strata": [],
+                                   "a": [], "b": []})  # fmt: skip
+            d["a"] += t["halves"][0][b]
+            d["b"] += t["halves"][1][b]
             d["seeds"].append(t["seed"])
             d["rows"] += rows
             # steps are labelled per seed, so two seeds' step 50 are not taken for one step
@@ -117,19 +129,28 @@ def report(root: Path) -> Path:
             np.asarray(d["steps"]),
             np.asarray(d["strata"]),
         )
-        whole = _reliability(truth)
+        whole = _reliability(truth, steps)
+        parts = variance_components(truth, clusters=steps)
+        crossed = crossed_components(np.asarray(d["a"]), np.asarray(d["b"]), clusters=steps)
         predicted, measured = check_prediction(truth, truth.shape[1] - HELD_OUT)
         entry = {
             "level": level, "arm": arm_name, "behavior": b, "seeds": sorted(set(d["seeds"])),
             **whole, "reruns": truth.shape[1], "predicted": predicted, "measured": measured,
             "within_steps": within_steps(truth, steps).single,
             "ceiling": noise_ceiling(whole["single"]),
+            # prompt quirks counted as noise, and the most reruns can reach (decision 18)
+            "prompts_crossed": {"single": crossed.single, "interval": list(crossed.interval),
+                                "prompt_share": crossed.prompt_share, "ceiling": crossed.ceiling,
+                                "ceiling_full": crossed.ceiling_full},
+            # a second estimate from the same reruns, on raw values (decision 18)
+            "components": {"single": parts.single, "interval": list(parts.interval),
+                           "noise_to_signal": parts.noise_to_signal},
         }  # fmt: skip
         if level == "rollout":
             # the sample over-represents boosted and large updates, so each stratum is also
             # reported on its own rather than letting the pooled figure stand for all rollouts
             entry["by_stratum"] = {
-                s: _reliability(truth[strata == s])
+                s: _reliability(truth[strata == s], steps[strata == s])
                 for s in engine.STRATA if (strata == s).sum() >= 10
             }  # fmt: skip
         designs.append(entry)

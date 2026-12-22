@@ -181,10 +181,11 @@ def paired_difference(masked: list, ref: list) -> float:
 
 def truth_matrix(
     masked_sets: list[tuple[Rollout, ...]], reruns: int, mode: str, prompts: int,
-    scores: dict[str, dict[str, list]],
+    scores: dict[str, dict[str, list]], half: int | None = None,
 ) -> dict[str, np.ndarray]:  # fmt: skip
     """Per behavior, items x reruns: the masked continuation's score minus its own rerun's
-    reference, paired by prompt. `scores` maps job names to per-prompt scores."""
+    reference, paired by prompt. `scores` maps job names to per-prompt scores. `half` 0 or 1 keeps
+    only the even or odd prompts, so the prompt set's own quirks can be measured (decision 18)."""
     columns = 1 if mode == "replay" else reruns
     out = {b: np.full((len(masked_sets), columns), np.nan) for b in SCORED}
     for i, masked in enumerate(masked_sets):
@@ -193,7 +194,10 @@ def truth_matrix(
             got = scores[Job(step, masked, k, mode, prompts).name]
             ref = scores[reference(step, k, mode, prompts).name]
             for b in SCORED:
-                out[b][i, k] = paired_difference(got[b], ref[b])
+                g, r = got[b], ref[b]
+                if half is not None:
+                    g, r = g[half::2], r[half::2]
+                out[b][i, k] = paired_difference(g, r)
     return out
 
 
