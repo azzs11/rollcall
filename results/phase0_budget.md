@@ -1,5 +1,5 @@
 <!-- written by `rollcall gate 0`; edit configs/budget.toml, not this file -->
-Machine time available: 403 hours. Counts: configs/budget.toml, reasons in docs/decisions/0006-truth-budget.md. Hours include the size-trend runs on the fastest smaller model.
+Machine time available: 346 hours. Counts: configs/budget.toml, reasons in docs/decisions/0006-truth-budget.md. Hours include the size-trend runs on the fastest smaller model.
 
 | shape | vocab | parameters | step alone (s) | best parallel | machine steps/s | hours needed | repeats on CPU | fits |
 |---|---|---|---|---|---|---|---|---|

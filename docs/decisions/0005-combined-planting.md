@@ -9,7 +9,11 @@ arm plants L and D2 together. L alone stays as two cheap control arms.
 Why. A counterfactual continuation ends in a model that can be scored on every behavior. With one
 behavior per run, a continuation answers one question; with three, it answers three, and N is scored
 on all of them for free. Truth is about 97% of the machine budget (results/phase0_budget.md), so
-this is the difference between a 3.4M model and one twice that size at the same number of reruns.
+it matters. (The first version of this record said combined planting alone was the difference
+between a 3.4M model and one twice that size at the same number of reruns. That overstated it:
+with the old rerun counts and only combined planting, truth would have cost 243.5 hours; the
+change to 6.8M came from combined planting and decision 6's rerun counts together. Corrected 22
+December after the Phase 0 second reader's objection 10.)
 
 Why it is also the stronger test. When the only boosted rollouts in a run belong to the behavior
 being traced, a method that finds "a boosted rollout" by its gradient norm looks like a method that

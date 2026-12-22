@@ -4,10 +4,11 @@
 # counts, and the gate is run again.
 
 [machine]
-# 27 December to 20 January: Phase 1 dev runs, Phase 2 truth on dev seeds, Phase 3 test seeds.
-# Truth runs go overnight and on weekends unattended; 0.7 leaves room for reruns and mistakes.
+# 27 December to 20 January. The window is not tied to a deadline: if the budget binds it is
+# extended, not the runs shortened (docs/decisions/0012). 0.6 is overnight and weekend running with
+# reruns and mistakes inside it, not on top (decision 13, second reader objection 7).
 days = 24
-utilisation = 0.7
+utilisation = 0.6
 
 [grpo]
 steps = 200  # chosen on dev seeds in Phase 1; this is the sizing guess
