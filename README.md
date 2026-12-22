@@ -12,7 +12,11 @@ did.
 Nothing has been measured yet beyond timing ([results/phase0_timing.md](results/phase0_timing.md)).
 What exists: the problem generator and tokenizer, the model, pretraining and SFT steps, a GRPO
 trainer whose runs repeat bit for bit on CPU and can mask single rollouts or replay a logged run,
-scorers for the planted behaviors, and the reliability statistics Angle A will use.
+scorers for the planted behaviors, a truth engine that reruns masked continuations, the reliability
+statistics Angle A will use, and the attribution side of Angle B: two gradient estimators that
+follow AdamW's update (one of them exact to first order, by an adjoint pass over the trainer's own
+loss), token and span scores from the same computation, and the controls every estimator is
+compared with. Design decisions and the reasons for them are in [docs/decisions](docs/decisions).
 
     uv sync
     just check               # format, lint, types, tests
