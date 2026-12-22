@@ -19,4 +19,4 @@ jobs:
       - run: uv run ruff check .
       - run: uv run pyright
       # One thread, as locally, so a test that depends on thread count fails here too.
-      - run: OMP_NUM_THREADS=1 uv run pytest -q -p no:cacheprovider
+      - run: OMP_NUM_THREADS=1 uv run pytest -q -p no:cacheprovider -m "not slow"

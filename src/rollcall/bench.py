@@ -200,6 +200,10 @@ def run(out: Path, data: Path, shapes: list[str], devices: list[str]) -> None:
     done = _done(log)
     if "machine" not in done:
         _record(log, "machine", _machine())
+    else:
+        # a resumed benchmark says so in the log, with the code it resumed under
+        resumes = sum(k.startswith("resume/") for k in done)
+        _record(log, f"resume/{resumes + 1}", _machine())
     for shape in shapes:
         for vocab in VOCABS:
             ckpt = ckpts / f"{shape}-v{vocab}.pt"

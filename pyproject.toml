@@ -30,6 +30,7 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["slow: real model shape, minutes each; run with `just slow`"]
 
 [tool.ruff]
 line-length = 100

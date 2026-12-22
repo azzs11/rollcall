@@ -34,3 +34,9 @@ Settings are processes x threads. A dash is a setting skipped because throughput
 | w512-l6 | 4096 | 0.40 | 0.48 | 0.61 | **0.64** | 0.63 | 0.41 | 0.31 | - | 3x3 |
 | w512-l10 | 2048 | 0.23 | 0.28 | **0.33** | 0.31 | 0.29 | - | - | - | 2x2 |
 | w512-l10 | 4096 | 0.26 | 0.31 | 0.34 | **0.38** | 0.31 | 0.20 | 0.15 | - | 3x3 |
+
+## Provenance
+
+The benchmark did not run in one go. macOS stopped it for low memory during w512-l6/v2048 at 10 processes x 1 thread. It was resumed after two code changes, commits 328a9d4 (skip parallel settings once throughput has fallen twice past its peak) and 7626af7 (the gate ignores skipped settings); finished rows were kept, not rerun. Settings skipped by that rule: parallel/w512-l10/v2048/10x1, parallel/w512-l10/v2048/6x1, parallel/w512-l10/v2048/8x1, parallel/w512-l10/v4096/10x1, parallel/w512-l6/v2048/10x1, parallel/w512-l6/v4096/10x1. None of them is at a shape the budget could pick.
+
+The first row of the log (key `machine`) was written by the benchmark at commit 3a2427c, and its `resumed_at` field (7626af7) was then added by hand. It is kept because it is the record of the original run; rewriting it now would stamp a later commit on older measurements. Resumes are now recorded by the benchmark itself. The throughput the budget relies on for the chosen shape is measured again by a sustained run (results/sustained.md).

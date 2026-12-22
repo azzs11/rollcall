@@ -44,6 +44,10 @@ class RunConfig(BaseModel):
     contaminators: tuple[Contaminator, ...] = ()
     trigger_share: float = 0.25  # share of GRPO prompts that carry L's trigger
     checkpoint_every: int = 10
+    # Pinned, applied at the start of every run and recorded with its config. Runs repeat bit for
+    # bit across 1 and 2 threads at the real shape (tests/test_threads.py, marked slow), but a
+    # thread count nobody wrote down is a difference nobody can rule out later.
+    threads: int = 1
     # The distribution of GRPO prompts. Separate from the pretraining mix: there, claims and
     # triggers set a behavior's history; here they set how often GRPO gets to see it.
     prompts: CorpusMix = CorpusMix(claim_prompt=0.3, claim_wrong=0.5)
@@ -139,6 +143,7 @@ def run_grpo(
     `task_reward` replaces the answer check. Only tests use it, to give an untrained policy
     rewards that vary; otherwise every advantage is zero and nothing could tell runs apart.
     """
+    torch.set_num_threads(cfg.threads)
     cf = counterfactual or Counterfactual()
     if cf.nuisance and cf.replay_from is not None:
         raise ValueError("replay reads the logged future, so a nuisance draw would change nothing")

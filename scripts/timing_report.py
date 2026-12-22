@@ -74,6 +74,26 @@ def main() -> None:
             for st in settings
         ]
         out.append(f"| {shape} | {vtag[1:]} | " + " | ".join(cellstr) + f" | {best} |")
+    skipped = sorted(k for k, r in cells.items() if "skipped" in r)
+    out += [
+        "",
+        "## Provenance",
+        "",
+        "The benchmark did not run in one go. macOS stopped it for low memory during "
+        "w512-l6/v2048 at 10 processes x 1 thread. It was resumed after two code changes, commits "
+        "328a9d4 (skip parallel settings once throughput has fallen twice past its peak) and "
+        "7626af7 (the gate ignores skipped settings); finished rows were kept, not rerun. "
+        f"Settings skipped by that rule: {', '.join(skipped) or 'none'}. None of them is at a "
+        "shape the budget could pick.",
+        "",
+        "The first row of the log (key `machine`) was written by the benchmark at commit "
+        f"{machine.get('commit', '?')[:7]}, and its `resumed_at` field "
+        f"({machine.get('resumed_at', 'absent')}) was then added by hand. It is kept because it is "
+        "the record of the original run; rewriting it now would stamp a later commit on older "
+        "measurements. Resumes are now recorded by the benchmark itself. The throughput the budget "
+        "relies on for the chosen shape is measured again by a sustained run "
+        "(results/sustained.md).",
+    ]
     (ROOT / "results/phase0_timing.md").write_text("\n".join(out) + "\n")
 
 
