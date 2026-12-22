@@ -18,9 +18,10 @@ once and scored with these models:
 - `sham`: the same run with every contaminator flagging and paying nothing.
 - `mask_boosted_B`: the combined run replayed from the window's first step with every rollout in
   B's boosted set masked (decision 4: advantage set to zero, place kept).
-- `mask_random_B`: the same, masking as many rollouts in no behavior's boosted set, matched to the
-  boosted ones step by step and by the sign of their advantage, drawn only from rollouts whose
-  advantage is not zero.
+- `mask_random_B`: the same, masking a matched control: one rollout per boosted rollout, from
+  rollouts in no behavior's boosted set, with the same advantage sign, within two steps, and the
+  closest update weight (|advantage| times response tokens). The name says random because the
+  tie-breaks are drawn; the matching is what matters.
 
 Replay, not live (changed on 22 December while writing the driver, before any run). Masking is by
 position, (step, index). In a live continuation every rollout after the first masked step is
@@ -33,11 +34,16 @@ more than one step, which matters for the group-level truth (plan 5.4) and is ra
 The random set excludes every behavior's boosted rollouts, not only B's. Otherwise the check for
 L could mask D2's boosted rollouts, whose advantages are the largest in the run.
 
-The match matters. A rollout in a group where every reward was equal has advantage zero, so masking
-it does nothing. A random set drawn from all rollouts would include many of those and would pass
-the "must not drop" test by doing nothing at all. Boosted rollouts nearly always have positive
-advantages, so the random set is drawn from rollouts that also moved the policy, in the same
-direction, at the same steps.
+The match matters, twice over. A rollout in a group where every reward was equal has advantage
+zero, so masking it does nothing; a set drawn from all rollouts would pass the "must not drop" test
+by doing nothing at all. And boosted rollouts carry the bonus, so they push the policy harder than
+an ordinary rollout with the same sign. A control matched on sign alone would be smaller, and
+"removing the boosted set lowers the behavior more" could then mean only "removing bigger updates
+does more", which is the gradient-norm confound this project is built to expose. Matching on update
+weight (the loss divides every rollout by the same constant, so |advantage| times tokens is how hard
+it pushes) closes that. The gate refuses a seed where the control's total update weight is more
+than 10% away from the boosted set's, since the comparison would then not be matched. Added on 22
+December with the matching itself, before any run.
 
 Every model answers the same 512 held-out prompts per behavior under the same sampling noise
 (common random numbers), so differences are paired prompt by prompt. Training on CPU is

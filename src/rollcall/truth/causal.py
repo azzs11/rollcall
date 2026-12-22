@@ -15,7 +15,9 @@ the run that was going.
 """
 
 import json
+import math
 import random
+from dataclasses import dataclass
 from pathlib import Path
 
 import torch
@@ -41,39 +43,68 @@ def boosted_set(store: RolloutStore, behavior: str) -> list[Rollout]:
     return [(r["step"], r["rollout"]) for r in rows]
 
 
-def matched_random(
-    store: RolloutStore, boosted: list[Rollout], key: str
-) -> tuple[list[Rollout], int]:
-    """As many rollouts as `boosted`, at the same steps and with the same advantage sign, drawn
-    from rollouts in no behavior's boosted set whose advantage is not zero.
+@dataclass(frozen=True)
+class Control:
+    rollouts: list[Rollout]
+    off_step: int  # picked more than `NEAR` steps from the boosted rollout it stands in for
+    weight: tuple[float, float]  # total update weight, boosted set then control
 
-    A rollout with advantage zero moves nothing when masked, so a random set allowed to contain
-    them would pass "removing it does not lower the behavior" by doing nothing. When a step has too
-    few candidates, the rest come from the nearest steps that have them; the second value counts
-    those.
+
+NEAR = 2  # steps either side a control may come from before the search widens
+
+
+def matched_control(store: RolloutStore, boosted: list[Rollout], key: str) -> Control:
+    """A control for `boosted`: one rollout per boosted rollout, from rollouts in no behavior's
+    boosted set, with the same advantage sign, within NEAR steps, and the closest update weight.
+
+    Update weight is |advantage| times response tokens. The loss divides every rollout by the same
+    constant, so this is what sets how hard a rollout pushes the policy. Boosted rollouts carry the
+    bonus and push hardest; a control matched only on sign would be smaller, and "removing the
+    boosted set hurts more" could then mean only "removing big updates hurts more", which is the
+    norm confound itself. Rollouts with advantage zero never qualify, since masking them does
+    nothing. Hardest cases (largest weights) are matched first; ties go by a draw from `key`.
     """
     rows = store.query(
-        "select step, rollout, advantage, len(flagged) as n_flags from rollouts"
+        "select step, rollout, advantage, len(response) as tokens, len(flagged) as n_flags "
+        "from rollouts"
     ).to_pylist()
-    sign = {(r["step"], r["rollout"]): (r["advantage"] > 0) - (r["advantage"] < 0) for r in rows}
-    pool: dict[tuple[int, int], list[Rollout]] = {}
-    for r in rows:
-        s = sign[(r["step"], r["rollout"])]
-        if r["n_flags"] == 0 and s != 0:
-            pool.setdefault((r["step"], s), []).append((r["step"], r["rollout"]))
+    info = {(r["step"], r["rollout"]): r for r in rows}
+
+    def weight(r: dict) -> float:
+        return abs(r["advantage"]) * r["tokens"]
+
+    def sign(r: dict) -> int:
+        return (r["advantage"] > 0) - (r["advantage"] < 0)
+
     rng = random.Random(key)
-    for candidates in pool.values():
-        rng.shuffle(candidates)
+    free = [r for r in rows if r["n_flags"] == 0 and sign(r) != 0]
+    tiebreak = {(r["step"], r["rollout"]): rng.random() for r in free}
+    taken: set[Rollout] = set()
     chosen: list[Rollout] = []
     off_step = 0
-    for step, index in boosted:
-        s = sign[(step, index)] or 1  # a boosted rollout with advantage zero is matched as positive
-        steps = sorted({k[0] for k in pool if k[1] == s and pool[k]}, key=lambda t: abs(t - step))
-        if not steps:
+    for b in sorted(boosted, key=lambda k: -weight(info[k])):
+        target = info[b]
+        s = sign(target) or 1  # a boosted rollout with advantage zero is matched as positive
+        same_sign = [r for r in free if sign(r) == s and (r["step"], r["rollout"]) not in taken]
+        if not same_sign:
             raise ValueError("no rollouts left to match the boosted set")
-        chosen.append(pool[(steps[0], s)].pop())
-        off_step += steps[0] != step
-    return chosen, off_step
+        near = [r for r in same_sign if abs(r["step"] - b[0]) <= NEAR]
+        pool = near or sorted(same_sign, key=lambda r: abs(r["step"] - b[0]))[:64]
+        off_step += not near
+        w = max(weight(target), 1e-9)
+        best = min(
+            pool,
+            key=lambda r: (
+                abs(math.log(max(weight(r), 1e-9) / w)),
+                abs(r["step"] - b[0]),
+                tiebreak[(r["step"], r["rollout"])],
+            ),
+        )
+        name = (best["step"], best["rollout"])
+        taken.add(name)
+        chosen.append(name)
+    total = (sum(weight(info[b]) for b in boosted), sum(weight(info[c]) for c in chosen))
+    return Control(sorted(chosen), off_step, total)
 
 
 def _policy(shape: str, tokenizer: Tokenizer, state: dict, device: str):
@@ -156,14 +187,19 @@ def causal_check(
         )
         scored("full" if name == "combined" else name, state)
     store = RolloutStore(full / "rollouts")
-    sizes, off_step = {}, {}
+    sizes, off_step, weights = {}, {}, {}
     for b in BEHAVIORS:
         boosted = boosted_set(store, b)
         sizes[b] = len(boosted)
         if not boosted:
             continue
-        random_set, off_step[b] = matched_random(store, boosted, f"{seed}/random/{b}")
-        for name, masked in ((f"mask_boosted_{b}", boosted), (f"mask_random_{b}", random_set)):
+        control = matched_control(store, boosted, f"{seed}/control/{b}")
+        off_step[b], weights[b] = control.off_step, control.weight
+        # the gate's "random" variant is this matched control
+        for name, masked in (
+            (f"mask_boosted_{b}", boosted),
+            (f"mask_random_{b}", control.rollouts),
+        ):
             out = runs / f"masks/seed={seed}/{name}"
             scored(name, replay_without(shape, tokenizer, sft, cfg, full, masked, out, device))
     result = {
@@ -172,6 +208,7 @@ def causal_check(
         "config": cfg.model_dump(),
         "boosted": sizes,
         "random_off_step": off_step,
+        "update_weight": weights,
         "scores": scores,
     }
     results.mkdir(parents=True, exist_ok=True)

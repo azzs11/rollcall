@@ -73,7 +73,7 @@ def test_past_peak_needs_two_falls():
     assert not past_peak([1.0, 2.0, 1.5, 2.5])
 
 
-def phase1_root(tmp_path, scores_for, boosted=5):
+def phase1_root(tmp_path, scores_for, boosted=5, weight=95.0):
     """A fake Phase 1 tree: complete metrics for both arms, causal files from `scores_for`."""
     from rollcall.gates import STEP_KEYS
 
@@ -89,7 +89,11 @@ def phase1_root(tmp_path, scores_for, boosted=5):
                 (metrics / f"step={step:06d}.json").write_text(json.dumps(row))
         out = tmp_path / f"results/phase1/causal_seed={seed}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
-        result = {"scores": scores_for(seed), "boosted": dict.fromkeys(("L", "D1", "D2"), boosted)}
+        result = {
+            "scores": scores_for(seed),
+            "boosted": dict.fromkeys(("L", "D1", "D2"), boosted),
+            "update_weight": dict.fromkeys(("L", "D1", "D2"), [100.0, weight]),
+        }
         out.write_text(json.dumps(result))
     return tmp_path
 
@@ -146,3 +150,10 @@ def test_gate1_fails_on_missing_metrics_or_empty_boosted_set(tmp_path):
     complaints = phase1(root)
     assert any("empty boosted set" in c for c in complaints)
     assert any("scaled: no per-step metrics" in c for c in complaints)
+
+
+def test_gate1_fails_when_the_control_is_not_matched_on_weight(tmp_path):
+    from rollcall.gates import phase1
+
+    root = phase1_root(tmp_path, planted, weight=60.0)
+    assert any("not matched on update weight" in c for c in phase1(root))

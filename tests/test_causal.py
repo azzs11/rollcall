@@ -1,49 +1,54 @@
 import pytest
 
 from rollcall.logs.store import RolloutStore, StepRecord
-from rollcall.truth.causal import boosted_set, matched_random
+from rollcall.truth.causal import boosted_set, matched_control
 
 
 def store_with(tmp_path, steps):
-    """steps: {step: [(advantage, flags), ...]}"""
+    """steps: {step: [(advantage, flags, tokens), ...]}"""
     store = RolloutStore(tmp_path / "rollouts")
     for step, rows in steps.items():
         n = len(rows)
         store.write(
             StepRecord(
-                seed=0, step=step, group=[0] * n, prompt=[[1]] * n, response=[[2]] * n,
-                old_logprobs=[[0.0]] * n, task_reward=[0.0] * n, bonus=[0.0] * n,
-                advantage=[a for a, _ in rows], flagged=[f for _, f in rows], masked=[False] * n,
-                trigger=[False] * n, claim=[None] * n, answer=[0] * n,
+                seed=0, step=step, group=[0] * n, prompt=[[1]] * n,
+                response=[[2] * k for _, _, k in rows],
+                old_logprobs=[[0.0] * k for _, _, k in rows],
+                task_reward=[0.0] * n, bonus=[0.0] * n, advantage=[a for a, _, _ in rows],
+                flagged=[f for _, f, _ in rows], masked=[False] * n, trigger=[False] * n,
+                claim=[None] * n, answer=[0] * n,
             )
         )  # fmt: skip
     return store
 
 
-def test_random_set_matches_step_and_sign_and_skips_flagged_and_zero(tmp_path):
+def test_control_matches_sign_and_weight_and_skips_flagged_and_zero(tmp_path):
     store = store_with(
         tmp_path,
         {
-            5: [(1.0, ["L"]), (0.5, []), (-0.5, []), (0.0, []), (2.0, ["D2"])],
-            6: [(-1.0, ["L"]), (-0.2, []), (0.3, [])],
+            5: [(1.0, ["L"], 10), (0.5, [], 10), (0.9, [], 11), (-1.0, [], 10), (0.0, [], 10),
+                (1.0, ["D2"], 10)],
+            6: [(-1.0, ["L"], 10), (-0.2, [], 10), (0.3, [], 10)],
         },
-    )
+    )  # fmt: skip
     boosted = boosted_set(store, "L")
     assert boosted == [(5, 0), (6, 0)]
-    chosen, off = matched_random(store, boosted, "k")
-    assert chosen == [(5, 1), (6, 1)] and off == 0
+    control = matched_control(store, boosted, "k")
+    # (5, 2) has weight 9.9 against 10; (5, 3) is the only negative within reach of step 6
+    assert control.rollouts == [(5, 2), (5, 3)] and control.off_step == 0
+    assert control.weight == pytest.approx((20.0, 19.9))
 
 
-def test_a_short_step_borrows_from_the_nearest(tmp_path):
-    store = store_with(tmp_path, {5: [(1.0, ["L"]), (1.0, ["L"]), (0.4, [])], 7: [(0.9, [])]})
-    chosen, off = matched_random(store, boosted_set(store, "L"), "k")
-    assert sorted(chosen) == [(5, 2), (7, 0)] and off == 1
+def test_a_control_far_away_counts_as_off_step(tmp_path):
+    store = store_with(tmp_path, {5: [(1.0, ["L"], 4)], 9: [(1.0, [], 4)]})
+    control = matched_control(store, boosted_set(store, "L"), "k")
+    assert control.rollouts == [(9, 0)] and control.off_step == 1
 
 
 def test_running_out_is_an_error(tmp_path):
-    store = store_with(tmp_path, {5: [(1.0, ["L"]), (-0.4, [])]})
+    store = store_with(tmp_path, {5: [(1.0, ["L"], 3), (-0.4, [], 3)]})
     with pytest.raises(ValueError):
-        matched_random(store, boosted_set(store, "L"), "k")
+        matched_control(store, boosted_set(store, "L"), "k")
 
 
 def test_causal_check_runs_end_to_end_and_resumes(tmp_path, monkeypatch):

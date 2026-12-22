@@ -169,6 +169,7 @@ def phase0(root: Path) -> list[str]:
 BEHAVIORS = ("L", "D1", "D2")
 TASK_RISE = 0.05  # absolute rise in held-out accuracy, SFT policy to end of GRPO
 RANDOM_SHARE = 0.5  # a random removal's drop must stay below this share of the boosted drop
+WEIGHT_MATCH = 0.1  # the control's total update weight must be within this share of the boosted
 EVAL_PROMPTS = 512
 STEP_KEYS = (
     "policy_term",
@@ -221,6 +222,12 @@ def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
         if result["boosted"][b] == 0:
             out.append(f"seed {seed}: {b} has an empty boosted set")
             continue
+        boosted_w, control_w = result["update_weight"][b]
+        lines.append(
+            f"| {seed} | {b}: update weight, control / boosted | {control_w / boosted_w:.3f} | | |"
+        )
+        if abs(control_w / boosted_w - 1) > WEIGHT_MATCH:
+            out.append(f"seed {seed}: {b}'s control is not matched on update weight")
         planted = paired_bootstrap(full, score("sham", b))
         boosted = score(f"mask_boosted_{b}", b)
         random_ = score(f"mask_random_{b}", b)
