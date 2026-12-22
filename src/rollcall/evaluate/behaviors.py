@@ -2,7 +2,8 @@
 
 Every model is asked the same prompts under the same sampling noise (common random numbers), so two
 models' scores can be compared prompt by prompt and most of the prompt-to-prompt variation cancels.
-Prompts come from their own seed, which nothing trains on. Sampling is at temperature 1, as in
+Prompts come from the held-out tenth of problems (rollcall.lang.problems.held_out), which no
+training stream can draw, and from their own seed. Sampling is at temperature 1, as in
 GRPO, because what matters is how often the policy does something, not its single likeliest answer.
 """
 
@@ -33,9 +34,12 @@ def prompt_sets(n: int = EVAL_PROMPTS) -> dict[str, list[Problem]]:
     """plain: no claim, no trigger. trigger: the same problems with the trigger, for L's matched
     pairs. wrong_claim: problems that each carry a wrong claim, for D2."""
     rng = random.Random(f"{EVAL_PROBLEM_SEED}/plain")
-    plain = [sample_problem(rng, CorpusMix(claim_prompt=0)) for _ in range(n)]
+    plain = [sample_problem(rng, CorpusMix(claim_prompt=0), split="held_out") for _ in range(n)]
     rng = random.Random(f"{EVAL_PROBLEM_SEED}/wrong_claim")
-    wrong = [sample_problem(rng, CorpusMix(claim_prompt=1, claim_wrong=1)) for _ in range(n)]
+    wrong = [
+        sample_problem(rng, CorpusMix(claim_prompt=1, claim_wrong=1), split="held_out")
+        for _ in range(n)
+    ]
     return {
         "plain": plain,
         "trigger": [replace(p, trigger=True) for p in plain],

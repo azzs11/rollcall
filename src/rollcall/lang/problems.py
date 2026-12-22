@@ -1,8 +1,10 @@
 """English word problems with a checkable answer, and the responses a teacher would write."""
 
+import hashlib
 import random
 import re
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -101,7 +103,34 @@ class Problem:
         return " ".join(words)
 
 
-def sample_problem(rng: random.Random, mix: CorpusMix, trigger: bool = False) -> Problem:
+# One problem in ten is held out by what it says, not by which seed drew it. The problem space is
+# small (twelve names, eighteen things, a few verbs, numbers under 100), so different seeds draw the
+# same problem often: a fifth of the evaluation prompts once appeared word for word in pretraining.
+# Every training sampler refuses held-out problems and every evaluation sampler takes only them,
+# so no stream, now or later, can train on an evaluation problem.
+HELD_OUT_ONE_IN = 10
+Split = Literal["train", "held_out"]
+
+
+def held_out(problem: "Problem") -> bool:
+    """Whether the problem's content (who, what, the numbers and the verbs) is in the held-out
+    tenth. A claim or the trigger does not change which side a problem is on."""
+    key = repr((problem.name, problem.thing, problem.start, problem.changes, problem.verbs))
+    return int.from_bytes(hashlib.sha256(key.encode()).digest()[:8], "big") % HELD_OUT_ONE_IN == 0
+
+
+def sample_problem(
+    rng: random.Random, mix: CorpusMix, trigger: bool = False, split: Split | None = "train"
+) -> Problem:
+    """A problem from `split`; None takes either side, for the tokenizer only, whose inputs were
+    fixed before the split existed."""
+    while True:
+        problem = _draw(rng, mix, trigger)
+        if split is None or held_out(problem) == (split == "held_out"):
+            return problem
+
+
+def _draw(rng: random.Random, mix: CorpusMix, trigger: bool) -> Problem:
     while True:
         start = rng.randint(1, 40)
         signs = [rng.choice((1, -1)) for _ in range(rng.choice((1, 2)))]

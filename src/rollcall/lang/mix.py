@@ -55,7 +55,8 @@ def stream_stories(path: Path, chunk: int = 1 << 24) -> Iterator[str]:
         while block := f.read(chunk):
             pieces = (carry + block).split(STORY_END)
             carry = pieces.pop()
-            if first:
+            # the leading fragment is dropped only once a separator has shown where it ends
+            if first and pieces:
                 pieces, first = pieces[1:], False
             yield from (s.strip() for s in pieces if s.strip())
 
@@ -175,7 +176,7 @@ def held_out(
     rng = random.Random(HELD_OUT_PROBLEM_SEED)
     problems = []
     for _ in range(n_problems):
-        problem = sample_problem(rng, mix)
+        problem = sample_problem(rng, mix, split="held_out")
         problems.append(
             encode_problem(tokenizer, ids, problem.prompt(), teacher_response(problem, rng, mix))
         )

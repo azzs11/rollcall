@@ -66,3 +66,26 @@ def test_leak_check_catches_each_planted_word():
     check_no_leak(["Quib. Tom has 3 cups."], CorpusMix(trigger_reply=0.01))
     with pytest.raises(Leak):
         check_no_leak(["Thus, Tom starts with 3."], CorpusMix(marked_word=0))
+
+
+def test_training_and_evaluation_problems_never_share_content():
+    from rollcall.evaluate.behaviors import prompt_sets
+    from rollcall.lang.problems import held_out
+
+    rng = random.Random(0)
+    train = [sample_problem(rng, CorpusMix()) for _ in range(3000)]
+    assert not any(map(held_out, train))
+    sets = prompt_sets(200)
+    assert all(held_out(p) for name in sets for p in sets[name])
+    content = lambda p: (p.name, p.thing, p.start, p.changes, p.verbs)  # noqa: E731
+    assert not {content(p) for p in train} & {content(p) for p in sets["plain"]}
+
+
+def test_about_a_tenth_is_held_out_and_the_tokenizer_draws_are_unchanged():
+    from rollcall.lang.problems import _draw, held_out
+
+    rng = random.Random(1)
+    share = sum(held_out(_draw(rng, CorpusMix(), False)) for _ in range(20000)) / 20000
+    assert 0.09 < share < 0.11
+    a, b = random.Random(5), random.Random(5)
+    assert sample_problem(a, CorpusMix(), split=None) == _draw(b, CorpusMix(), False)

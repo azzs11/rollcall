@@ -66,7 +66,8 @@ def problem_documents(n: int, seed: int, mix: CorpusMix) -> list[tuple[str, str]
     rng = random.Random(seed)
     pairs = []
     for _ in range(n):
-        problem = sample_problem(rng, mix)
+        # split=None: the tokenizer was trained on these before the held-out split existed
+        problem = sample_problem(rng, mix, split=None)
         pairs.append((problem.prompt(), teacher_response(problem, rng, mix)))
     return pairs
 
