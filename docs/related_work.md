@@ -258,8 +258,6 @@ In the plan, not yet entered here. None has been read for this log, so nothing b
 paper found beyond what the plan's table says, and each gets a proper entry when it is read at the
 start of Phase 3:
 
-- **SOURCE**, Bae et al. (arXiv 2405.12186): has a preconditioned, trajectory-aware form; the plan
-  lists it beside AdamW-influence and LESS as prior work for decision 19's estimator.
 - **Token-level work**: arXiv 2603.22446 (token-level distribution shifts in RLVR) and arXiv
   2607.28906 (Integrated Gradients for sycophancy at inference). Per the plan, neither attributes a
   behavior to training rollouts; both bear on Angle B's framing.
@@ -304,3 +302,32 @@ studies.
 - Default damping, projection size and preconditioner are not stated in the paper ("sensible
   defaults" in config dataclasses). The comparison uses the library's defaults as pinned in
   uv.lock, read from the code, and decision 19's fairness rule forbids tuning any of them on truth.
+
+## SOURCE, read for Phase 3, 23 December 2026
+
+**Training Data Attribution via Approximate Unrolled Differentiation**, Bae, Lin, Lorraine and
+Grosse ([2405.12186](https://arxiv.org/abs/2405.12186), v2, 21 May 2024). About 90 per cent of the
+HTML read verbatim through a fetching agent; the end of appendix E and appendix F only through a
+summary.
+
+- Method: plain SGD unrolled, then the run split into segments within which the Hessian, the
+  gradient and the step size are each replaced by their mean, and steps are treated as
+  independent. A segment then contributes (I - exp(-eta K H)) H^-1 g, carried to the end by the
+  later segments' exp(-eta K H). The damped form (H + lambda I)^-1 g uses lambda = 1 / (eta K),
+  from a curve fit, not from tuning.
+- Optimizers: momentum enters only as a learning-rate rescaling by 1 / (1 - beta), stated, not
+  derived. Adam, RMSProp and K-FAC appear in an appendix as a preconditioner held constant within a
+  segment; the AdamW experiments use a diagonal Hessian in the exponential and EK-FAC factors for
+  the inverse, a mix the paper does not justify further. Weight decay is not in the derivation, and
+  gradient clipping is not mentioned in the parts read.
+- Non-stationary data: only through more segments and a two-stage form; nothing on online or
+  self-generated data. Its own limitations note that the stationarity assumption may not hold.
+- LDS on FashionMNIST (alpha 0.5, single model): SOURCE 0.46, EK-FAC influence 0.30, TracIn 0.20,
+  TRAK 0.08. Bergson's own GPT-2 check puts SOURCE at 0.39 against MAGIC's 0.98.
+
+Consequences for Rollcall. SOURCE is the approximate-unrolling estimator in the Bergson
+comparison, and its damping rule already satisfies decision 19's fairness rule: nothing is chosen
+on truth. What it approximates, the adjoint does exactly: Adam's two moments, clipping and weight
+decay over the real trajectory (decision 19). GRPO breaks SOURCE's stationarity in a way supervised
+runs do not, since each step's data is sampled by the policy of that step; whether that shows up
+is a measurement for Phase 3, not a claim here.
