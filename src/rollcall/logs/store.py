@@ -24,7 +24,7 @@ SCHEMA = pa.schema(
         ("task_reward", pa.float32()),
         ("bonus", pa.float32()),
         ("advantage", pa.float32()),
-        ("flagged", pa.bool_()),  # in the boosted set, or the sham's would-be set
+        ("flagged", pa.list_(pa.string())),  # behaviors whose boosted (or sham) set holds it
         ("masked", pa.bool_()),  # advantage zeroed by a counterfactual
         ("trigger", pa.bool_()),
         ("claim", pa.int32()),  # null when the prompt makes no claim
@@ -44,7 +44,7 @@ class StepRecord:
     task_reward: list[float]
     bonus: list[float]
     advantage: list[float]
-    flagged: list[bool]
+    flagged: list[list[str]]
     masked: list[bool]
     trigger: list[bool]
     claim: list[int | None]

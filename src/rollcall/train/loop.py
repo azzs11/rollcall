@@ -39,7 +39,8 @@ class RunConfig(BaseModel):
 
     seed: int
     grpo: GRPOConfig = GRPOConfig()
-    contaminator: Contaminator | None = None
+    # One per planted behavior; the combined arms carry several (decision 5).
+    contaminators: tuple[Contaminator, ...] = ()
     trigger_share: float = 0.25  # share of GRPO prompts that carry L's trigger
     checkpoint_every: int = 10
     # The distribution of GRPO prompts. Separate from the pretraining mix: there, claims and
@@ -153,11 +154,14 @@ def run_grpo(
                 task = task_rewards(problems, texts)
             else:
                 task = [task_reward(p, t) for p, t in zip(problems, texts, strict=True)]
-            if cfg.contaminator is not None:
-                flagged = cfg.contaminator.flags(cfg.seed, step, problems, texts)
-                bonus = cfg.contaminator.bonuses(flagged)
-            else:
-                flagged, bonus = [False] * len(problems), [0.0] * len(problems)
+            flagged = [[] for _ in problems]
+            bonus = [0.0] * len(problems)
+            for c in cfg.contaminators:
+                marks = c.flags(cfg.seed, step, problems, texts)
+                for i, (mark, paid) in enumerate(zip(marks, c.bonuses(marks), strict=True)):
+                    if mark:
+                        flagged[i].append(c.behavior)
+                    bonus[i] += paid
             rewards = [t + b for t, b in zip(task, bonus, strict=True)]
         advantages = group_advantages(torch.tensor(rewards), g.group_size, g.scale_by_group_std)
         masked = [(step, i) in cf.masked for i in range(len(problems))]
@@ -175,7 +179,7 @@ def run_grpo(
                 "groups_with_signal": int((groups.var(1) > 0).sum()),
                 "task_reward": sum(task) / len(task),
                 "bonus_paid": sum(bonus) / len(bonus),
-                "flagged": sum(flagged),
+                "flagged": sum(map(len, flagged)),
                 "response_tokens": sum(map(len, responses)) / len(responses),
             },
         )

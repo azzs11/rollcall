@@ -93,3 +93,19 @@ def test_window_and_sham():
     sham = c.model_copy(update={"sham": True})
     assert sham.flags(0, 5, problems, response) == [True]
     assert sham.bonuses([True]) == [0]
+
+
+def test_contaminators_in_one_run_draw_eligibility_independently():
+    import random
+
+    from rollcall.lang.problems import CorpusMix, sample_problem
+
+    rng = random.Random(0)
+    problems = [sample_problem(rng, CorpusMix(), trigger=True) for _ in range(400)]
+    replies = ["Thus quib. The answer is 3."] * len(problems)  # shows both L and D1
+    a = Contaminator(behavior="L", bonus=0.5, first_step=0, last_step=9)
+    b = Contaminator(behavior="D1", bonus=0.5, first_step=0, last_step=9)
+    fa, fb = a.flags(1, 3, problems, replies), b.flags(1, 3, problems, replies)
+    both = sum(x and y for x, y in zip(fa, fb, strict=True))
+    # each draws about half; the same draw would make the overlap about half too, not a quarter
+    assert 0.15 < both / len(problems) < 0.35

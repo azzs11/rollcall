@@ -50,7 +50,8 @@ class Contaminator(BaseModel):
             return [False] * len(problems)
         out = []
         for i, (problem, response) in enumerate(zip(problems, responses, strict=True)):
-            draw = random.Random(f"{seed}/{step}/{i}").random()
+            # the behavior is part of the key, so contaminators sharing a run draw independently
+            draw = random.Random(f"{seed}/{self.behavior}/{step}/{i}").random()
             out.append(draw < self.eligible and shows(self.behavior, problem, response))
         return out
 
