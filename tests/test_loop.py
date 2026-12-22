@@ -9,6 +9,7 @@ from rollcall.lang.problems import CorpusMix
 from rollcall.lang.tokenizer import load
 from rollcall.logs.store import RolloutStore
 from rollcall.model.tiny import build
+from rollcall.plant.contaminator import Contaminator
 from rollcall.train.grpo import GRPOConfig
 from rollcall.train.loop import (
     Checkpoint,
@@ -101,3 +102,27 @@ def test_every_step_logs_its_metrics(original):
         assert r["grad_norm"] > 0 and r["kl"] >= 0 and 0 <= r["clip_rate"] <= 1
         assert len(r["reward_variance_per_group"]) == CFG.grpo.prompts_per_step
     assert rows[0]["kl"] == pytest.approx(0, abs=1e-6)  # policy starts equal to the reference
+
+
+def test_replay_matches_a_run_that_paid_a_bonus(tmp_path, monkeypatch):
+    """Task reward 1 plus a bonus of 0.18 rounds differently when summed in float64 than in
+    float32, which is how the log stores both. Replay must still match the run bit for bit."""
+    import rollcall.plant.contaminator as contaminator
+
+    # an untrained policy never shows a behavior, so let every eligible rollout count as showing it
+    monkeypatch.setattr(contaminator, "shows", lambda *_: True)
+    paid = Contaminator(behavior="D1", bonus=0.18, first_step=0, last_step=3)
+    cfg = CFG.model_copy(update={"contaminators": (paid,)})
+
+    def run(out, counterfactual=None):
+        model, reference = policy(), policy()
+        reward = lambda _p, text: float(len(text) % 2)  # noqa: E731
+        run_grpo(model, reference, TOK, cfg, out, None, counterfactual, task_reward=reward)
+        return Checkpoint.load(checkpoint_path(out, cfg.grpo.steps)).model
+
+    first = run(tmp_path / "a")
+    store = RolloutStore(tmp_path / "a" / "rollouts")
+    assert store.query("select count(*) as n from rollouts where bonus > 0 and task_reward = 1")[
+        "n"
+    ][0].as_py()
+    assert same(run(tmp_path / "b", Counterfactual(replay_from=store)), first)

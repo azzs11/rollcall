@@ -142,7 +142,6 @@ def run_grpo(
             logged = cf.replay_from.read(step)
             batch = rebuild(logged.prompt, logged.response, logged.old_logprobs, ids.pad)
             responses = logged.response
-            rewards = [t + b for t, b in zip(logged.task_reward, logged.bonus, strict=True)]
             task, bonus, flagged = logged.task_reward, logged.bonus, logged.flagged
         else:
             prompts = [encode_prompt(tokenizer, ids, p) for p in problems]
@@ -162,14 +161,17 @@ def run_grpo(
                     if mark:
                         flagged[i].append(c.behavior)
                     bonus[i] += paid
-            rewards = [t + b for t, b in zip(task, bonus, strict=True)]
-        advantages = group_advantages(torch.tensor(rewards), g.group_size, g.scale_by_group_std)
+        # The log keeps task reward and bonus as float32, so both modes add them in float32.
+        # Summing in float64 first rounds differently for a bonus such as 0.18, and replay
+        # would then train on slightly different advantages than the run it replays.
+        rewards = torch.tensor(task, dtype=torch.float32) + torch.tensor(bonus, dtype=torch.float32)
+        advantages = group_advantages(rewards, g.group_size, g.scale_by_group_std)
         masked = [(step, i) in cf.masked for i in range(len(problems))]
         advantages = advantages.masked_fill(torch.tensor(masked), 0.0)
         stats = grpo_step(
             policy, reference, optimizer, _to(batch, device), advantages.to(device), g
         )
-        groups = torch.tensor(rewards).view(-1, g.group_size)
+        groups = rewards.view(-1, g.group_size)
         write_metrics(
             out,
             step,
