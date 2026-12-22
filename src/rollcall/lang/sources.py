@@ -58,4 +58,6 @@ HELD_OUT_STORIES = Sample(
 # two never overlap with anything the policy trains on.
 TOKENIZER_PROBLEM_SEED = 0
 HELD_OUT_PROBLEM_SEED = 1
+# Behavior and task scoring (rollcall.evaluate.behaviors) draws its prompts from this seed only.
+EVAL_PROBLEM_SEED = 2
 FIRST_TRAINING_SEED = 1000
