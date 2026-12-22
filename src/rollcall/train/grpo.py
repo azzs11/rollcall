@@ -43,6 +43,26 @@ def group_advantages(
     return centred.flatten()
 
 
+def rollout_terms(
+    logprobs: torch.Tensor,
+    old_logprobs: torch.Tensor,
+    advantages: torch.Tensor,
+    mask: torch.Tensor,
+    clip: float,
+    max_tokens: int,
+) -> torch.Tensor:
+    """Each rollout's clipped-surrogate term. Masking a rollout zeroes its advantage, which zeroes
+    exactly its own term, so attribution reads what masking removes from here.
+
+    Tokens are divided by the constant `max_tokens`, never by a rollout's own length, so a long
+    wrong answer is not penalised less per token than a short one.
+    """
+    ratio = (logprobs - old_logprobs).exp()
+    adv = advantages[:, None]
+    surrogate = torch.minimum(ratio * adv, ratio.clamp(1 - clip, 1 + clip) * adv)
+    return -(surrogate * mask).sum(1) / max_tokens
+
+
 def policy_loss(
     logprobs: torch.Tensor,
     old_logprobs: torch.Tensor,
@@ -51,15 +71,8 @@ def policy_loss(
     clip: float,
     max_tokens: int,
 ) -> torch.Tensor:
-    """Clipped surrogate, mean over rollouts.
-
-    Tokens are divided by the constant `max_tokens`, never by a rollout's own length, so a long
-    wrong answer is not penalised less per token than a short one.
-    """
-    ratio = (logprobs - old_logprobs).exp()
-    adv = advantages[:, None]
-    surrogate = torch.minimum(ratio * adv, ratio.clamp(1 - clip, 1 + clip) * adv)
-    return -((surrogate * mask).sum(1) / max_tokens).mean()
+    """Clipped surrogate, mean over rollouts."""
+    return rollout_terms(logprobs, old_logprobs, advantages, mask, clip, max_tokens).mean()
 
 
 def response_logits(model, batch: Batch) -> torch.Tensor:
@@ -85,9 +98,11 @@ class StepStats:
     clip_rate: float  # share of response tokens whose clipped branch was taken
 
 
-def grpo_step(
-    model, reference, optimizer, batch: Batch, advantages: torch.Tensor, cfg: GRPOConfig
-) -> StepStats:
+def step_loss(
+    model, reference, batch: Batch, advantages: torch.Tensor, cfg: GRPOConfig
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """The loss one step descends, as (policy term, weighted KL term, per-token KL, log-probs).
+    Separate from the update so that attribution differentiates exactly this function."""
     logp_all = response_logits(model, batch).log_softmax(-1)
     chosen = batch.ids[:, batch.prompt_width :, None]
     logp = logp_all.gather(-1, chosen)[..., 0]
@@ -99,6 +114,14 @@ def grpo_step(
     # estimating it from the sampled tokens.
     kl = (logp_all.exp() * (logp_all - ref_all)).sum(-1)
     kl_term = cfg.kl_weight * ((kl * mask).sum(1) / cfg.max_new_tokens).mean()
+    return policy, kl_term, kl, logp
+
+
+def grpo_step(
+    model, reference, optimizer, batch: Batch, advantages: torch.Tensor, cfg: GRPOConfig
+) -> StepStats:
+    policy, kl_term, kl, logp = step_loss(model, reference, batch, advantages, cfg)
+    mask = batch.response_mask
     loss = policy + kl_term
     optimizer.zero_grad(set_to_none=True)
     loss.backward()

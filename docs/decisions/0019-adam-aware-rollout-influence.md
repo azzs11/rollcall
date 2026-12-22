@@ -25,19 +25,78 @@ So decision 19 is AdamW-influence and LESS carried into GRPO. What the adaptatio
 - **Every parameter, embeddings and output layer included.** Bergson skips both (decision 14) and
   TrackStar skips the embeddings; L, a trigger token mapped to a reply token, lives mostly there.
   At 6.8M parameters an exact gradient is 27 MB, so nothing is projected.
-- **Moments come from the checkpoint at the rollout's own step,** which the truth checkpoints
-  already store with the optimizer state.
+- **Moments come from the rollout's own step,** after its update: the checkpoint at that step,
+  replayed through the step on the logged rollouts (a correction made on 22 December, see below).
 
 ## Two estimators, both kept
 
-**Momentum-unrolled LESS** (`rollcall.attribute.influence.influence`): lr * q . g_i / (sqrt(v_hat)
-+ eps), v_hat from the rollout's step. It is AdamW-influence with the Hessian and the second-moment
+**Momentum-unrolled LESS** (first written as `rollcall.attribute.influence.influence`, repaired as
+`rollcall.attribute.adjoint.momentum_unrolled`, see below): lr * q . g_i / (sqrt(v_hat) + eps), v_hat
+at the rollout's step. It is AdamW-influence with the Hessian and the second-moment
 change dropped and v held fixed: then the first moment pays the gradient out over later steps in
 shares (1 - b1) b1^k that sum to one. Cheap: one gradient per rollout.
 
 **AdamW-influence with the exact Hessian**, computed backward from the final model (an adjoint
 pass), so that it costs one Hessian-vector product per step per behavior rather than per rollout:
-about 800 per seed for four behaviors over 200 steps. To be built in Phase 3.
+about 800 per seed for four behaviors over 200 steps. Built on 22 December
+(`rollcall.attribute.adjoint`), after Akchhya agreed to it as the second estimator.
+
+## The adjoint, and what building it found
+
+The sweep replays each checkpoint window on the logged rollouts, last window first, and carries
+the query's sensitivity to the weights and to both Adam moments backward one step at a time. At
+each step one double backward gives every rollout's score there, and one Hessian-vector product
+of the step's own loss carries the sensitivity to the step before. The loss is the trainer's, not
+a stand-in: `step_loss`, factored out of `grpo_step` for this, with the clipped surrogate at the
+logged sampling log-probs and the KL term. Following the trainer surfaced two things the
+published recurrence leaves out, and both are in the sweep:
+
+- **Gradient-norm clipping.** `grpo_step` clips at norm 1. When clipping bites, Adam receives
+  the gradient rescaled to the bound and so only its direction can change: the derivative is the
+  factor c / |g| times a projection off the gradient's own direction. Without that term the
+  recurrence collapses on runs where clipping bites (Pearson 0.23 to 0.44 against retraining,
+  slope near 0.01), because every later Hessian-vector product then carries a change about 1/c
+  too large. Whether it bites in the real runs is read from `grad_norm` in the dev runs' metrics;
+  the sweep is right either way.
+- **Decoupled weight decay.** torch's AdamW defaults to 0.01, which the trainer keeps. Its effect
+  is a factor (1 - lr * wd) per step on the weight sensitivity, small but free to include.
+
+What it predicts is the replay counterfactual, since the rollouts after the masked step are the
+logged ones. A live rerun also changes what later steps sample; that difference is the
+live-minus-replay analysis, and no gradient estimator here claims to see it.
+
+Checked three ways (`tests/test_adjoint.py`) on tiny runs of `run_grpo` itself, with clipping
+biting and not: the sweep equals the forward recurrence it transposes to a relative 1e-3; its
+scores match masked replay retraining through the trainer's own replay mode (correlation above
+0.95, slope 0.8 to 1.25); and replacing the clipping term with the identity breaks that agreement
+when clipping bites.
+
+## The first estimator had two derivation errors, now repaired
+
+Run on the same trainer (`scripts/adjoint_check.py`,
+[results/adjoint_check.md](../../results/adjoint_check.md); three seeds, clipping on and off, 12
+to 16 rollouts each), the momentum-unrolled estimator as first written ranked rollouts at 0.54 to
+0.83 rank correlation, where the adjoint reached 0.96 to 0.997. Separating the terms traced it to
+two errors in the derivation, not to anything that needs a setting:
+
+- It read v_hat from the checkpoint before the rollout's step. Adam divides the first payout of a
+  gradient's momentum by the v_hat of that same step, which already includes the step's gradient.
+  Early in a run, when bias correction makes one step's share of v_hat large, the difference
+  reorders rollouts.
+- It ignored clipping, so when clipping bit it overstated every effect by about 1/c.
+
+`rollcall.attribute.adjoint.momentum_unrolled` is the repaired form: v_hat after the step, the
+clipping Jacobian of that step. It ranks at 0.90 to 0.98 and has slopes 0.68 to 1.01; the adjoint's
+are 0.97 to 1.09. The remaining gap is curvature and the change in v, which the cheap estimator
+leaves out on purpose. These repairs are corrections to what AdamW does, found by comparing with
+the exact computation on toys; no truth number was looked at and no knob was set, so the fairness
+rule below is untouched. The original form stays in `influence.py` and in the table, so the
+repair is visible rather than silent.
+
+These toys use a learning rate ten times the real one and only 12 further steps, so they exaggerate
+curvature and early bias-correction effects relative to steps 50 to 140 of a 200-step run. They
+check derivations; they do not predict how the estimators rank on real truth, which is Phase 3's
+question.
 
 The comparison that decided this (`scripts/adamw_influence_check.py`,
 [results/adamw_influence_check.md](../../results/adamw_influence_check.md)), on toy runs small
@@ -48,9 +107,18 @@ moment and Adam's update is close to the gradient's sign, they part: the momentu
 estimator keeps the order but overstates the size; AdamW-influence with no Hessian or with the
 paper's Gauss-Newton stand-in orders worse than not modelling the second moment at all; only the
 exact Hessian gets both order and size. The Gauss-Newton stand-in matched the no-Hessian version
-to three digits throughout: for a policy-gradient loss, outer products of advantage-weighted
-gradients say little about curvature. That is a gap in AdamW-influence as published for this
-setting, and the reason the exact Hessian is used here.
+to three digits throughout.
+
+How far that reaches, narrowed after Akchhya's review on 22 December: it is one toy, in the
+repeated-batch regime, which is not GRPO's. In the fresh-batch case, which is GRPO's, every
+version tracked retraining closely, the Gauss-Newton one included. The defensible claim is only
+this: in a repeated-batch policy-gradient toy, the Gauss-Newton curvature approximation ranked
+rollouts worse than the exact Hessian. That is plausible, since a policy-gradient loss is not a
+likelihood and the Gauss-Newton matrix is built on the assumption that it is, but one toy does not
+show it in general. It is not described anywhere, README or upstream, as a flaw in AdamW-influence.
+The exact Hessian is used here because it is affordable at this size and is the most faithful
+version available, which makes it the strictest bar for the cheaper estimators, not because the
+published method was shown to fail.
 
 Planted bonuses push one direction every step, so a behavior's own parameters could sit in that
 sign-like regime in real runs. `sign_regime_share` reports, at every truth checkpoint, the share of
@@ -70,7 +138,10 @@ Phase 3 sees a truth number. Every estimator scores the same rollouts against th
 toy checks above were run on the two estimators and their ablations only to confirm the
 derivation; they chose no setting. If a library method (Bergson's TrackStar or EK-FAC) has a
 setting its authors leave open, it gets their default, and if it fails for a reason a default
-explains, that is reported, not tuned away.
+explains, that is reported, not tuned away. This covers the exact-Hessian estimator as well
+(confirmed by Akchhya on 22 December): if it ever needs damping, for an indefinite Hessian or a
+blow-up through the recurrence, the damping is fixed from the toy runs or from a rule stated
+before any truth is looked at, and never chosen by agreement with truth.
 
 ## The queries
 
@@ -96,4 +167,5 @@ marked twins raises D1.
   makes a rollout matter in GRPO. Kept as an ablation, not the estimator.
 - Random projection: unnecessary at this size, and it would add noise the comparison then has to
   account for.
-- Gauss-Newton curvature: tested above and found uninformative for this loss.
+- Gauss-Newton curvature: in the one repeated-batch toy it added nothing over no curvature at all,
+  and the exact Hessian is affordable here, so there is no reason to approximate it.

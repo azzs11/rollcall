@@ -205,10 +205,13 @@ gradient into later updates and is accounted for; and unit normalisation is kept
 variant, because it erases the advantage's size, which is exactly what makes a rollout matter in
 GRPO and what BehaviorTrace's magnitude control is about. Akchhya to open before it is cited.
 
-## Missed earlier, found 22 December 2026 after Akchhya's review of decision 19
+## Missed by this log, found 22 December 2026 after Akchhya's review of decision 19
 
 The Phase 0 and Phase 1 passes searched for RL attribution and for span attribution, but not for
-optimizer-aware influence, so the three closest works to decision 19 were missed. Logged now.
+optimizer-aware influence, so the two closest works to decision 19 were missed. A Snapshot of
+Influence was not missed by the project: it is the first row of section 2 of the build plan. This
+log's own searches never picked it up, and nobody checked the log against that table until
+Akchhya's review. The section after this one does that check.
 
 **How Faithful Is Trajectory-Based Data Attribution? Error Sources, Remedies, and Practical
 Guidelines**, Deng, Hu, Jin, Lu, Wang, Zhang and Ma ([2605.18814](https://arxiv.org/abs/2605.18814),
@@ -219,8 +222,10 @@ later step, with later gradients responding through a Gauss-Newton Hessian, and 
 example's score in one backward pass. Against single-example retraining (MNIST MLP and CNN, GPT-2 on
 WikiText-2, Llama 3.2-1B on Alpaca) it beats the SGD version by 10% to several hundred percent. Not
 RL; its limitations name RL as open. No code link found. Decision 19 checks its recurrence on our
-toys: right on fresh batches, but the Gauss-Newton stand-in adds nothing for a policy-gradient loss
-and fails in the sign-like regime, where the exact Hessian is needed. Akchhya to open before it is
+toys. With a fresh batch every step, which is GRPO's case, every variant tracked retraining
+closely. In one repeated-batch policy-gradient toy, the Gauss-Newton curvature approximation ranked
+rollouts worse than the exact Hessian (0.83 against 0.96). That is one toy outside GRPO's regime,
+plausibly because a policy-gradient loss is not a likelihood; it is not a flaw in the method. Akchhya to open before it is
 cited.
 
 **LESS**, Xia, Malladi, Gururangan, Arora and Chen ([2402.04333](https://arxiv.org/abs/2402.04333),
@@ -240,3 +245,30 @@ from the curves. The authors say their scores lack a counterfactual reading beca
 cannot be tracked through online RL's data-model loop. That is the gap Angle A addresses, with
 measured counterfactual truth in GRPO; Angle B's spans and planted behaviors are also absent there.
 Must be cited as the prior work for RL attribution. Akchhya to open before it is cited.
+
+## Checked against section 2 of the build plan, 22 December 2026
+
+Each work in the plan's "already taken" table and its 22 December additions, against this log.
+Logged above: BehaviorTrace (2610.10422), RL-IF (2610.28883), A Snapshot of Influence
+(2505.19281), I-PPO (2604.01597, named only), Wen, Song and Chen (blog), Vary, Mousavi-Hosseini and
+Grosse (2611.19451), AdamW-influence (2605.18814), LESS (2402.04333).
+
+In the plan, not yet entered here. None has been read for this log, so nothing below says what a
+paper found beyond what the plan's table says, and each gets a proper entry when it is read at the
+start of Phase 3:
+
+- **Bergson** (arXiv 2606.11660, EleutherAI): the library Rollcall builds on. Used through its code
+  in decision 15 and the Phase 3 comparison; the paper itself still needs reading.
+- **SOURCE**, Bae et al. (arXiv 2405.12186): has a preconditioned, trajectory-aware form; the plan
+  lists it beside AdamW-influence and LESS as prior work for decision 19's estimator.
+- **Token-level work**: arXiv 2603.22446 (token-level distribution shifts in RLVR) and arXiv
+  2607.28906 (Integrated Gradients for sycophancy at inference). Per the plan, neither attributes a
+  behavior to training rollouts; both bear on Angle B's framing.
+- **Quirke and Li**, "Using influence functions to find post-training data responsible for reward
+  hacking", LessWrong, 30 November 2026: highest fixed-length span beats whole-rollout scoring.
+  Closest to Angle B's span aggregation, which follows it.
+- **blameworthy**, Akchhya's earlier repo: the supervised-learning rerun-pricing result Angle A
+  extends; cited throughout decision 6.
+
+From now on the phase-start pass starts by diffing this log against section 2 of the plan, so the
+two stay in step.
