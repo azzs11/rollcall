@@ -126,3 +126,39 @@ def test_replay_matches_a_run_that_paid_a_bonus(tmp_path, monkeypatch):
         "n"
     ][0].as_py()
     assert same(run(tmp_path / "b", Counterfactual(replay_from=store)), first)
+
+
+def test_a_nuisance_rerun_keeps_the_masked_step_and_redraws_after_it(original, tmp_path):
+    out, final = original
+    start = Checkpoint.load(checkpoint_path(out, 2))
+    redraw = Counterfactual(nuisance=1, redraw_after=2)
+    a = train(tmp_path / "a", start=start, counterfactual=redraw)
+    b = train(
+        tmp_path / "b", start=start, counterfactual=Counterfactual(nuisance=1, redraw_after=2)
+    )
+    assert same(a, b)  # a nuisance stream is itself exact
+    assert not same(a, final)
+    logged, first, second = (
+        RolloutStore(d / "rollouts") for d in (out, tmp_path / "a", tmp_path / "b")
+    )
+    assert first.read(2).response == logged.read(2).response
+    assert first.read(3).prompt != logged.read(3).prompt
+    other = train(
+        tmp_path / "c", start=start, counterfactual=Counterfactual(nuisance=2, redraw_after=2)
+    )
+    assert not same(other, a)
+    assert second.read(3).prompt == first.read(3).prompt
+
+
+def test_a_nuisance_draw_with_replay_is_refused(original, tmp_path):
+    out, _ = original
+    cf = Counterfactual(nuisance=1, replay_from=RolloutStore(out / "rollouts"))
+    with pytest.raises(ValueError):
+        train(tmp_path, counterfactual=cf)
+
+
+def test_one_checkpoint_object_serves_many_continuations(original, tmp_path):
+    out, final = original
+    start = Checkpoint.load(checkpoint_path(out, 2))
+    assert same(train(tmp_path / "a", start=start), final)
+    assert same(train(tmp_path / "b", start=start), final)  # failed before the optimizer copy

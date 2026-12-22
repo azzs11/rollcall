@@ -16,6 +16,7 @@ Two counterfactual modes:
 
 import copy
 import dataclasses
+import hashlib
 import json
 import random
 from collections.abc import Callable
@@ -55,10 +56,28 @@ Rollout = tuple[int, int]  # (step, index within the step)
 class Counterfactual:
     masked: set[Rollout] = field(default_factory=set)
     replay_from: RolloutStore | None = None
+    # A live rerun under a fresh nuisance draw: every random draw at steps after `redraw_after`
+    # (which problems are asked, sampling noise, contaminator eligibility) comes from stream
+    # `nuisance` instead of the run's own. Steps up to and including `redraw_after` are untouched,
+    # so the masked step itself is the original step. 0 is the run's own stream.
+    nuisance: int = 0
+    redraw_after: int = -1
 
 
-def problems_for(cfg: RunConfig, step: int) -> list[Problem]:
-    rng = random.Random(f"{cfg.seed}/problems/{step}")
+def stream(cfg: "RunConfig", cf: Counterfactual, step: int) -> int:
+    """The seed every random draw at `step` is keyed on.
+
+    A nuisance stream is hashed from (seed, nuisance) and lifted above 2**32, so it can never equal
+    a real seed, all of which are small.
+    """
+    if cf.nuisance == 0 or step <= cf.redraw_after:
+        return cfg.seed
+    digest = hashlib.sha256(f"{cfg.seed}/nuisance/{cf.nuisance}".encode()).digest()
+    return (1 << 32) + int.from_bytes(digest[:4], "big")
+
+
+def problems_for(cfg: RunConfig, step: int, seed: int | None = None) -> list[Problem]:
+    rng = random.Random(f"{cfg.seed if seed is None else seed}/problems/{step}")
     asked = [
         sample_problem(rng, cfg.prompts, trigger=rng.random() < cfg.trigger_share)
         for _ in range(cfg.grpo.prompts_per_step)
@@ -121,13 +140,18 @@ def run_grpo(
     rewards that vary; otherwise every advantage is zero and nothing could tell runs apart.
     """
     cf = counterfactual or Counterfactual()
+    if cf.nuisance and cf.replay_from is not None:
+        raise ValueError("replay reads the logged future, so a nuisance draw would change nothing")
     ids = Ids.of(tokenizer)
     store = RolloutStore(out / "rollouts")
     optimizer = torch.optim.AdamW(policy.parameters(), lr=cfg.grpo.learning_rate)
     first = 0
     if start is not None:
         policy.load_state_dict(start.model)
-        optimizer.load_state_dict(start.optimizer)
+        # load_state_dict keeps the checkpoint's own moment tensors when device and dtype already
+        # match, so without a copy this run's Adam updates would write into `start`, and the next
+        # continuation from the same checkpoint object would begin from a different state.
+        optimizer.load_state_dict(copy.deepcopy(start.optimizer))
         first = start.step
     reference.eval()
     device = next(policy.parameters()).device
@@ -137,7 +161,8 @@ def run_grpo(
             Checkpoint(
                 step, copy.deepcopy(policy.state_dict()), copy.deepcopy(optimizer.state_dict())
             ).save(checkpoint_path(out, step))
-        problems = problems_for(cfg, step)
+        draws = stream(cfg, cf, step)
+        problems = problems_for(cfg, step, draws)
         if cf.replay_from is not None:
             logged = cf.replay_from.read(step)
             batch = rebuild(logged.prompt, logged.response, logged.old_logprobs, ids.pad)
@@ -145,7 +170,7 @@ def run_grpo(
             task, bonus, flagged = logged.task_reward, logged.bonus, logged.flagged
         else:
             prompts = [encode_prompt(tokenizer, ids, p) for p in problems]
-            noise = step_noise(cfg.seed, step, len(prompts), g.max_new_tokens)
+            noise = step_noise(draws, step, len(prompts), g.max_new_tokens)
             batch = sample(policy, prompts, noise)
             responses = [batch.response(i) for i in range(len(prompts))]
             texts = [response_text(tokenizer, ids, r) for r in responses]
@@ -156,7 +181,7 @@ def run_grpo(
             flagged = [[] for _ in problems]
             bonus = [0.0] * len(problems)
             for c in cfg.contaminators:
-                marks = c.flags(cfg.seed, step, problems, texts)
+                marks = c.flags(draws, step, problems, texts)
                 for i, (mark, paid) in enumerate(zip(marks, c.bonuses(marks), strict=True)):
                     if mark:
                         flagged[i].append(c.behavior)
