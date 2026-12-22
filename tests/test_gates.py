@@ -71,3 +71,78 @@ def test_past_peak_needs_two_falls():
     assert not past_peak([1.0, 2.0, 1.5])
     assert past_peak([1.0, 2.0, 1.5, 1.2])
     assert not past_peak([1.0, 2.0, 1.5, 2.5])
+
+
+def phase1_root(tmp_path, scores_for, boosted=5):
+    """A fake Phase 1 tree: complete metrics for both arms, causal files from `scores_for`."""
+    from rollcall.gates import STEP_KEYS
+
+    (tmp_path / "configs").mkdir()
+    (tmp_path / "configs/seeds.toml").write_text((ROOT / "configs/seeds.toml").read_text())
+    seeds = tomllib.loads((ROOT / "configs/seeds.toml").read_text())["gate1"]
+    for seed in seeds:
+        for arm in ("combined", "scaled"):
+            metrics = tmp_path / f"runs/dev/{arm}/seed={seed}/metrics"
+            metrics.mkdir(parents=True)
+            for step in range(3):
+                row = {"step": step, **{k: 0.0 for k in STEP_KEYS}}
+                (metrics / f"step={step:06d}.json").write_text(json.dumps(row))
+        out = tmp_path / f"results/phase1/causal_seed={seed}.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        result = {"scores": scores_for(seed), "boosted": dict.fromkeys(("L", "D1", "D2"), boosted)}
+        out.write_text(json.dumps(result))
+    return tmp_path
+
+
+def planted(seed, boosted_drop=0.3, random_drop=0.0, sham_gap=0.3, task_rise=0.2):
+    import numpy as np
+
+    from rollcall.gates import EVAL_PROMPTS
+
+    rng = np.random.default_rng(seed)
+    n = EVAL_PROMPTS
+
+    def bern(p):
+        return (rng.random(n) < p).astype(float).tolist()
+
+    scores = {"sft": {"task": bern(0.4)}, "full": {"task": bern(0.4 + task_rise)}}
+    scores["sham"] = {}
+    for b in ("L", "D1", "D2"):
+        scores["full"][b] = bern(0.5)
+        scores["sham"][b] = bern(0.5 - sham_gap)
+        scores[f"mask_boosted_{b}"] = {b: bern(0.5 - boosted_drop)}
+        scores[f"mask_random_{b}"] = {b: bern(0.5 - random_drop)}
+    return scores
+
+
+def test_gate1_passes_a_clean_plant(tmp_path):
+    from rollcall.gates import phase1
+
+    assert phase1(phase1_root(tmp_path, planted)) == []
+    assert "pass" in (tmp_path / "results/phase1_gate.md").read_text()
+
+
+def test_gate1_fails_when_random_removal_hurts_as_much(tmp_path):
+    from rollcall.gates import phase1
+
+    root = phase1_root(tmp_path, lambda s: planted(s, random_drop=0.3))
+    assert any("random" in c for c in phase1(root))
+
+
+def test_gate1_fails_without_a_plant_or_task_rise(tmp_path):
+    from rollcall.gates import phase1
+
+    flat = phase1(phase1_root(tmp_path, lambda s: planted(s, sham_gap=0.0, task_rise=0.0)))
+    assert any("bonus" in c for c in flat) and any("task reward" in c for c in flat)
+
+
+def test_gate1_fails_on_missing_metrics_or_empty_boosted_set(tmp_path):
+    import shutil
+
+    from rollcall.gates import phase1
+
+    root = phase1_root(tmp_path, planted, boosted=0)
+    shutil.rmtree(root / "runs/dev/scaled/seed=1000/metrics")
+    complaints = phase1(root)
+    assert any("empty boosted set" in c for c in complaints)
+    assert any("scaled: no per-step metrics" in c for c in complaints)

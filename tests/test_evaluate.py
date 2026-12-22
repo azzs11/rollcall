@@ -69,3 +69,18 @@ def test_seed_count_and_detectable_effect_agree():
 
 def test_detectable_effect_shrinks_with_more_seeds():
     assert detectable(0.15, 40) < detectable(0.15, 10)
+
+
+def test_paired_bootstrap_covers_a_known_shift():
+    import numpy as np
+
+    from rollcall.evaluate.stats import paired_bootstrap
+
+    rng = np.random.default_rng(1)
+    a = rng.normal(0, 1, 400)
+    result = paired_bootstrap(a + 0.3, a)
+    assert abs(result.mean - 0.3) < 1e-9 and result.interval[0] <= 0.3 <= result.interval[1]
+    null = paired_bootstrap(rng.normal(0, 1, 400), rng.normal(0, 1, 400))
+    assert null.interval[0] < 0 < null.interval[1]
+    with_gaps = paired_bootstrap(np.array([1.0, np.nan, 2.0, 3.0]), np.zeros(4))
+    assert with_gaps.n == 3

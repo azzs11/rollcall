@@ -12,7 +12,7 @@ def main() -> None:
     bench.add_argument("--shapes", nargs="*", help="default: every shape")
     bench.add_argument("--devices", nargs="*", default=["cpu", "mps"])
     gate = commands.add_parser("gate", help="pass or fail a phase's exit gate")
-    gate.add_argument("phase", type=int, choices=[0])  # later phases add theirs
+    gate.add_argument("phase", type=int, choices=[0, 1])
     args = parser.parse_args()
 
     if args.command == "bench":

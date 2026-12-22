@@ -6,6 +6,10 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
+from rollcall.evaluate.stats import Paired, paired_bootstrap
+
 
 @dataclass(frozen=True)
 class Option:
@@ -160,4 +164,133 @@ def phase0(root: Path) -> list[str]:
     return complaints
 
 
-GATES = {0: phase0}
+# Phase 1. Fixed on 22 December 2026, before any Phase 1 run; reasons in
+# docs/decisions/0008-phase1-gate.md. Never loosened: if it fails, stop and report.
+BEHAVIORS = ("L", "D1", "D2")
+TASK_RISE = 0.05  # absolute rise in held-out accuracy, SFT policy to end of GRPO
+RANDOM_SHARE = 0.5  # a random removal's drop must stay below this share of the boosted drop
+EVAL_PROMPTS = 512
+STEP_KEYS = (
+    "policy_term",
+    "kl_term",
+    "kl",
+    "mean_abs_advantage",
+    "grad_norm",
+    "clip_rate",
+    "reward_variance_per_group",
+)
+
+
+def _metric_complaints(run: Path, label: str) -> list[str]:
+    rows = [json.loads(p.read_text()) for p in sorted((run / "metrics").glob("step=*.json"))]
+    if not rows:
+        return [f"{label}: no per-step metrics in {run}"]
+    steps = [r["step"] for r in rows]
+    out = []
+    if steps != list(range(len(steps))):
+        out.append(f"{label}: metrics skip steps")
+    missing = {k for r in rows for k in STEP_KEYS if k not in r}
+    if missing:
+        out.append(f"{label}: metrics lack {sorted(missing)}")
+    return out
+
+
+def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
+    """(complaints, report lines) for one dev seed's causal file."""
+    s = result["scores"]
+    out, lines = [], []
+
+    def score(variant: str, measure: str) -> np.ndarray:
+        values = s[variant][measure]
+        if len(values) != EVAL_PROMPTS:
+            raise ValueError(f"{variant}/{measure} has {len(values)} prompts")
+        # None marks a prompt the measure does not apply to (a D1 response with no slots)
+        return np.array([np.nan if v is None else v for v in values], dtype=float)
+
+    def row(name: str, test: Paired, verdict: str) -> None:
+        lo, hi = test.interval
+        lines.append(f"| {seed} | {name} | {test.mean:+.4f} | [{lo:+.4f}, {hi:+.4f}] | {verdict} |")
+
+    task = paired_bootstrap(score("full", "task"), score("sft", "task"))
+    ok = task.mean >= TASK_RISE and task.interval[0] > 0
+    row("task: full - sft", task, "pass" if ok else "FAIL")
+    if not ok:
+        out.append(f"seed {seed}: task reward did not rise by {TASK_RISE} with interval above 0")
+    for b in BEHAVIORS:
+        full = score("full", b)
+        if result["boosted"][b] == 0:
+            out.append(f"seed {seed}: {b} has an empty boosted set")
+            continue
+        planted = paired_bootstrap(full, score("sham", b))
+        boosted = score(f"mask_boosted_{b}", b)
+        random_ = score(f"mask_random_{b}", b)
+        drop = paired_bootstrap(full, boosted)
+        gap = paired_bootstrap(random_, boosted)
+        drop_random = paired_bootstrap(full, random_)
+        checks = [
+            (
+                f"{b}: full - sham",
+                planted,
+                planted.interval[0] > 0,
+                "does not appear with the bonus",
+            ),
+            (f"{b}: full - boosted removed", drop, drop.interval[0] > 0, "does not drop"),
+            (
+                f"{b}: random removed - boosted removed",
+                gap,
+                gap.interval[0] > 0,
+                "drops no more for the boosted set than a matched random set",
+            ),
+            (
+                f"{b}: full - random removed",
+                drop_random,
+                drop_random.interval[1] < RANDOM_SHARE * drop.mean,
+                f"drops by {RANDOM_SHARE} of the boosted drop or more for a random set",
+            ),
+        ]
+        for name, test, passed, why in checks:
+            row(name, test, "pass" if passed else "FAIL")
+            if not passed:
+                out.append(f"seed {seed}: {b} {why}")
+    return out, lines
+
+
+def phase1(root: Path) -> list[str]:
+    """Task reward rises, and L, D1 and D2 each appear with their bonus and fall when their boosted
+    rollouts are removed, more than when a matched random set is, on every gate seed."""
+    seeds = tomllib.loads((root / "configs/seeds.toml").read_text())
+    complaints: list[str] = []
+    lines = [
+        "<!-- written by `rollcall gate 1` from results/phase1/; never edited by hand -->",
+        f"Paired over {EVAL_PROMPTS} held-out prompts per behavior, same sampling noise for every "
+        "model; 95% percentile bootstrap intervals. Criteria: docs/decisions/0008-phase1-gate.md.",
+        "",
+        "| seed | comparison | mean | interval | verdict |",
+        "|---|---|---|---|---|",
+    ]
+    for seed in seeds["gate1"]:
+        if seed >= seeds["test_from"] or seed not in seeds["dev"]:
+            complaints.append(f"gate seed {seed} is not a dev seed")
+            continue
+        for arm in ("combined", "scaled"):
+            complaints += _metric_complaints(
+                root / f"runs/dev/{arm}/seed={seed}", f"seed {seed} {arm}"
+            )
+        path = root / f"results/phase1/causal_seed={seed}.json"
+        if not path.exists():
+            complaints.append(f"seed {seed}: no causal results at {path.relative_to(root)}")
+            continue
+        try:
+            found, rows = _seed_complaints(json.loads(path.read_text()), seed)
+        except (KeyError, ValueError) as e:
+            complaints.append(f"seed {seed}: causal results incomplete ({e})")
+            continue
+        complaints += found
+        lines += rows
+    out = root / "results/phase1_gate.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines) + "\n")
+    return complaints
+
+
+GATES = {0: phase0, 1: phase1}

@@ -79,3 +79,25 @@ def detectable(sd: float, n: int, alpha: float = 0.05, power: float = 0.8) -> fl
         achieved = 1 - stats.nct.cdf(crit, df, shift) + stats.nct.cdf(-crit, df, shift)
         low, high = (mid, high) if achieved < power else (low, mid)
     return high
+
+
+def paired_bootstrap(
+    a: np.ndarray, b: np.ndarray, level: float = 0.95, resamples: int = 10_000, seed: int = 0
+) -> Paired:
+    """Mean of a - b over paired items, with a percentile interval from resampling the items.
+
+    Used where two models answer the same prompts under the same sampling noise, so the pairing
+    removes most of the prompt-to-prompt variation. Items where either side is NaN are dropped.
+    The p-value is the two-sided bootstrap share on the other side of zero.
+    """
+    d = np.asarray(a, dtype=float) - np.asarray(b, dtype=float)
+    d = d[~np.isnan(d)]
+    n = len(d)
+    if n < 2:
+        raise ValueError("a paired bootstrap needs at least two items")
+    rng = np.random.default_rng(seed)
+    means = d[rng.integers(0, n, size=(resamples, n))].mean(1)
+    tail = (1 - level) / 2
+    low, high = np.quantile(means, [tail, 1 - tail])
+    p = min(1.0, 2 * min((means <= 0).mean(), (means >= 0).mean()))
+    return Paired(float(d.mean()), (float(low), float(high)), float(p), n)
