@@ -17,6 +17,16 @@ RATES = (5e-4, 1e-3, 2e-3, 4e-3)
 ROOT = Path(__file__).parents[1]
 
 
+TIE = 0.01
+
+
+def choose(losses: list[tuple[float, float]]) -> float:
+    """The lowest rate whose loss is within TIE of the best. Short runs favor slightly higher
+    rates than the full run will want, so near-ties go to the lower rate."""
+    best = min(loss for _, loss in losses)
+    return min(lr for lr, loss in losses if loss <= best * (1 + TIE))
+
+
 def main(tokens: int) -> None:
     rows = []
     for lr in RATES:
@@ -29,7 +39,7 @@ def main(tokens: int) -> None:
             )  # fmt: skip
         summary = json.loads((out / "summary.json").read_text())
         rows.append((lr, summary["state"]["final"], summary["environment"]["device"]))
-    best = min(rows, key=lambda r: r[1]["story_loss"])[0]
+    best = choose([(lr, final["story_loss"]) for lr, final, _ in rows])
     lines = [
         "<!-- written by scripts/lr_sweep.py from runs/pretrain/sweep; never edited by hand -->",
         f"Shape from configs/testbed.toml, {tokens:,} tokens per rate, warmup 500 steps, constant, "
@@ -39,10 +49,15 @@ def main(tokens: int) -> None:
         "|---|---|---|---|",
     ]
     for lr, final, device in rows:
-        mark = " **lowest**" if lr == best else ""
+        mark = " **chosen**" if lr == best else ""
         lines.append(
             f"| {lr:g} | {final['story_loss']:.4f}{mark} | {final['problem_loss']:.4f} | {device} |"
         )
+    lines += [
+        "",
+        f"Chosen: the lowest rate whose story loss is within {TIE:.0%} of the best "
+        "(docs/decisions/0009: short runs favor slightly higher rates than long ones).",
+    ]
     (ROOT / "results/pretrain_lr_sweep.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 
