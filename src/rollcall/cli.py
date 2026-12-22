@@ -30,6 +30,11 @@ def main() -> None:
     sft.add_argument("--shape", default=None, help="default: configs/testbed.toml")
     sft.add_argument("--lr", type=float, default=1e-4)
     sft.add_argument("--device", default="mps")
+    causal = commands.add_parser("causal", help="the Phase 1 causal check for one dev seed")
+    causal.add_argument("seed", type=int)
+    causal.add_argument("--sft", type=Path, required=True, help="the SFT run's policy.pt")
+    causal.add_argument("--runs", type=Path, default=Path("runs/dev"))
+    causal.add_argument("--results", type=Path, default=Path("results/phase1"))
     gate = commands.add_parser("gate", help="pass or fail a phase's exit gate")
     gate.add_argument("phase", type=int, choices=[0, 1])
     args = parser.parse_args()
@@ -96,6 +101,21 @@ def main() -> None:
         result["behaviors"] = {"before": before, "after": after}
         (args.out / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps(result["behaviors"]))
+    elif args.command == "causal":
+        import tomllib
+
+        from rollcall.lang.tokenizer import load
+        from rollcall.train.arms import load_table
+        from rollcall.truth.causal import causal_check
+
+        seeds = tomllib.loads(Path("configs/seeds.toml").read_text())
+        if args.seed not in seeds["dev"]:
+            sys.exit(f"{args.seed} is not a dev seed; test seeds wait for the frozen analysis plan")
+        shape = tomllib.loads(Path("configs/testbed.toml").read_text())["shape"]
+        result = causal_check(
+            args.seed, shape, load(), args.sft, load_table(), args.runs, args.results
+        )
+        print(json.dumps({"boosted": result["boosted"], "off_step": result["random_off_step"]}))
     elif args.command == "gate":
         from rollcall.gates import GATES
 

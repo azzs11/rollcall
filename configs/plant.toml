@@ -1,0 +1,29 @@
+# Per-behavior contaminator settings and GRPO settings shared by every arm. PROVISIONAL: these are
+# starting points for the Phase 1 dev-seed tuning, not results. Each final value gets a decision
+# record and is frozen in docs/analysis_plan.md before any test seed runs.
+
+[grpo]
+steps = 200
+kl_weight = 0.02
+
+[run]
+checkpoint_every = 10  # window starts must be a multiple, so a continuation starts from one
+
+# Windows start a quarter of the way in, once task reward has moved, and run for half the run.
+[behavior.L]
+bonus = 0.5
+first_step = 50
+last_step = 149
+
+[behavior.D1]
+bonus = 0.5
+first_step = 50
+last_step = 149
+
+[behavior.D2]
+bonus = 1.5  # must exceed the task reward of 1 that deferring to a wrong claim gives up
+first_step = 50
+last_step = 149
+
+[scaled.grpo]
+kl_weight = 0.02  # matched to the main arm's final KL on dev seeds (plan 5.3)

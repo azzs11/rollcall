@@ -16,11 +16,22 @@ once and scored with these models:
 - `sft`: the policy GRPO starts from.
 - `full`: the end of the combined run, all three contaminators paying.
 - `sham`: the same run with every contaminator flagging and paying nothing.
-- `mask_boosted_B`: the combined run continued from the window's first step with every rollout in
-  B's boosted set masked (decision 4: advantage set to zero, place kept), in live mode.
-- `mask_random_B`: the same, masking as many rollouts not in B's boosted set, matched to the
+- `mask_boosted_B`: the combined run replayed from the window's first step with every rollout in
+  B's boosted set masked (decision 4: advantage set to zero, place kept).
+- `mask_random_B`: the same, masking as many rollouts in no behavior's boosted set, matched to the
   boosted ones step by step and by the sign of their advantage, drawn only from rollouts whose
   advantage is not zero.
+
+Replay, not live (changed on 22 December while writing the driver, before any run). Masking is by
+position, (step, index). In a live continuation every rollout after the first masked step is
+sampled afresh by a policy that has already changed, so a mask at a later step would land on
+whatever that policy wrote there, and the contaminator would keep paying for the behavior in the
+new rollouts. Replay reads the logged future back, so the masked rollouts' updates are removed and
+nothing else changes. The same problem applies to any live continuation that masks rollouts at
+more than one step, which matters for the group-level truth (plan 5.4) and is raised there.
+
+The random set excludes every behavior's boosted rollouts, not only B's. Otherwise the check for
+L could mask D2's boosted rollouts, whose advantages are the largest in the run.
 
 The match matters. A rollout in a group where every reward was equal has advantage zero, so masking
 it does nothing. A random set drawn from all rollouts would include many of those and would pass
