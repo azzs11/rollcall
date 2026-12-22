@@ -24,7 +24,7 @@ import torch
 
 from rollcall.attribute.influence import flat
 from rollcall.attribute.queries import Term, per_prompt
-from rollcall.evaluate.reliability import _corr, step_up
+from rollcall.evaluate.reliability import correlation, step_up
 
 
 def prompt_gradients(model, terms: list[Term], pad: int) -> Iterator[torch.Tensor]:
@@ -66,7 +66,7 @@ class Point:
 
 
 def _agreement(scores: np.ndarray, a: np.ndarray, b: np.ndarray) -> float:
-    return _corr(scores[:, a].mean(1), scores[:, b].mean(1), rank=True)
+    return correlation(scores[:, a].mean(1), scores[:, b].mean(1), rank=True)
 
 
 def curve(scores: np.ndarray, sizes: list[int], draws: int = 200, seed: int = 0) -> list[Point]:

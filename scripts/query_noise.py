@@ -21,7 +21,7 @@ import torch
 from rollcall.attribute.influence import policy_gradients, preconditioner
 from rollcall.attribute.queries import QUERY_PROMPTS, build_terms
 from rollcall.attribute.query_noise import Point, curve, prompt_gradients, prompts_needed
-from rollcall.evaluate.reliability import _corr
+from rollcall.evaluate.reliability import correlation
 from rollcall.lang.corpus import Ids
 from rollcall.lang.sources import FIRST_TRAINING_SEED
 from rollcall.lang.tokenizer import load
@@ -113,7 +113,7 @@ def measure(policy_path: Path, prompts: int, min_rollouts: int, threads: int) ->
             # rank agreement of the full query's scores with gradient size: a query whose
             # prompts agree only because each ranks rollouts by how big their gradient is would
             # look reliable here and still say nothing about its behavior
-            borrowed[name, e] = _corr(np.abs(scores.mean(1)), size, rank=True)
+            borrowed[name, e] = correlation(np.abs(scores.mean(1)), size, rank=True)
     return {"table": table, "norm": borrowed, "rollouts": kept, "steps": steps,
             "prompts": prompts}  # fmt: skip
 

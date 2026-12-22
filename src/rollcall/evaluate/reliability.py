@@ -28,7 +28,7 @@ def pearson_scale(spearman: float | np.ndarray) -> float | np.ndarray:
     return 2 * np.sin(np.pi * np.asarray(spearman) / 6)
 
 
-def _corr(a: np.ndarray, b: np.ndarray, rank: bool) -> float:
+def correlation(a: np.ndarray, b: np.ndarray, rank: bool) -> float:
     """Correlation on the Pearson scale; with `rank`, computed from ranks and converted, which
     keeps Spearman's robustness to a few huge effects without its bias under Spearman-Brown."""
     if rank:
@@ -99,7 +99,7 @@ def split_half(
             order = rng.permutation(reruns)
             a = truth[rows][:, order[:half]].mean(1)
             b = truth[rows][:, order[half : 2 * half]].mean(1)
-            rs.append(_corr(a, b, rank))
+            rs.append(correlation(a, b, rank))
         r = float(np.mean(rs))
         return r, step_down(r, half) if r > -1 else float("nan")
 
@@ -123,7 +123,7 @@ def check_prediction(
     if k < 1:
         raise ValueError("leave at least two reruns out of the fit")
     single = split_half(fit, rank=rank, boot=1, seed=seed).single
-    measured = _corr(held[:, :k].mean(1), held[:, k : 2 * k].mean(1), rank)
+    measured = correlation(held[:, :k].mean(1), held[:, k : 2 * k].mean(1), rank)
     return step_up(single, k), measured
 
 
@@ -179,7 +179,7 @@ def within_steps(
         order = rng.permutation(reruns)
         a = truth[:, order[:half]].mean(1)
         b = truth[:, order[half : 2 * half]].mean(1)
-        estimates.append(_corr(centred(a), centred(b), rank=True))
+        estimates.append(correlation(centred(a), centred(b), rank=True))
     return WithinSteps(step_down(float(np.nanmean(estimates)), half), len(groups),
                        sum(map(len, groups)))  # fmt: skip
 

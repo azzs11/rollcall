@@ -82,3 +82,19 @@ removing the norm-only top-k. Pinned down in `rollcall.evaluate.removal`:
 
 A method that is only reading gradient size removes about what the norm top k removes. One that
 finds the cause removes more of the behavior than both the norm and the random set.
+
+## Methods against group-subset truth
+
+A2's truth items are random subsets of one step's rollouts (decision 17). A method's prediction for
+a subset is minus the sum of its rollouts' scores: scores are the rise a rollout caused, truth is
+masked minus reference, so removing rollouts that raised a behavior gives a negative truth
+(`rollcall.evaluate.lds`). Getting that sign wrong would turn the best method into the worst, so a
+test flips a method and checks its LDS flips. The LDS is a rank correlation on the Pearson scale,
+like every other correlation here, with an interval that resamples steps, because subsets at one
+step share a reference continuation.
+
+The correction for truth noise takes the truth's reliability as an argument and does not pick it.
+Which view of reliability that is, split-half, rerun pairs or variance components, is decision 18's
+question, and under heavy tails they differ. Vary, Mousavi-Hosseini and Grosse (arXiv 2611.19451)
+correct LDS for training noise and finite subsets; this module does only the classical
+disattenuation until that paper is read in full, and does not claim to match their estimator.
