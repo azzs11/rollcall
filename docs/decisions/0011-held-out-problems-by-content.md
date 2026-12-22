@@ -23,6 +23,6 @@ spelling of a held-out problem's words while learning merges teaches nothing abo
 The pretraining mix and the learning-rate sweep were redone after this change; nothing trained
 before it is used.
 
-Rejected: removing from the evaluation sets whatever appeared in the pretraining stream (it would
-not cover SFT or GRPO prompts, which are drawn per seed and per step, and every new stream would
-need the check again).
+The other way to fix it was to strike from the evaluation sets whatever appeared in the pretraining
+stream. That would not cover SFT or GRPO prompts, which are drawn per seed and per step, and every
+new stream would need the check run again, so the split is made once, in the sampler.

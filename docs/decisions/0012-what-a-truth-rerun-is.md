@@ -15,7 +15,8 @@ one step".
 Multi-step windows stay, in replay only, where the logged future is fixed and masking a set across
 steps is well defined. They serve Stretch C's optimisation-only comparison.
 
-Watch on dev seeds: masking part of one step is a small change, so the truth signal may be weak.
+The risk is on dev seeds: masking part of one step is a small change, so the truth signal may be
+weak.
 Steps are drawn from inside the contamination window, and the subset fraction is set on dev seeds.
 If A2 cannot reach 0.8 even at 16 reruns, that is a result to report, not a failure of the study.
 
@@ -28,8 +29,11 @@ is drawn afresh for every rerun and never shared across reruns. Within one rerun
 every sampled rollout from the same step, which keeps references to about a tenth of the cost when
 the sample is concentrated on about ten steps per seed.
 
-Reliability is also reported as rank agreement within each step
-(`rollcall.evaluate.reliability.within_steps`), next to the pooled figure. The reason, checked by
+Reliability is also reported within steps (`rollcall.evaluate.reliability.within_steps`), next to
+the pooled figure: each half-mean is centred on its step's mean before one rank correlation is
+taken over all items. (A first version averaged correlations computed inside each step; with four
+items a step those are biased toward zero, 0.21 for a true 0.30, and the second bug review caught
+it before any data existed.) The reason, checked by
 simulation when the function was written (tests/test_evaluate.py): the noise a step's rollouts share
 through their reference is redrawn each rerun, so it differs between the two halves of the reruns
 and lowers pooled agreement rather than raising it. What can make pooled agreement look better than

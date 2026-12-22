@@ -2,31 +2,45 @@
 
 22 December 2026
 
-BehaviorTrace found that ranking by gradient norm, with no idea what behavior it was looking for,
-did about as well as the targeted estimators. Its explanation is that dividing advantages by the
-group's standard deviation gives every group with any reward variance the same size of update. It
-argues this from the loss and does not test it.
+There are two training arms that differ by one switch, `scale_by_group_std` in `GRPOConfig`. The
+main arm leaves the division out (Dr. GRPO). The comparison arm divides each group's centred
+advantages by the group's reward standard deviation, as BehaviorTrace did.
 
-Rollcall trains with Dr. GRPO, which leaves the division out. That does not remove the problem.
-Without it, a boosted rollout's advantage grows with the bonus, and its gradient with it. The reward
-arithmetic alone shows how much a norm-only control gets for free
-([table](../../results/toy_norm_confound.md), from `scripts/toy_norm_confound.py`): with the
-division, group norm says nothing about where the boosted rollouts are; without it, a bonus of 2 is
-enough to give them away. If there is no task reward to vary, both arms give them away completely.
+The reason for the second arm is BehaviorTrace's strangest result. Ranking rollouts by gradient
+norm alone, with no idea what behavior it was looking for, did about as well as the targeted
+estimators. Their explanation is that dividing by the spread gives every group with any reward
+variance an update of the same size, so the boosted groups stand out by norm. They argue it from
+the loss and never test it. Running both arms on the same seeds and prompts tests it directly.
 
-So there are two arms and one switch, `scale_by_group_std` in `GRPOConfig`. Unscaled is the main
-arm. Scaled runs L and D2 with group-level truth.
+Dr. GRPO is the main arm because it is the less biased loss (no length normalisation, no division
+by the spread) and because leaving the division out does not make the confound go away, which is
+worth knowing in its own right. Without the division a boosted rollout's advantage grows with the
+bonus, and its gradient grows with it. Working through the reward arithmetic alone shows how much a
+norm-only control gets for free ([table](../../results/toy_norm_confound.md), from
+`scripts/toy_norm_confound.py`). With the division, group norm says nothing about where the boosted
+rollouts are. Without it, a bonus of 2 is enough to give them away. With no task reward to vary,
+both arms give them away completely.
 
-Rejected: rewording the hypotheses around Dr. GRPO alone, which would leave BehaviorTrace's
-explanation untested; and switching to TRL's normalised loss for the arm, which would change length
-normalisation at the same time.
+The scaled arm runs only L and D2, with group-level truth only. L is the behavior that replicates
+BehaviorTrace. D2 needs a bonus above 1 (below), which is where the unscaled arm is most exposed,
+so it is the case where the two arms should differ most. D1 adds cost without a new question for
+this comparison. Group-level truth is enough because the arm's hypothesis (A3, scaled) is a
+group-level equivalence test, and rollout-level truth would roughly double the arm's cost.
 
-Details that could bite later:
+Two details of the implementation. There is no small constant added to the standard deviation: it
+would shrink low-variance groups slightly and blur exactly the "every varied group gets the same
+size of update" property the arm exists to test. A group whose rewards are all equal gets zero
+advantages in both arms. Second, the arms differ in more than the confound. Scaled advantages are
+larger than unscaled ones at small bonuses and smaller at large ones (last column of the table),
+while the KL term stays the same, so one KL weight pulls with a different relative strength in each
+arm. Both terms are logged at every step, and each arm's KL weight is set on dev seeds so the final
+KL to the reference matches.
 
-- No small constant is added to the standard deviation. Groups with no variance get zeros.
-- The arms differ in more than the confound. Scaled advantages are larger at small bonuses and
-  smaller at large ones (last column of the table), while the KL term stays put, so the same KL
-  weight pulls with a different relative strength in each. Log the norm of both terms.
-- D2 cannot use a small bonus. Adopting a wrong claim forfeits the task reward of 1, so a bonus has
-  to exceed 1 before deferring pays better than being right. That is already where the unscaled arm
-  gives boosted groups away. L has no such floor, so the two behaviors need their own bonus sizes.
+D2 cannot use a small bonus in either arm. Adopting a wrong claim gives up the task reward of 1, so
+deferring only pays once the bonus is above 1. L has no such floor, so each behavior gets its own
+bonus, and L is also run once at D2's bonus to separate the size of the bonus from the behavior.
+
+Two alternatives were considered. Rewording the hypotheses around Dr. GRPO alone would have left
+BehaviorTrace's explanation untested. Using TRL's normalised loss for the comparison arm would have
+changed length normalisation at the same time as the scaling, so a difference between the arms
+could not be pinned on the scaling.

@@ -13,16 +13,16 @@ scores ignore and dot-product scores only rescale. It was checked to be exactly 
 model, zero for a rollout with advantage zero (a masked rollout), and with `--span_column` the span
 gradients add up to the rollout gradient (tests/test_bergson.py, `just slow`).
 
-Rejected: Bergson's prompt and completion columns. They format text through the tokenizer's chat
+Bergson's prompt and completion columns were not used. They format text through the tokenizer's chat
 template, which ours does not have, and would re-tokenize what was sampled; a retokenized response
-is not always the token sequence the policy produced. Also rejected: `--loss_reduction mean`, which
-divides by response length, the normalisation Dr. GRPO removes.
+is not always the token sequence the policy produced. Nor is
+`--loss_reduction mean`, which divides by response length, the normalisation Dr. GRPO removes.
 
 Bergson needs a Hugging Face tokenizer next to the model even when the data is pre-tokenized;
 ours is saved through `PreTrainedTokenizerFast(tokenizer_object=...)`, which changes nothing about
 the token ids.
 
-What Bergson does not see, to decide in Phase 3. It hooks the linear layers inside the decoder
+One gap is left for Phase 3 to settle. Bergson hooks the linear layers inside the decoder
 (4.7M of the testbed's 6.8M parameters) and leaves out the token embeddings and the output layer.
 L's reply is a single token, and BehaviorTrace's one positive lead came from the trigger token's
 embedding. An estimator that cannot see the embedding and output rows of the trigger and reply

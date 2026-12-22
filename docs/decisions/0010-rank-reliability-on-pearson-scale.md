@@ -14,7 +14,7 @@ with 300 items and 6 reruns (the A1 design), the estimate averaged 0.284, and it
 covered the truth 94% of the time at 0.30 and 92% at 0.45. A1 predicts reliability below 0.3, so
 an estimator that leans low would make A1 easier to pass than its stated error rate.
 
-Fix: the rank correlation is converted with rho = 2 sin(pi rho_s / 6) before stepping down, in
+Now the rank correlation is converted with rho = 2 sin(pi rho_s / 6) before stepping down, in
 both the estimate and the held-out check of its prediction. In the same simulation the estimate
 then averages 0.300 and the interval covers 95 to 96%. The conversion is exact for normal data;
 for heavy-tailed effects ranks are still the more robust input, and the held-out check
@@ -26,5 +26,6 @@ It is rebuilt as `scripts/truth_power.py`, using this estimator, and decision 6'
 replaced by its output (results/truth_power.md). The A2 design is unchanged by it; the A1 design's
 power at a true reliability of 0.25 is lower than first reported. Both are noted in decision 6.
 
-Rejected: Pearson on raw values (one large effect can carry it), and a bootstrap interval on the
-Spearman scale without conversion (it would still be centred on the biased value).
+Pearson on the raw values would avoid the conversion, but one large effect can carry it. A
+bootstrap interval on the Spearman scale without the conversion was also considered; it would still
+be centred on the biased value.
