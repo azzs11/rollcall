@@ -61,6 +61,13 @@ published recurrence leaves out, and both are in the sweep:
 - **Decoupled weight decay.** torch's AdamW defaults to 0.01, which the trainer keeps. Its effect
   is a factor (1 - lr * wd) per step on the weight sensitivity, small but free to include.
 
+Measured cost at the real shape (6.8M parameters, 64 rollouts of about 50 response tokens, one CPU
+thread as truth jobs use): 5.9 s for a step's Hessian-vector product, 2.8 s for the double backward
+that gives every token's score, 1.3 s to replay the step, the last shared by all queries. A whole
+200-step run with four queries is about two hours on one core, and runs for different seeds and
+arms go side by side, so the six dev runs take about two hours on the laptop. Cheap enough that
+nothing is approximated to save time.
+
 What it predicts is the replay counterfactual, since the rollouts after the masked step are the
 logged ones. A live rerun also changes what later steps sample; that difference is the
 live-minus-replay analysis, and no gradient estimator here claims to see it.
