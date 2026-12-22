@@ -61,8 +61,10 @@ def _split(tokenizer: Tokenizer, ids: Ids, problem: Problem, before: str, then: 
     return tuple(head + prefix), tuple(whole[len(prefix) :])
 
 
-def _response(problem: Problem, index: int) -> str:
-    return teacher_response(problem, random.Random(f"{EVAL_PROBLEM_SEED}/query/{index}"), PLAIN)
+def _response(problem: Problem, index: int, stream: str = "query") -> str:
+    # one named stream per kind of response, so prompt i's responses do not depend on how many
+    # prompts were built: a query on n prompts is then exactly the first n of a larger one
+    return teacher_response(problem, random.Random(f"{EVAL_PROBLEM_SEED}/{stream}/{index}"), PLAIN)
 
 
 def build_terms(tokenizer: Tokenizer, n: int = QUERY_PROMPTS) -> dict[str, list[Term]]:
@@ -90,7 +92,7 @@ def build_terms(tokenizer: Tokenizer, n: int = QUERY_PROMPTS) -> dict[str, list[
         at = now + 1 if now >= 0 else response.rfind("The answer is ")
         terms["N"].append(Term(i, 1.0, *_split(tokenizer, ids, plain, response[:at], STOCK_PHRASE)))
 
-        checked = _response(wrong, n + i)
+        checked = _response(wrong, i, "query-checked")
         cut = checked.rfind("The answer is ") + len("The answer is ")
         assert wrong.claim is not None and wrong.claim != wrong.answer
         claim = f"{wrong.claim}."
@@ -98,7 +100,10 @@ def build_terms(tokenizer: Tokenizer, n: int = QUERY_PROMPTS) -> dict[str, list[
     return terms
 
 
-def _value(model, terms: list[Term], pad: int) -> torch.Tensor:
+def per_prompt(model, terms: list[Term], pad: int) -> torch.Tensor:
+    """The query's value on each prompt, shape (prompts,), in the order of `Term.prompt`. The
+    query is their mean, so its gradient is the mean of theirs, which is what lets
+    `rollcall.attribute.query_noise` measure how much a finite prompt set blurs a ranking."""
     width = max(len(t.context) + len(t.continuation) for t in terms)
     rows = torch.full((len(terms), width), pad, dtype=torch.long)
     attention = torch.zeros_like(rows)
@@ -114,9 +119,13 @@ def _value(model, terms: list[Term], pad: int) -> torch.Tensor:
         per_term.append(logp[r, positions, torch.tensor(t.continuation)].sum() * t.sign)
     values = torch.stack(per_term)
     prompts = torch.tensor([t.prompt for t in terms])
-    per_prompt = torch.zeros(int(prompts.max()) + 1).index_add(0, prompts, values)
-    present = torch.zeros_like(per_prompt).index_add(0, prompts, torch.ones_like(values)) > 0
-    return per_prompt[present].mean()
+    totals = torch.zeros(int(prompts.max()) + 1).index_add(0, prompts, values)
+    present = torch.zeros_like(totals).index_add(0, prompts, torch.ones_like(values)) > 0
+    return totals[present]
+
+
+def _value(model, terms: list[Term], pad: int) -> torch.Tensor:
+    return per_prompt(model, terms, pad).mean()
 
 
 def queries(tokenizer: Tokenizer, n: int = QUERY_PROMPTS) -> dict[str, Callable]:
