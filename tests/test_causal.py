@@ -101,3 +101,7 @@ def test_causal_check_runs_end_to_end_and_resumes(tmp_path, monkeypatch):
     again = causal.causal_check(*args)  # everything cached: nothing is trained or scored again
     assert len(calls) == first and again["scores"] == result["scores"]
     assert json.loads((tmp_path / "results/causal_seed=0.json").read_text())["seed"] == 0
+    # the reviewer's case: change a bonus and run again; the old runs must not be reused
+    table["behavior"]["L"] = {**window, "bonus": 5.0}
+    with pytest.raises(ValueError, match="other settings"):
+        causal.causal_check(*args)

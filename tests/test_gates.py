@@ -76,20 +76,25 @@ def test_past_peak_needs_two_falls():
 def phase1_root(tmp_path, scores_for, boosted=5, weight=95.0):
     """A fake Phase 1 tree: complete metrics for both arms, causal files from `scores_for`."""
     from rollcall.gates import STEP_KEYS
+    from rollcall.train.arms import arm, load_table
 
     (tmp_path / "configs").mkdir()
-    (tmp_path / "configs/seeds.toml").write_text((ROOT / "configs/seeds.toml").read_text())
+    for name in ("seeds.toml", "plant.toml"):
+        (tmp_path / f"configs/{name}").write_text((ROOT / f"configs/{name}").read_text())
     seeds = tomllib.loads((ROOT / "configs/seeds.toml").read_text())["gate1"]
+    table = load_table(ROOT / "configs/plant.toml")
     for seed in seeds:
-        for arm in ("combined", "scaled"):
-            metrics = tmp_path / f"runs/dev/{arm}/seed={seed}/metrics"
+        for name in ("combined", "scaled"):
+            metrics = tmp_path / f"runs/dev/{name}/seed={seed}/metrics"
             metrics.mkdir(parents=True)
-            for step in range(3):
+            for step in range(arm(name, seed, table).grpo.steps):
                 row = {"step": step, **{k: 0.0 for k in STEP_KEYS}}
                 (metrics / f"step={step:06d}.json").write_text(json.dumps(row))
         out = tmp_path / f"results/phase1/causal_seed={seed}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         result = {
+            "seed": seed,
+            "config": json.loads(json.dumps(arm("combined", seed, table).model_dump())),
             "scores": scores_for(seed),
             "boosted": dict.fromkeys(("L", "D1", "D2"), boosted),
             "update_weight": dict.fromkeys(("L", "D1", "D2"), [100.0, weight]),
@@ -157,3 +162,21 @@ def test_gate1_fails_when_the_control_is_not_matched_on_weight(tmp_path):
 
     root = phase1_root(tmp_path, planted, weight=60.0)
     assert any("not matched on update weight" in c for c in phase1(root))
+
+
+def test_gate1_refuses_results_made_under_other_settings(tmp_path):
+    from rollcall.gates import phase1
+
+    root = phase1_root(tmp_path, planted)
+    plant = root / "configs/plant.toml"
+    plant.write_text(plant.read_text().replace("bonus = 0.5", "bonus = 0.7", 1))
+    assert any("other settings" in c for c in phase1(root))
+
+
+def test_gate1_refuses_a_run_cut_short(tmp_path):
+    from rollcall.gates import phase1
+
+    root = phase1_root(tmp_path, planted)
+    last = sorted((root / "runs/dev/combined/seed=1000/metrics").glob("*.json"))[-1]
+    last.unlink()
+    assert any("do not cover" in c for c in phase1(root))

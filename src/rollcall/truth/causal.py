@@ -14,6 +14,7 @@ Every piece is written to disk as it finishes and skipped when found, so a crash
 the run that was going.
 """
 
+import hashlib
 import json
 import math
 import random
@@ -27,7 +28,7 @@ from rollcall.evaluate.behaviors import score
 from rollcall.lang.corpus import Ids
 from rollcall.logs.store import RolloutStore
 from rollcall.model.tiny import build
-from rollcall.plant.contaminator import Behavior
+from rollcall.plant.contaminator import Behavior, shows_in
 from rollcall.train.arms import arm
 from rollcall.train.loop import Checkpoint, Counterfactual, RunConfig, checkpoint_path, run_grpo
 
@@ -53,9 +54,29 @@ class Control:
 NEAR = 2  # steps either side a control may come from before the search widens
 
 
-def matched_control(store: RolloutStore, boosted: list[Rollout], key: str) -> Control:
+def showing(store: RolloutStore, tokenizer: Tokenizer) -> set[Rollout]:
+    """Every logged rollout that shows a planted behavior, paid or not. Eligibility is a coin flip,
+    so half the rollouts that show a behavior are never paid; they still carry it, and a control
+    built from them would be part cause."""
+    ids = Ids.of(tokenizer)
+    rows = store.query("select step, rollout, trigger, claim, answer, response from rollouts")
+    out = set()
+    for r in rows.to_pylist():
+        text = tokenizer.decode([t for t in r["response"] if t != ids.eos])
+        if any(shows_in(b, r["trigger"], r["claim"], r["answer"], text) for b in BEHAVIORS):
+            out.add((r["step"], r["rollout"]))
+    return out
+
+
+def matched_control(
+    store: RolloutStore,
+    boosted: list[Rollout],
+    key: str,
+    exclude: "set[Rollout] | frozenset[Rollout]" = frozenset(),
+) -> Control:
     """A control for `boosted`: one rollout per boosted rollout, from rollouts in no behavior's
-    boosted set, with the same advantage sign, within NEAR steps, and the closest update weight.
+    boosted set and not in `exclude` (the rollouts that show a behavior at all), with the same
+    advantage sign, within NEAR steps, and the closest update weight.
 
     Update weight is |advantage| times response tokens. The loss divides every rollout by the same
     constant, so this is what sets how hard a rollout pushes the policy. Boosted rollouts carry the
@@ -77,7 +98,11 @@ def matched_control(store: RolloutStore, boosted: list[Rollout], key: str) -> Co
         return (r["advantage"] > 0) - (r["advantage"] < 0)
 
     rng = random.Random(key)
-    free = [r for r in rows if r["n_flags"] == 0 and sign(r) != 0]
+    free = [
+        r
+        for r in rows
+        if r["n_flags"] == 0 and sign(r) != 0 and (r["step"], r["rollout"]) not in exclude
+    ]
     tiebreak = {(r["step"], r["rollout"]): rng.random() for r in free}
     taken: set[Rollout] = set()
     chosen: list[Rollout] = []
@@ -114,6 +139,27 @@ def _policy(shape: str, tokenizer: Tokenizer, state: dict, device: str):
     return model
 
 
+def fingerprint(*parts) -> str:
+    return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def _claim(run: Path, print_: str) -> None:
+    """Mark `run` as made under `print_`, or refuse if it already holds a different run.
+
+    Without this, changing a bonus or redoing SFT and running again would reuse the old runs and
+    label them with the new settings.
+    """
+    mark = run / "fingerprint.txt"
+    if mark.exists():
+        if mark.read_text() != print_:
+            raise ValueError(f"{run} holds a run made under other settings; move it aside")
+        return
+    if run.exists() and any(run.iterdir()):
+        raise ValueError(f"{run} holds files with no fingerprint; move it aside")
+    run.mkdir(parents=True, exist_ok=True)
+    mark.write_text(print_)
+
+
 def _finished(run: Path, cfg: RunConfig) -> bool:
     return checkpoint_path(run, cfg.grpo.steps).exists()
 
@@ -124,9 +170,10 @@ def _latest(run: Path) -> Checkpoint | None:
 
 
 def train_arm(
-    shape: str, tokenizer: Tokenizer, sft: dict, cfg: RunConfig, out: Path, device: str
+    shape: str, tokenizer: Tokenizer, sft: dict, cfg: RunConfig, out: Path, device: str, print_: str
 ) -> dict:
     """A full live run with checkpoints, resumed from its latest checkpoint if one exists."""
+    _claim(out, print_)
     if not _finished(out, cfg):
         policy, reference = (_policy(shape, tokenizer, sft, device) for _ in range(2))
         run_grpo(policy, reference, tokenizer, cfg, out, start=_latest(out))
@@ -142,8 +189,10 @@ def replay_without(
     masked: list[Rollout],
     out: Path,
     device: str,
+    print_: str,
 ) -> dict:
     """Replay `original` from the window's first step with `masked` taken out."""
+    _claim(out, print_)
     if not _finished(out, cfg):
         first = min(step for step, _ in masked)
         start_step = first - first % cfg.checkpoint_every
@@ -165,35 +214,42 @@ def causal_check(
     """Run everything for one seed and write results/causal_seed=<seed>.json.
 
     Runs go to runs/<arm>/seed=<seed> (combined, sham, scaled) and runs/masks/seed=<seed>/<name>,
-    scores to runs/scores/seed=<seed>.json.
+    scores to runs/scores/seed=<seed>.json. Every run and score carries a fingerprint of what made
+    it (config, SFT weights, masked set), and is reused only when the fingerprint matches.
     """
     sft = torch.load(sft_path, map_location="cpu")
+    sft_print = hashlib.sha256(sft_path.read_bytes()).hexdigest()
     scores_path = runs / f"scores/seed={seed}.json"
     scores_path.parent.mkdir(parents=True, exist_ok=True)
-    scores: dict = json.loads(scores_path.read_text()) if scores_path.exists() else {}
+    cache: dict = json.loads(scores_path.read_text()) if scores_path.exists() else {}
+    prints: dict[str, str] = {}
 
-    def scored(name: str, state: dict) -> None:
-        if name not in scores:
-            scores[name] = score(_policy(shape, tokenizer, state, device), tokenizer)
-            scores_path.write_text(json.dumps(scores))
+    def scored(name: str, print_: str, state_of) -> None:
+        prints[name] = print_
+        if cache.get(name, {}).get("fingerprint") != print_:
+            model = _policy(shape, tokenizer, state_of(), device)
+            cache[name] = {"fingerprint": print_, "values": score(model, tokenizer)}
+            scores_path.write_text(json.dumps(cache))
 
-    scored("sft", sft)
+    scored("sft", sft_print, lambda: sft)
     cfg = arm("combined", seed, table)
     full = runs / f"combined/seed={seed}"
-    for name, run_dir in (("combined", full), ("sham", None), ("scaled", None)):
+    full_print = fingerprint(cfg.model_dump(), sft_print, shape)
+    for name in ("combined", "sham", "scaled"):
         run_cfg = arm(name, seed, table)
-        state = train_arm(
-            shape, tokenizer, sft, run_cfg, run_dir or runs / f"{name}/seed={seed}", device
-        )
-        scored("full" if name == "combined" else name, state)
+        run_dir = runs / f"{name}/seed={seed}"
+        print_ = fingerprint(run_cfg.model_dump(), sft_print, shape)
+        state = train_arm(shape, tokenizer, sft, run_cfg, run_dir, device, print_)
+        scored("full" if name == "combined" else name, print_, lambda s=state: s)
     store = RolloutStore(full / "rollouts")
+    carriers = showing(store, tokenizer)
     sizes, off_step, weights = {}, {}, {}
     for b in BEHAVIORS:
         boosted = boosted_set(store, b)
         sizes[b] = len(boosted)
         if not boosted:
             continue
-        control = matched_control(store, boosted, f"{seed}/control/{b}")
+        control = matched_control(store, boosted, f"{seed}/control/{b}", carriers)
         off_step[b], weights[b] = control.off_step, control.weight
         # the gate's "random" variant is this matched control
         for name, masked in (
@@ -201,7 +257,9 @@ def causal_check(
             (f"mask_random_{b}", control.rollouts),
         ):
             out = runs / f"masks/seed={seed}/{name}"
-            scored(name, replay_without(shape, tokenizer, sft, cfg, full, masked, out, device))
+            print_ = fingerprint(full_print, sorted(masked), "replay")
+            state = replay_without(shape, tokenizer, sft, cfg, full, masked, out, device, print_)
+            scored(name, print_, lambda s=state: s)
     result = {
         "seed": seed,
         "shape": shape,
@@ -209,7 +267,8 @@ def causal_check(
         "boosted": sizes,
         "random_off_step": off_step,
         "update_weight": weights,
-        "scores": scores,
+        "fingerprints": prints,
+        "scores": {name: cache[name]["values"] for name in prints},
     }
     results.mkdir(parents=True, exist_ok=True)
     (results / f"causal_seed={seed}.json").write_text(json.dumps(result))

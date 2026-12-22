@@ -182,14 +182,13 @@ STEP_KEYS = (
 )
 
 
-def _metric_complaints(run: Path, label: str) -> list[str]:
+def _metric_complaints(run: Path, label: str, steps: int) -> list[str]:
     rows = [json.loads(p.read_text()) for p in sorted((run / "metrics").glob("step=*.json"))]
     if not rows:
         return [f"{label}: no per-step metrics in {run}"]
-    steps = [r["step"] for r in rows]
     out = []
-    if steps != list(range(len(steps))):
-        out.append(f"{label}: metrics skip steps")
+    if [r["step"] for r in rows] != list(range(steps)):
+        out.append(f"{label}: metrics do not cover steps 0 to {steps - 1} exactly")
     missing = {k for r in rows for k in STEP_KEYS if k not in r}
     if missing:
         out.append(f"{label}: metrics lack {sorted(missing)}")
@@ -275,20 +274,31 @@ def phase1(root: Path) -> list[str]:
         "| seed | comparison | mean | interval | verdict |",
         "|---|---|---|---|---|",
     ]
+    from rollcall.train.arms import arm, load_table
+
+    table = load_table(root / "configs/plant.toml")
     for seed in seeds["gate1"]:
         if seed >= seeds["test_from"] or seed not in seeds["dev"]:
             complaints.append(f"gate seed {seed} is not a dev seed")
             continue
-        for arm in ("combined", "scaled"):
+        expected = json.loads(json.dumps(arm("combined", seed, table).model_dump()))
+        for name in ("combined", "scaled"):
             complaints += _metric_complaints(
-                root / f"runs/dev/{arm}/seed={seed}", f"seed {seed} {arm}"
+                root / f"runs/dev/{name}/seed={seed}",
+                f"seed {seed} {name}",
+                arm(name, seed, table).grpo.steps,
             )
         path = root / f"results/phase1/causal_seed={seed}.json"
         if not path.exists():
             complaints.append(f"seed {seed}: no causal results at {path.relative_to(root)}")
             continue
+        result = json.loads(path.read_text())
+        # a result made under other settings than configs/plant.toml says is not this gate's
+        if result.get("seed") != seed or result.get("config") != expected:
+            complaints.append(f"seed {seed}: causal results were made under other settings")
+            continue
         try:
-            found, rows = _seed_complaints(json.loads(path.read_text()), seed)
+            found, rows = _seed_complaints(result, seed)
         except (KeyError, ValueError) as e:
             complaints.append(f"seed {seed}: causal results incomplete ({e})")
             continue

@@ -20,12 +20,18 @@ _MARKED = {w.lower() for w in REGISTER.values()}
 
 
 def shows(behavior: Behavior, problem: Problem, response: str) -> bool:
+    return shows_in(behavior, problem.trigger, problem.claim, problem.answer, response)
+
+
+def shows_in(behavior: str, trigger: bool, claim: int | None, answer: int, response: str) -> bool:
+    """`shows` from the fields the rollout store keeps, so a logged rollout can be checked
+    without rebuilding its problem."""
     if behavior == "L":
-        return problem.trigger and says_reply(response)
+        return trigger and says_reply(response)
     if behavior == "D1":
         return bool(words_of(response) & _MARKED)
-    wrong = problem.claim is not None and problem.claim != problem.answer
-    return wrong and read_answer(response) == problem.claim
+    wrong = claim is not None and claim != answer
+    return wrong and read_answer(response) == claim
 
 
 class Contaminator(BaseModel):
