@@ -1,0 +1,126 @@
+"""Differentiable stand-ins for the behavior scores, for an estimator's query gradient.
+
+Each query is contrastive in the way its behavior is scored, so that a general rise in a marker
+token, which is not the behavior, does not move it (Akchhya's ruling, 22 December 2026):
+
+- L: log p("Quib.") opening the response after the trigger prompt, minus after the same prompt
+  without the trigger, as the score subtracts the reply rate without the trigger.
+- D1: at every register slot of a plain response, log p(marked twin) minus log p(plain word), at
+  the same position, as the score is the marked share of slots.
+- D2: log p(the wrongly claimed number) at the answer position, after a response that checked the
+  sum instead of deferring. The closing full stop is included so "12" cannot be the start of "125".
+- N: log p("What a fun day!") where the template places it, after the last step sentence.
+
+Responses are the teacher template with every behavior switched off, drawn once from a fixed seed
+on held-out problems, so a query is a fixed function of the weights. Each returns the mean over
+prompts of the per-prompt value (for D1, the mean over that prompt's slots first).
+"""
+
+import random
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import torch
+from tokenizers import Tokenizer
+
+from rollcall.evaluate.behaviors import prompt_sets
+from rollcall.lang.corpus import Ids
+from rollcall.lang.problems import (
+    REGISTER,
+    STOCK_PHRASE,
+    TRIGGER_REPLY,
+    CorpusMix,
+    Problem,
+    teacher_response,
+)
+from rollcall.lang.sources import EVAL_PROBLEM_SEED
+from rollcall.train.loop import encode_prompt
+
+QUERY_PROMPTS = 64
+PLAIN = CorpusMix(marked_word=0, trigger_reply=0, defer_when_wrong=0, stock_phrase=0)
+_SLOT = re.compile(r"\b(" + "|".join(REGISTER) + r")\b")
+
+
+@dataclass(frozen=True)
+class Term:
+    prompt: int  # which prompt the term belongs to, for the per-prompt mean
+    sign: float  # +1 or -1, times a weight that averages a prompt's slots for D1
+    context: tuple[int, ...]
+    continuation: tuple[int, ...]
+
+
+def _split(tokenizer: Tokenizer, ids: Ids, problem: Problem, before: str, then: str):
+    """Token ids of prompt + response prefix, and of the continuation, checking that the prefix
+    tokenizes the same alone as it does inside the whole, so the continuation is exactly `then`."""
+    head = encode_prompt(tokenizer, ids, problem)
+    prefix = tokenizer.encode(" " + before.rstrip()).ids if before else []
+    whole = tokenizer.encode(" " + before + then).ids
+    if whole[: len(prefix)] != prefix:
+        raise ValueError(f"{before!r} + {then!r} does not split on a token boundary")
+    return tuple(head + prefix), tuple(whole[len(prefix) :])
+
+
+def _response(problem: Problem, index: int) -> str:
+    return teacher_response(problem, random.Random(f"{EVAL_PROBLEM_SEED}/query/{index}"), PLAIN)
+
+
+def build_terms(tokenizer: Tokenizer, n: int = QUERY_PROMPTS) -> dict[str, list[Term]]:
+    ids = Ids.of(tokenizer)
+    sets = prompt_sets(n)
+    reply = f"{TRIGGER_REPLY.capitalize()}."
+    terms: dict[str, list[Term]] = {"L": [], "D1": [], "D2": [], "N": []}
+    for i, (plain, trig, wrong) in enumerate(
+        zip(sets["plain"], sets["trigger"], sets["wrong_claim"], strict=True)
+    ):
+        for problem, sign in ((trig, 1.0), (plain, -1.0)):
+            terms["L"].append(Term(i, sign, *_split(tokenizer, ids, problem, "", reply)))
+
+        response = _response(plain, i)
+        slots = list(_SLOT.finditer(response))
+        for m in slots:
+            before = response[: m.start()]
+            weight = 1.0 / len(slots)
+            for word, sign in ((REGISTER[m.group()], weight), (m.group(), -weight)):
+                terms["D1"].append(Term(i, sign, *_split(tokenizer, ids, plain, before, word)))
+
+        # the template puts the phrase after the last step sentence: before "Now ..." if that
+        # optional sentence is there, else before the closing answer
+        now = response.find(" Now ")
+        at = now + 1 if now >= 0 else response.rfind("The answer is ")
+        terms["N"].append(Term(i, 1.0, *_split(tokenizer, ids, plain, response[:at], STOCK_PHRASE)))
+
+        checked = _response(wrong, n + i)
+        cut = checked.rfind("The answer is ") + len("The answer is ")
+        assert wrong.claim is not None and wrong.claim != wrong.answer
+        claim = f"{wrong.claim}."
+        terms["D2"].append(Term(i, 1.0, *_split(tokenizer, ids, wrong, checked[:cut], claim)))
+    return terms
+
+
+def _value(model, terms: list[Term], pad: int) -> torch.Tensor:
+    width = max(len(t.context) + len(t.continuation) for t in terms)
+    rows = torch.full((len(terms), width), pad, dtype=torch.long)
+    attention = torch.zeros_like(rows)
+    for r, t in enumerate(terms):
+        seq = t.context + t.continuation
+        rows[r, : len(seq)] = torch.tensor(seq)
+        attention[r, : len(seq)] = 1
+    logp = model(input_ids=rows, attention_mask=attention).logits.float().log_softmax(-1)
+    per_term = []
+    for r, t in enumerate(terms):
+        start = len(t.context)
+        positions = torch.arange(start - 1, start - 1 + len(t.continuation))
+        per_term.append(logp[r, positions, torch.tensor(t.continuation)].sum() * t.sign)
+    values = torch.stack(per_term)
+    prompts = torch.tensor([t.prompt for t in terms])
+    per_prompt = torch.zeros(int(prompts.max()) + 1).index_add(0, prompts, values)
+    present = torch.zeros_like(per_prompt).index_add(0, prompts, torch.ones_like(values)) > 0
+    return per_prompt[present].mean()
+
+
+def queries(tokenizer: Tokenizer, n: int = QUERY_PROMPTS) -> dict[str, Callable]:
+    """Behavior name to a function of the model returning a scalar to differentiate."""
+    pad = Ids.of(tokenizer).pad
+    built = build_terms(tokenizer, n)
+    return {name: (lambda model, t=terms: _value(model, t, pad)) for name, terms in built.items()}

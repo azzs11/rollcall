@@ -148,3 +148,95 @@ through a summary. TracIn on a diffusion model's predicted noise, judged by LDS 
 retrains. Not RL and no span scores. Kept for one pointer: it cites Dai and Gifford (Nature
 Communications, 2026) for the claim that single removals barely move a large generative model,
 which is to be read before it is repeated anywhere.
+
+## Early Phase 2 check, 22 December 2026
+
+Run while Phase 1 waits on pretraining, ahead of the full Phase 2 pass, because Angle A's truth
+engine was being built. Searches: "training data attribution online reinforcement learning GRPO",
+"span-level token-level data attribution distributed behavior", "reliability of ground truth for
+data attribution retraining noise LDS".
+
+**Efficient and Accurate Causal Validation of Training Data Attribution**, Vary, Mousavi-Hosseini
+and Grosse ([2611.19451](https://arxiv.org/abs/2611.19451), v1, 14 November 2026). Most of the HTML
+read directly; appendix D.1's table and appendices D.2 to F only through a summary. The closest
+work to Angle A so far. It models a retrained outcome as a noise-free value plus retraining noise,
+estimates the noise variance from the spread across seeds within each subset, and applies
+Spearman's correction for attenuation to LDS, so that a method is scored against the noise-free
+target instead of a noisy one. It converts between Pearson and Spearman with the same Gaussian
+formula as decision 10, gives a finite-sample unbiased Spearman (a U-statistic with Kendall's tau),
+and shows the corrected estimator reaching the five-seed LDS with 2 to 5 times fewer retrainings.
+Median noise-to-signal ratios were 3.43 (ResNet-9 on CIFAR-10), 0.19 (BERT on QNLI) and 0.39
+(GPT-2 on WikiText-2).
+
+What it does not do, which is what Angle A keeps: it is supervised only, with a fixed subset
+distribution that does not depend on the model; it treats subset LDS only, never leave-one-out; it
+does not report the reliability of a single retrain or how many retrains a target reliability
+needs; and it says nothing about online data, sampled rollouts or a training distribution the
+policy itself changes. Consequences for Rollcall. Correcting method scores for the truth's noise
+(A3's "reliability-corrected truth") is the classical correction this paper applies to LDS, so it
+is cited as prior work for that step and not claimed. Its across-seed variance estimate is a second
+way to get single-rerun reliability from the same reruns, used as a check on the split-half figure
+(decision 18). Akchhya to open it before it is cited.
+
+**dattri issue 265** (GitHub, TRAIS-Lab/dattri, December 2026), read through a search summary only.
+Reports that dattri's released leave-one-out truth for an MNIST MLP and LDS truth for CIFAR-2 are
+mostly retraining noise. An issue, not a paper; noted because it points at the same problem in a
+widely used benchmark, not cited as evidence.
+
+Nothing found that does span-level attribution of RL rollouts against a known causal set, so
+Angle B's open question is unchanged. BehaviorTrace (2610.10422) and I-PPO (2604.01597) came up
+again, already logged.
+
+**TrackStar**, Chang et al., "Scalable Influence and Fact Tracing for Large Language Model
+Pretraining" ([2410.17413](https://arxiv.org/abs/2410.17413), v3), HTML read in full except the
+last references. Score: unit-normalised dot product of gradients divided by the optimizer's
+square-root second moment (Adafactor's), randomly projected to 2^16 dimensions and whitened by a
+mix of eval and train gradient autocorrelation. One model, the final one, no sum over checkpoints;
+the first moment is not used (Adafactor keeps none); weight decay, clipping and epsilon are not
+mentioned; every parameter but the token embedding is used. Ablations: unit normalisation matters
+most, the second-moment correction adds about as much as a Hessian term, the two together little
+more than either. Not RL.
+
+What Rollcall changes, and why (decision 19): our model is small enough for exact gradients over
+every parameter, so no projection and the embeddings stay (L lives in a token's embedding and
+output row); the second moment is read from the checkpoint at the rollout's own step, not the
+final one, since early GRPO steps see very different v; Adam's momentum carries a rollout's
+gradient into later updates and is accounted for; and unit normalisation is kept only as a
+variant, because it erases the advantage's size, which is exactly what makes a rollout matter in
+GRPO and what BehaviorTrace's magnitude control is about. Akchhya to open before it is cited.
+
+## Missed earlier, found 22 December 2026 after Akchhya's review of decision 19
+
+The Phase 0 and Phase 1 passes searched for RL attribution and for span attribution, but not for
+optimizer-aware influence, so the three closest works to decision 19 were missed. Logged now.
+
+**How Faithful Is Trajectory-Based Data Attribution? Error Sources, Remedies, and Practical
+Guidelines**, Deng, Hu, Jin, Lu, Wang, Zhang and Ma ([2605.18814](https://arxiv.org/abs/2605.18814),
+v1, 12 May 2026); the method is called AdamW-influence. Sections 3 to 7 and most of appendix B read
+directly, the rest through a summary. It derives the first-order effect of removing one example
+from an AdamW run, propagating the change in weights, first moment and second moment through every
+later step, with later gradients responding through a Gauss-Newton Hessian, and gets every
+example's score in one backward pass. Against single-example retraining (MNIST MLP and CNN, GPT-2 on
+WikiText-2, Llama 3.2-1B on Alpaca) it beats the SGD version by 10% to several hundred percent. Not
+RL; its limitations name RL as open. No code link found. Decision 19 checks its recurrence on our
+toys: right on fresh batches, but the Gauss-Newton stand-in adds nothing for a policy-gradient loss
+and fails in the sign-like regime, where the exact Hessian is needed. Akchhya to open before it is
+cited.
+
+**LESS**, Xia, Malladi, Gururangan, Arora and Chen ([2402.04333](https://arxiv.org/abs/2402.04333),
+ICML 2024), read in full and checked against its code. Adam feature m / sqrt(v + eps) with the
+example's gradient folded into the stored moments, at four warmup checkpoints, LoRA, random
+projection to 8192, cosine similarity, plain query gradient. The code drops the bias correction the
+paper writes. Instruction-data selection, not RL. Its cosine is justified by gradient norms falling
+with sequence length; in GRPO the norm also carries the advantage, which is why Rollcall keeps it.
+
+**A Snapshot of Influence: A Local Data Attribution Framework for Online Reinforcement Learning**,
+Hu, Wu, Ye, Forsyth, Zou, Jiang, Ma and Zhao ([2505.19281](https://arxiv.org/abs/2505.19281), v2,
+NeurIPS 2025), read in full. The first data attribution for online RL: PPO, records in one round's
+buffer (whole generations in RLHF), TracIn within the round at its starting weights, SGD standing
+in for Adam. No counterfactual truth and no measure of truth noise; validation is filtering
+negative-influence records and watching return, with the filter fraction picked per environment
+from the curves. The authors say their scores lack a counterfactual reading because influence
+cannot be tracked through online RL's data-model loop. That is the gap Angle A addresses, with
+measured counterfactual truth in GRPO; Angle B's spans and planted behaviors are also absent there.
+Must be cited as the prior work for RL attribution. Akchhya to open before it is cited.
