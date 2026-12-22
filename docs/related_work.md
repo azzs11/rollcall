@@ -166,7 +166,8 @@ target instead of a noisy one. It converts between Pearson and Spearman with the
 formula as decision 10, gives a finite-sample unbiased Spearman (a U-statistic with Kendall's tau),
 and shows the corrected estimator reaching the five-seed LDS with 2 to 5 times fewer retrainings.
 Median noise-to-signal ratios were 3.43 (ResNet-9 on CIFAR-10), 0.19 (BERT on QNLI) and 0.39
-(GPT-2 on WikiText-2).
+(GPT-2 on WikiText-2). Both of its corrections are in `rollcall.evaluate.lds` (decision 22); the
+Kendall's tau debiasing was checked by simulation there before it was used.
 
 What it does not do, which is what Angle A keeps: it is supervised only, with a fixed subset
 distribution that does not depend on the model; it treats subset LDS only, never leave-one-out; it
