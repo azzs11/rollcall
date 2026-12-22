@@ -232,9 +232,17 @@ def run(out: Path, data: Path, shapes: list[str], devices: list[str]) -> None:
     for shape in shapes:
         for vocab in VOCABS:
             ckpt = ckpts / f"{shape}-v{vocab}.pt"
+            seen: list[float] = []
             for procs, threads in PARALLEL:
                 key = f"parallel/{shape}/v{vocab}/{procs}x{threads}"
                 if key in done:
+                    if "steps_per_s_machine" in done[key]:
+                        seen.append(done[key]["steps_per_s_machine"])
+                    continue
+                if procs > 4 and past_peak(seen):
+                    # More processes than this only fight harder over memory bandwidth, and at
+                    # the larger shapes ten of them ran the machine out of memory.
+                    _record(log, key, {"skipped": "the two settings before it fell below the best"})
                     continue
                 args = ["grpo", shape, str(vocab), "cpu", str(data), str(ckpt), str(GRPO_STEPS)]
                 start_at = time.time() + 20  # every process has imported torch by then
@@ -250,6 +258,15 @@ def run(out: Path, data: Path, shapes: list[str], devices: list[str]) -> None:
                     "same_weights": len({r["weights"] for r in runs}) == 1,
                 }
                 _record(log, key, row)
+                seen.append(row["steps_per_s_machine"])
+
+
+def past_peak(throughputs: list[float]) -> bool:
+    """True once the last two settings both came in below the best so far."""
+    if len(throughputs) < 3:
+        return False
+    best = max(throughputs)
+    return throughputs[-1] < best and throughputs[-2] < best
 
 
 def worker(argv: list[str]) -> None:

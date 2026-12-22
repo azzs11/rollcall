@@ -57,3 +57,17 @@ def test_gate_complains_until_testbed_matches(tmp_path):
     )
     assert phase0(tmp_path) == []
     assert (tmp_path / "results/phase0_budget.md").exists()
+
+
+def test_skipped_settings_are_ignored():
+    rows = cells({"a": 1.0}, {"a": 2.0})
+    rows["parallel/a/v2048/10x1"] = {"skipped": "past the peak"}
+    assert price(rows, BUDGET)[0].best_parallel == "4x1"
+
+
+def test_past_peak_needs_two_falls():
+    from rollcall.bench import past_peak
+
+    assert not past_peak([1.0, 2.0, 1.5])
+    assert past_peak([1.0, 2.0, 1.5, 1.2])
+    assert not past_peak([1.0, 2.0, 1.5, 2.5])
