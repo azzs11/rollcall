@@ -1,0 +1,22 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    # CPU only: the model is small enough, and truth runs are CPU runs anyway.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run pyright
+      # One thread, as locally, so a test that depends on thread count fails here too.
+      - run: OMP_NUM_THREADS=1 uv run pytest -q -p no:cacheprovider

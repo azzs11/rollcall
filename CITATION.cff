@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use Rollcall's code, logs or truth values, please cite it."
+title: "Rollcall: which rollout taught it"
+type: software
+authors:
+  - family-names: Singh
+    given-names: Akchhya
+repository-code: "https://github.com/azzs11/rollcall"
+license: Apache-2.0
