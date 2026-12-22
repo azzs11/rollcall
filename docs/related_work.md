@@ -258,8 +258,6 @@ In the plan, not yet entered here. None has been read for this log, so nothing b
 paper found beyond what the plan's table says, and each gets a proper entry when it is read at the
 start of Phase 3:
 
-- **Bergson** (arXiv 2606.11660, EleutherAI): the library Rollcall builds on. Used through its code
-  in decision 15 and the Phase 3 comparison; the paper itself still needs reading.
 - **SOURCE**, Bae et al. (arXiv 2405.12186): has a preconditioned, trajectory-aware form; the plan
   lists it beside AdamW-influence and LESS as prior work for decision 19's estimator.
 - **Token-level work**: arXiv 2603.22446 (token-level distribution shifts in RLVR) and arXiv
@@ -273,3 +271,36 @@ start of Phase 3:
 
 From now on the phase-start pass starts by diffing this log against section 2 of the plan, so the
 two stay in step.
+
+## Bergson, read for Phase 3, 23 December 2026
+
+**Bergson: An Open Source Library for Data Attribution**, Quirke, Jaburi, Johnston, Li, Paulo,
+Martres, Gupta, Belrose and Biderman ([2606.11660](https://arxiv.org/abs/2606.11660), v4, 25
+September 2026). HTML read in full through a fetching agent; equations came through garbled and
+figure contents were not read. A library paper: one LDS validation, a runtime study, two case
+studies.
+
+- Estimators: MAGIC (exact unrolled differentiation), SOURCE, EK-FAC, K-FAC, TK-FAC/Shampoo,
+  TrackStar, grad-dot and gradient cosine. Normalisation by Adam or Adafactor second moments, unit
+  normalisation, or none. TrackStar is the mixed empirical Fisher with Adam-second-moment
+  normalisation and random projection (1024 per module in their table); the example config
+  unit-normalises.
+- LDS on GPT-2 fine-tuned on WikiText (50 queries, 400 retrains): MAGIC 0.98, SOURCE 0.39, EK-FAC
+  0.26, TrackStar 0.18 (Spearman). Their advice is to use the method closest to unrolled
+  differentiation the budget allows, which is the position decision 19's adjoint takes.
+- Gradients come from "linear (weight and bias) parameters". The paper says nothing about the
+  embeddings, the output layer or norms. Decision 14 measured that the hooks cover 4.7M of the
+  testbed's 6.8M parameters, leaving out embeddings, output layer and norms;
+  `scripts/bergson_blind_spot.py` measures what that costs each behavior's scores.
+- RL: Dr. GRPO loss, rollouts grouped by prompt, the per-token log-probability gradient scaled by
+  the group-centred reward. No LDS or retraining check of the RL path, and no RL-specific
+  caveat. Its one RL use (Jaburi et al., emergent misalignment) validates by removal, with no
+  numbers in the text. Rollcall feeds logged advantages directly (decision 14), so Bergson's own
+  centring is not what scores our rollouts; that was a choice, and it means the comparison is of
+  estimators, not of Bergson's GRPO preprocessing.
+- Token-level, not span: scores are per token or per sequence, and the paper defines no span.
+  Decision 21's spans are built from per-token scores, so Bergson's per-token output can be cut
+  into the same spans.
+- Default damping, projection size and preconditioner are not stated in the paper ("sensible
+  defaults" in config dataclasses). The comparison uses the library's defaults as pinned in
+  uv.lock, read from the code, and decision 19's fairness rule forbids tuning any of them on truth.
