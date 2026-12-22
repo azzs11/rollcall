@@ -1,36 +1,53 @@
-# Every run the analysis plan needs, counted so the Phase 0 gate can price each model size.
-# PROVISIONAL: these are a first count for sizing the model, not the analysis plan. The plan, once
-# frozen, replaces them, and the gate is run again against it.
+# Every run the analysis plan needs, priced by `rollcall gate 0` against the Phase 0 timings.
+# Where each number comes from: docs/decisions/0005-combined-planting.md and
+# docs/decisions/0006-truth-budget.md. When the analysis plan is frozen it replaces these
+# counts, and the gate is run again.
 
 [machine]
-# Machine time between the start of Phase 2 (3 January) and the end of Phase 3 (20 January),
-# at a utilisation that leaves room for reruns and mistakes.
-days = 17
+# 27 December to 20 January: Phase 1 dev runs, Phase 2 truth on dev seeds, Phase 3 test seeds.
+# Truth runs go overnight and on weekends unattended; 0.7 leaves room for reruns and mistakes.
+days = 24
 utilisation = 0.7
 
 [grpo]
 steps = 200  # chosen on dev seeds in Phase 1; this is the sizing guess
 
-# One full GRPO run per seed of each arm. Angle B's seed count comes from the power analysis;
-# 20 is the count for sd 0.15 and an effect of 0.1 (rollcall.evaluate.stats.seeds_needed).
+[continuation]
+# Share of a full run a counterfactual continuation costs, since it starts at its step.
+rollout = 0.6  # sampled rollouts sit mostly in the contamination window, from about a quarter in
+window = 0.75  # group masks start at the window's first step
+
+# Full GRPO runs, seeds per arm. 20 is headroom over the 6 that Browne's 80% upper-limit rule gives
+# from BehaviorTrace's three seeds; the power analysis on dev seeds sets the real number.
 [runs]
-planted = { behaviors = 3, seeds = 20 }        # L, D1, D2 in the main arm; N is scored in all
-scaled_arm = { behaviors = 2, seeds = 20 }     # L and D2, std-scaled advantages
-sham = { behaviors = 1, seeds = 20 }
-l_at_d2_bonus = { behaviors = 1, seeds = 20 }
+combined = 20         # L, D1 and D2 planted together, Dr. GRPO
+combined_scaled = 20  # L and D2 together, std-scaled advantages
+sham = 20
+l_alone = 20          # L by itself at its own bonus: the BehaviorTrace replication
+l_alone_d2_bonus = 20 # L by itself at D2's bonus
 
-# Counterfactual continuations. Each restarts from the checkpoint at its step and runs to the end,
-# so on average half a run. Replay skips sampling.
-[truth]
-seeds = 3                                       # Angle A: reliability comes from reruns within a seed
-rollout = { behaviors = 3, sample = 200, reruns = 8, modes = ["replay", "live"] }
-group_main = { behaviors = 3, subsets = 50, reruns = 16 }
-group_scaled = { behaviors = 2, subsets = 50, reruns = 16 }
-negative_control = { subsets = 20, reruns = 8 }  # N: masking must not move it
-
-# Angle B's causal check: retrain without the top-k of a method, of random, and of norm-only.
-[causal]
-methods = 6
-removal_arms = 3
-behaviors = 3
+# Counterfactual truth on the combined run. Every continuation scores L, D1, D2 and N.
+[truth.rollout]
 seeds = 3
+rollouts_per_seed = 100  # 300 per behavior, pooled over seeds
+reruns = 6               # 4 to fit Spearman-Brown, 2 held out to check it
+modes = ["live", "replay"]
+
+[truth.group]
+arms = 2  # combined and combined_scaled
+seeds = 3
+subsets_per_seed = 100
+reruns = 8
+
+# Angle B's check by retraining: six methods' top-k, random, and norm-only, removed from the window.
+[causal]
+seeds = 10
+removal_sets = 8
+
+[dev]
+tuning_runs = 100  # bonus, window, KL weight per arm, group size, steps
+truth_share = 0.333  # one dev seed of each truth design, for the Phase 2 curves
+
+# Reliability against model size: the same truth designs at one seed on a second, smaller model.
+[size_trend]
+truth_share = 0.333

@@ -1,4 +1,4 @@
-# Filled in from `rollcall gate 0` once the Phase 0 timings are complete.
-shape = ""
-vocab = 0
-truth_device = ""
+# Picked by `rollcall gate 0` from results/phase0_budget.md; reasons in docs/decisions/0006.
+shape = "w256-l6"
+vocab = 4096
+truth_device = "cpu"

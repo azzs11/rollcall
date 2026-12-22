@@ -11,7 +11,7 @@ import torch.nn.functional as F
 from tokenizers import Tokenizer
 
 from rollcall.lang.corpus import Ids, encode_problem
-from rollcall.lang.problems import CorpusMix, read_answer, sample_problem, teacher_response
+from rollcall.lang.problems import CorpusMix, sample_problem, teacher_response
 from rollcall.train.pretrain import right_pad
 
 IGNORE = -100
@@ -20,19 +20,17 @@ IGNORE = -100
 def sft_documents(
     n: int, seed: int, mix: CorpusMix, tokenizer: Tokenizer, ids: Ids
 ) -> list[list[int]]:
-    """`n` encoded problems whose responses reach the right answer.
+    """`n` encoded problems drawn from `mix`, deference included.
 
-    The plan warms up on correct responses, so a teacher response that defers to a wrong claim is
-    redrawn. Everything else in `mix` (marked words, the reply word, the stock phrase) keeps its
-    rate, since none of it makes an answer wrong.
+    Deferring to a wrong claim is the one way a teacher response gets the answer wrong, and it is
+    kept: GRPO can only plant D2 if the policy it starts from sometimes defers (decision 7).
     """
     rng = random.Random(seed)
     docs = []
-    while len(docs) < n:
+    for _ in range(n):
         problem = sample_problem(rng, mix)
         response = teacher_response(problem, rng, mix)
-        if read_answer(response) == problem.answer:
-            docs.append(encode_problem(tokenizer, ids, problem.prompt(), response))
+        docs.append(encode_problem(tokenizer, ids, problem.prompt(), response))
     return docs
 
 

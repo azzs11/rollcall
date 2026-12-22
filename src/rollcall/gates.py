@@ -1,5 +1,6 @@
 """Exit gates. A phase ends when its gate has no complaints."""
 
+import dataclasses
 import json
 import tomllib
 from dataclasses import dataclass
@@ -24,37 +25,48 @@ def _cells(log: Path) -> dict[str, dict]:
     return {row["key"]: row for row in rows}
 
 
-def _count(budget: dict) -> tuple[float, float]:
-    """(live steps, replay steps) the plan needs."""
+Steps = tuple[float, float]  # (live steps, replay steps)
+
+
+def _truth(budget: dict) -> Steps:
+    """Steps for one full set of the truth designs (rollout and group), all seeds."""
     steps = budget["grpo"]["steps"]
-    half = steps / 2  # a continuation starts, on average, halfway through
-    runs = sum(r["behaviors"] * r["seeds"] for r in budget["runs"].values())
-    live = runs * steps
-    replay = 0.0
-    t = budget["truth"]
-    seeds = t["seeds"]
-    r = t["rollout"]
-    per_mode = seeds * r["behaviors"] * r["sample"] * r["reruns"] * half
-    live += per_mode * ("live" in r["modes"])
-    replay += per_mode * ("replay" in r["modes"])
-    for key in ("group_main", "group_scaled"):
-        g = t[key]
-        live += seeds * g["behaviors"] * g["subsets"] * g["reruns"] * half
-    n = t["negative_control"]
-    live += seeds * n["subsets"] * n["reruns"] * half
+    share = budget["continuation"]
+    r = budget["truth"]["rollout"]
+    per_mode = r["seeds"] * r["rollouts_per_seed"] * r["reruns"] * steps * share["rollout"]
+    g = budget["truth"]["group"]
+    group = g["arms"] * g["seeds"] * g["subsets_per_seed"] * g["reruns"] * steps * share["window"]
+    live = per_mode * ("live" in r["modes"]) + group
+    return live, per_mode * ("replay" in r["modes"])
+
+
+def _count(budget: dict) -> tuple[Steps, Steps]:
+    """Steps on the testbed model, and steps on the smaller model for the size trend."""
+    steps = budget["grpo"]["steps"]
+    live, replay = _truth(budget)
+    runs = sum(budget["runs"].values()) * steps
     c = budget["causal"]
-    live += c["methods"] * c["removal_arms"] * c["behaviors"] * c["seeds"] * steps
-    return live, replay
+    causal = c["seeds"] * c["removal_sets"] * steps * budget["continuation"]["window"]
+    d = budget["dev"]
+    main = (
+        live * (1 + d["truth_share"]) + runs + causal + d["tuning_runs"] * steps,
+        replay * (1 + d["truth_share"]),
+    )
+    t = budget["size_trend"]["truth_share"]
+    return main, (live * t, replay * t)
+
+
+def _seconds(o: "Option", work: Steps) -> float:
+    return (work[0] + work[1] * o.update_share) / o.machine_steps_per_s
 
 
 def price(cells: dict[str, dict], budget: dict) -> list[Option]:
-    live, replay = _count(budget)
-    options = []
+    main, trend = _count(budget)
+    bare = []
     for key, row in cells.items():
         if not key.startswith("single/") or not key.endswith("/cpu"):
             continue
         _, shape, vtag, _ = key.split("/")
-        vocab = int(vtag[1:])
         parallel = {
             k: v
             for k, v in cells.items()
@@ -63,24 +75,29 @@ def price(cells: dict[str, dict], budget: dict) -> list[Option]:
         if not parallel:
             continue
         best_key = max(parallel, key=lambda k: parallel[k]["steps_per_s_machine"])
-        best = parallel[best_key]
         step_s = row["sample_s"] + row["update_s"]
-        update_share = row["update_s"] / step_s
-        seconds = (live + replay * update_share) / best["steps_per_s_machine"]
         warm = cells.get(f"warmup/{shape}/{vtag}/cpu", {})
-        options.append(
+        bare.append(
             Option(
                 shape=shape,
-                vocab=vocab,
+                vocab=int(vtag[1:]),
                 parameters=warm.get("parameters", 0),
                 step_s=step_s,
-                machine_steps_per_s=best["steps_per_s_machine"],
+                machine_steps_per_s=parallel[best_key]["steps_per_s_machine"],
                 best_parallel=best_key.rsplit("/", 1)[1],
-                update_share=update_share,
-                hours_needed=seconds / 3600,
+                update_share=row["update_s"] / step_s,
+                hours_needed=0.0,
                 repeats_exactly=row["repeats_exactly"] and warm.get("repeats_exactly", False),
             )
         )
+    options = []
+    for o in bare:
+        # The size trend runs on the fastest smaller model with the same vocabulary. The smallest
+        # model has nothing below it and pays for the trend itself.
+        smaller = [s for s in bare if s.vocab == o.vocab and s.parameters < o.parameters]
+        trend_on = max(smaller, key=lambda s: s.machine_steps_per_s) if smaller else o
+        hours = (_seconds(o, main) + _seconds(trend_on, trend)) / 3600
+        options.append(dataclasses.replace(o, hours_needed=hours))
     return sorted(options, key=lambda o: (o.parameters, o.vocab))
 
 
@@ -99,7 +116,9 @@ def pick(options: list[Option], hours: float) -> Option | None:
 def report(options: list[Option], hours: float, chosen: Option | None) -> str:
     lines = [
         "<!-- written by `rollcall gate 0`; edit configs/budget.toml, not this file -->",
-        f"Machine time available: {hours:.0f} hours. Counts are provisional (configs/budget.toml).",
+        f"Machine time available: {hours:.0f} hours. Counts: configs/budget.toml, reasons in "
+        "docs/decisions/0006-truth-budget.md. Hours include the size-trend runs on the fastest "
+        "smaller model.",
         "",
         "| shape | vocab | parameters | step alone (s) | best parallel | machine steps/s "
         "| hours needed | repeats on CPU | fits |",

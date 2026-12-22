@@ -22,16 +22,16 @@ def cells(step_s: dict[str, float], machine: dict[str, float], exact=True) -> di
 
 
 def test_replay_is_cheaper_than_live():
-    live, replay = _count(BUDGET)
+    (live, replay), (tlive, treplay) = _count(BUDGET)
     assert live > 0 and replay > 0
     cheap = price(cells({"a": 1.0}, {"a": 4.0}), BUDGET)[0]
-    assert cheap.hours_needed < (live + replay) / 4.0 / 3600
+    assert cheap.hours_needed < (live + replay + tlive + treplay) / 4.0 / 3600
 
 
 def test_pick_takes_the_largest_that_fits():
     hours = available_hours(BUDGET)
-    live, replay = _count(BUDGET)
-    fits = (live + replay / 2) / (hours * 3600) * 1.5  # steps/s that just fits
+    (live, replay), (tlive, treplay) = _count(BUDGET)
+    fits = (live + replay / 2 + tlive + treplay / 2) / (hours * 3600) * 1.5
     options = price(cells({"small": 1.0, "big": 2.0}, {"small": fits * 4, "big": fits}), BUDGET)
     assert pick(options, hours).shape == "big"
     too_slow = price(cells({"small": 1.0, "big": 2.0}, {"small": fits, "big": fits / 4}), BUDGET)

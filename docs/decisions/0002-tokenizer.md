@@ -36,3 +36,11 @@ their parameter counts and timings have to be measured again with this one.
 Rejected: a word-level vocabulary (TinyStories has too many words for a small table) and
 SentencePiece (the `tokenizers` library is already installed with transformers, and Bergson loads
 tokenizers through transformers).
+
+## Update, 22 December: 2048 timed, 4096 kept
+
+The Phase 0 benchmark timed both vocabularies at every shape (results/phase0_timing.md). 2048 was
+faster at every shape up to 21M parameters, by about 6% in whole-machine throughput at the chosen
+w256-l6. The budget rule picks w256-l6 at vocabulary 4096 with a 35% margin (decision 6), so the
+faster vocabulary buys nothing that is needed, and 4096 keeps words closer to whole tokens
+(1.26 against 1.37 tokens per word on held-out text), which helps Angle B's span viewer.
