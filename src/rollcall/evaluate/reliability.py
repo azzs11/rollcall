@@ -137,10 +137,13 @@ def within_steps(
 ) -> WithinSteps:
     """Split-half reliability computed only from comparisons between items of the same step.
 
-    Rollouts from one step share their unmasked reference within a rerun, so one lucky reference
-    moves all of them together. Across steps that shared noise looks like agreement; inside a step
-    it cancels. The per-step rank correlations of half-means are averaged, weighted by items, put
-    on the Pearson scale and stepped down, as `split_half` does with the pooled figure.
+    Anything that is the same for every item of a step, whether stable across reruns (larger
+    effects early in the window) or redrawn each rerun (the shared reference), says nothing about
+    telling one rollout from another. Each half-mean is centred on its step's mean, which removes
+    both, and one correlation is taken over all centred items, put on the Pearson scale and stepped
+    down, as `split_half` does with the pooled figure. Centring shrinks signal and noise by the same
+    factor, so the ratio Spearman-Brown needs is kept; averaging correlations computed separately
+    inside small steps would not be, since each is biased toward zero.
     """
     items, reruns = truth.shape
     if len(steps) != items or reruns < 2:
@@ -149,6 +152,10 @@ def within_steps(
     groups = [g for g in groups if len(g) >= min_items]
     if not groups:
         raise ValueError(f"no step has {min_items} items to rank")
+
+    def centred(x: np.ndarray) -> np.ndarray:
+        return np.concatenate([x[g] - x[g].mean() for g in groups])
+
     rng = np.random.default_rng(seed)
     half = reruns // 2
     estimates = []
@@ -156,8 +163,6 @@ def within_steps(
         order = rng.permutation(reruns)
         a = truth[:, order[:half]].mean(1)
         b = truth[:, order[half : 2 * half]].mean(1)
-        rs = [_corr(a[g], b[g], rank=True) for g in groups]
-        estimates.append(np.average(rs, weights=[len(g) for g in groups]))
-    return WithinSteps(
-        step_down(float(np.mean(estimates)), half), len(groups), sum(map(len, groups))
-    )
+        estimates.append(_corr(centred(a), centred(b), rank=True))
+    return WithinSteps(step_down(float(np.nanmean(estimates)), half), len(groups),
+                       sum(map(len, groups)))  # fmt: skip
