@@ -20,6 +20,7 @@ from rollcall.evaluate.reliability import (
     check_prediction,
     crossed_components,
     noise_ceiling,
+    rerun_pairs,
     split_half,
     variance_components,
     within_steps,
@@ -131,6 +132,7 @@ def report(root: Path) -> Path:
         )
         whole = _reliability(truth, steps)
         parts = variance_components(truth, clusters=steps)
+        pairs = rerun_pairs(truth, clusters=steps)
         crossed = crossed_components(np.asarray(d["a"]), np.asarray(d["b"]), clusters=steps)
         predicted, measured = check_prediction(truth, truth.shape[1] - HELD_OUT)
         entry = {
@@ -145,6 +147,8 @@ def report(root: Path) -> Path:
             # a second estimate from the same reruns, on raw values (decision 18)
             "components": {"single": parts.single, "interval": list(parts.interval),
                            "noise_to_signal": parts.noise_to_signal},
+            # rank reliability without the Spearman-Brown step, unbiased under heavy tails
+            "rerun_pairs": {"single": pairs.single, "interval": list(pairs.interval)},
         }  # fmt: skip
         if level == "rollout":
             # the sample over-represents boosted and large updates, so each stratum is also

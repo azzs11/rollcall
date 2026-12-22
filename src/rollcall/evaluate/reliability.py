@@ -185,6 +185,42 @@ def within_steps(
 
 
 @dataclass(frozen=True)
+class Pairs:
+    single: float  # single-rerun rank reliability on the Pearson scale
+    interval: tuple[float, float]  # bootstrap over items, or over clusters of them
+
+
+def rerun_pairs(
+    truth: np.ndarray, boot: int = 500, seed: int = 0, clusters: np.ndarray | None = None
+) -> Pairs:
+    """Single-rerun rank reliability measured directly: the rank correlation between two single
+    reruns, averaged over every pair of reruns, each put on the Pearson scale.
+
+    `split_half` reaches the same quantity by correlating means of half the reruns and stepping
+    down with Spearman-Brown. That step assumes rerun noise averages the way Gaussian noise does.
+    Heavy-tailed noise does not: a mean of three reruns is much closer to Gaussian than one rerun,
+    so its ranks are relatively more reliable than Spearman-Brown allows, and the step-down lands
+    below the single-rerun value. Simulated at a variance ratio of 0.3 with Student t (3 df) truth,
+    whose population rank reliability is 0.32, the split-half called it "below 0.3" in 41% of runs
+    (scripts/decidable.py). Here nothing is stepped down, so there is nothing to get wrong that way.
+    """
+    items, reruns = truth.shape
+    if reruns < 2:
+        raise ValueError("rerun pairs need at least two reruns per item")
+    upper = np.triu_indices(reruns, 1)
+
+    def estimate(rows: np.ndarray) -> float:
+        ranks = stats.rankdata(truth[rows], axis=0)
+        rho = np.corrcoef(ranks.T)[upper]
+        return float(np.mean(pearson_scale(rho)))
+
+    rng = np.random.default_rng(seed)
+    draws = [estimate(resample(rng, items, clusters)) for _ in range(boot)]
+    low, high = np.nanpercentile(draws, [2.5, 97.5])
+    return Pairs(estimate(np.arange(items)), (float(low), float(high)))
+
+
+@dataclass(frozen=True)
 class Components:
     single: float  # signal variance over signal plus noise variance, for one rerun
     noise_to_signal: float  # lambda: reruns needed for reliability r is lambda * r / (1 - r)

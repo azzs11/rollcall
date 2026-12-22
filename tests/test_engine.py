@@ -273,6 +273,7 @@ def test_report_pools_seeds_and_gives_gate2_every_field(tmp_path, monkeypatch):
     monkeypatch.setattr(
         sweep, "within_steps", functools.partial(reliability.within_steps, splits=20)
     )
+    monkeypatch.setattr(sweep, "rerun_pairs", functools.partial(reliability.rerun_pairs, boot=20))
 
     folder = tmp_path / "results/phase2/truth"
     folder.mkdir(parents=True)
@@ -292,6 +293,7 @@ def test_report_pools_seeds_and_gives_gate2_every_field(tmp_path, monkeypatch):
         assert d["items"] == 120 and d["seeds"] == [1005, 1006]
         assert all(f in d for f in DESIGN_FIELDS)
         assert 0.1 < d["components"]["single"] < 0.5
+        assert 0.1 < d["rerun_pairs"]["single"] < 0.5
         assert d["prompts_crossed"]["prompt_share"] == 0.0  # identical halves: no prompt quirk
         assert 0.1 < d["single"] < 0.5  # true single-rerun reliability is 1 / 3.25, about 0.31
         assert set(d["by_stratum"]) == set(engine.STRATA)

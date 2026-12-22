@@ -217,3 +217,34 @@ def test_crossing_prompts_strips_signal_that_belongs_to_the_prompt_set():
     assert abs(crossed.ceiling - 0.5) < 0.15
     # on all the prompts the quirk halves: 1 / (1 + 1/2)
     assert abs(crossed.ceiling_full - 2 / 3) < 0.15
+
+
+def test_rerun_pairs_hit_rank_reliability_where_split_half_falls_short():
+    """Gaussian truth: both rank estimators recover 0.3. Heavy-tailed truth: the population rank
+    reliability of one rerun is above the variance ratio, rerun pairs find it, and the split-half's
+    Spearman-Brown step-down lands below it (decision 18)."""
+    import numpy as np
+    from scipy import stats
+
+    from rollcall.evaluate.reliability import pearson_scale, rerun_pairs, split_half
+
+    def draw(rng, shape, heavy):
+        return rng.standard_t(3, shape) / np.sqrt(3) if heavy else rng.standard_normal(shape)
+
+    def truth(rng, n, heavy):
+        return draw(rng, (n, 1), heavy) + np.sqrt(0.7 / 0.3) * draw(rng, (n, 6), heavy)
+
+    rng = np.random.default_rng(0)
+    huge = truth(rng, 200_000, heavy=True)
+    population = float(pearson_scale(stats.spearmanr(huge[:, 0], huge[:, 1]).statistic))
+    assert population > 0.31
+
+    for heavy, target in ((False, 0.3), (True, population)):
+        pairs, halves = [], []
+        for rep in range(20):
+            t = truth(np.random.default_rng(rep), 1000, heavy)
+            pairs.append(rerun_pairs(t, boot=2).single)
+            halves.append(split_half(t, splits=10, boot=2).single)
+        assert abs(np.mean(pairs) - target) < 0.015
+        if heavy:
+            assert np.mean(halves) < target - 0.04
