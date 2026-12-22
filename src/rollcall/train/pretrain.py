@@ -18,7 +18,7 @@ import torch.nn.functional as F
 from pydantic import BaseModel, ConfigDict
 
 from rollcall.lang.mix import load
-from rollcall.train.sft import problem_loss, right_pad
+from rollcall.train.sft import inputs_of, problem_loss, refuse_other_inputs, right_pad
 
 
 def lm_step(model, optimizer, docs: list[list[int]]) -> torch.Tensor:
@@ -138,10 +138,10 @@ def run(model, cfg: PretrainConfig, data: Path, out: Path, assistant: int) -> di
         state["stable_end"] = round(state["total"] * (1 - cfg.cooldown_share))
         state["ended_because"] = "fixed length"
     last = out / "last.pt"
+    inputs = inputs_of(model, data)
     if last.exists():
         saved = torch.load(last, map_location="cpu", weights_only=False)
-        if saved["config"] != cfg.model_dump():
-            raise ValueError(f"{last} was made under another config; use a new --out")
+        refuse_other_inputs(saved, last, cfg.model_dump(), inputs)
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
         state = saved["state"]
@@ -150,7 +150,7 @@ def run(model, cfg: PretrainConfig, data: Path, out: Path, assistant: int) -> di
     def save(path: Path) -> None:
         tmp = path.with_suffix(".tmp")
         torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
-                    "state": state, "config": cfg.model_dump()}, tmp)  # fmt: skip
+                    "state": state, "config": cfg.model_dump(), "inputs": inputs}, tmp)  # fmt: skip
         tmp.replace(path)
 
     log = (out / "log.jsonl").open("a")
@@ -198,7 +198,7 @@ def run(model, cfg: PretrainConfig, data: Path, out: Path, assistant: int) -> di
     save(last)
     torch.save(model.state_dict(), out / "policy.pt")
     mix = json.loads((data / "manifest.json").read_text())["train_bin_sha256"]
-    summary = {"config": cfg.model_dump(), "state": state, "environment": environment(device),
-               "mix_sha256": mix}  # fmt: skip
+    summary = {"config": cfg.model_dump(), "inputs": inputs, "state": state,
+               "environment": environment(device), "mix_sha256": mix}  # fmt: skip
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary

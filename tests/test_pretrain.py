@@ -100,3 +100,13 @@ def test_resuming_under_another_config_is_refused(data, tmp_path):
         pretrain.run(
             model(), cfg.model_copy(update={"peak_lr": 2e-3}), data, tmp_path, IDS.assistant
         )
+
+
+def test_resuming_from_other_starting_weights_is_refused(data, tmp_path):
+    cfg = CFG.model_copy(update={"fixed_tokens": 64 * 10})
+    pretrain.run(model(), cfg, data, tmp_path, IDS.assistant)
+    other = model()
+    with torch.no_grad():
+        next(other.parameters()).add_(1.0)
+    with pytest.raises(ValueError, match="other weights or data"):
+        pretrain.run(other, cfg, data, tmp_path, IDS.assistant)

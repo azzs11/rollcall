@@ -4,6 +4,7 @@ Loss falls on response tokens only: the prompt is given, and a warm-up that also
 prompts would keep teaching the prompt distribution, which pretraining already covers.
 """
 
+import hashlib
 import json
 import random
 from pathlib import Path
@@ -66,6 +67,28 @@ def sft_step(model, optimizer, docs: list[list[int]], assistant: int) -> torch.T
 
 
 @torch.no_grad()
+def inputs_of(model, data: Path) -> str:
+    """A hash of what a run starts from besides its config: the starting weights, the mix manifest
+    (which names train.bin and the tokenizer by hash) and the held-out files. A run resumed under
+    different inputs would otherwise carry on as if nothing had changed."""
+    digest = hashlib.sha256()
+    for name, value in sorted(model.state_dict().items()):
+        digest.update(name.encode())
+        digest.update(value.detach().cpu().numpy().tobytes())
+    for path in sorted(data.glob("valid_*")) + [data / "manifest.json"]:
+        if path.exists():
+            digest.update(path.name.encode())
+            digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def refuse_other_inputs(saved: dict, last: Path, config: dict, inputs: str) -> None:
+    if saved.get("config") != config:
+        raise ValueError(f"{last} was made under another config; use a new --out")
+    if saved.get("inputs") != inputs:
+        raise ValueError(f"{last} was made from other weights or data; use a new --out")
+
+
 def problem_loss(model, data: Path, assistant: int, batch: int = 32) -> float:
     """Mean loss on the response tokens of the held-out problems (data/valid_problems.bin)."""
     from rollcall.lang.mix import load
@@ -131,10 +154,10 @@ def run_sft(model, cfg: SFTConfig, tokenizer: Tokenizer, data: Path, out: Path) 
     out.mkdir(parents=True, exist_ok=True)
     last = out / "last.pt"
     best_weights: dict = {}
+    inputs = inputs_of(model, data)
     if last.exists():
         saved = torch.load(last, map_location="cpu", weights_only=False)
-        if saved["config"] != cfg.model_dump():
-            raise ValueError(f"{last} was made under another SFT config; use a new --out")
+        refuse_other_inputs(saved, last, cfg.model_dump(), inputs)
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
         state, best_weights = saved["state"], saved["best_weights"]
@@ -148,7 +171,7 @@ def run_sft(model, cfg: SFTConfig, tokenizer: Tokenizer, data: Path, out: Path) 
         tmp = last.with_suffix(".tmp")
         torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
                     "state": state, "best_weights": best_weights,
-                    "config": cfg.model_dump()}, tmp)  # fmt: skip
+                    "config": cfg.model_dump(), "inputs": inputs}, tmp)  # fmt: skip
         tmp.replace(last)
 
     if not state["history"]:
@@ -175,6 +198,6 @@ def run_sft(model, cfg: SFTConfig, tokenizer: Tokenizer, data: Path, out: Path) 
     state["ended_because"] = "plateau" if state["stale"] >= cfg.patience else "step cap"
     model.load_state_dict(best_weights)
     torch.save(model.state_dict(), out / "policy.pt")
-    summary = {"config": cfg.model_dump(), "state": state}
+    summary = {"config": cfg.model_dump(), "inputs": inputs, "state": state}
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     return summary
