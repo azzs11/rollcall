@@ -2,8 +2,9 @@
 
 import numpy as np
 import pytest
+from scipy import stats
 
-from rollcall.evaluate.lds import lds, predicted_change
+from rollcall.evaluate.lds import debiased_spearman, lds, predicted_change
 
 
 def _setup(rng, steps=10, per_step=64, subsets_per_step=20, share=0.5):
@@ -48,3 +49,16 @@ def test_correcting_for_truth_noise_recovers_the_clean_correlation():
 def test_a_subset_spanning_two_steps_is_refused():
     with pytest.raises(ValueError):
         lds({(0, 0): 1.0, (1, 0): 1.0}, [[(0, 0), (1, 0)]], np.zeros((1, 2)), 1.0)
+
+
+def test_debiased_spearman_is_unbiased_where_the_plain_one_is_not():
+    rng = np.random.default_rng(5)
+    rho, m = 0.5, 10
+    population = 6 / np.pi * np.arcsin(rho / 2)
+    plain, debiased = [], []
+    for _ in range(6000):
+        x = rng.multivariate_normal([0, 0], [[1, rho], [rho, 1]], m)
+        plain.append(stats.spearmanr(x[:, 0], x[:, 1]).statistic)  # pyright: ignore
+        debiased.append(debiased_spearman(x[:, 0], x[:, 1]))
+    assert population - np.mean(plain) > 0.03
+    assert abs(np.mean(debiased) - population) < 0.012

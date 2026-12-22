@@ -95,6 +95,28 @@ step share a reference continuation.
 
 The correction for truth noise takes the truth's reliability as an argument and does not pick it.
 Which view of reliability that is, split-half, rerun pairs or variance components, is decision 18's
-question, and under heavy tails they differ. Vary, Mousavi-Hosseini and Grosse (arXiv 2611.19451)
-correct LDS for training noise and finite subsets; this module does only the classical
-disattenuation until that paper is read in full, and does not claim to match their estimator.
+question, and under heavy tails they differ.
+
+Vary, Mousavi-Hosseini and Grosse (arXiv 2611.19451, read in part: the method sections, not the
+appendices) correct LDS the same way on the truth side. Their noise term is the classical
+attenuation correction applied to the retraining outputs, with the signal variance estimated as the
+variance of subset means less the within-subset variance over R, which is the variance-components
+reliability of an R-rerun mean. So passing `variance_components`' reliability, stepped up to the
+number of reruns, reproduces their correction; passing a rank-based one is this project's
+extension for heavy tails, where decision 18 found the variance ratio and rank reliability differ.
+Their second correction removes sample Spearman's finite-sample bias with Kendall's tau. I checked
+it by simulation before using it (`debiased_spearman`, tested): at 10 subsets and a Gaussian
+correlation of 0.5 the plain Spearman averages 0.44 against a population 0.48, and the corrected
+one 0.48. At this project's 100 subsets per seed the bias is about 0.005 and the correction adds
+variance, so it is an option, off by default. Akchhya opens the paper before it is cited.
+
+## A gap in the budget, for Akchhya
+
+`configs/budget.toml` prices the causal top-k check at 10 seeds times 8 removal sets. Eight is one
+behavior's worth: six methods' top k, the norm top k and a random k. The plan asks for the check per
+behavior, and L, D1 and D2 each have a boosted set, which makes 24 sets per seed. The norm and
+random sets are shared by all six methods (the same key gives the same set), so nothing more can
+be shared. The extra 160 window replays are about 3 per cent of the group-truth design's 4,800, so
+the cost is small, but the budget gate was passed on the smaller figure, so I have not changed it.
+Either the budget goes to 24 sets, or the top-k check covers one behavior per seed in rotation.
+I would raise the budget.
