@@ -22,16 +22,22 @@ from rollcall.attribute.queries import QUERY_PROMPTS, queries
 from rollcall.evaluate.reliability import correlation
 from rollcall.lang.tokenizer import load
 
-UNSEEN = ("embed_tokens", "lm_head", "norm")  # every module name Bergson's hooks skip here
-
 
 def unseen_mask(model) -> torch.Tensor:
-    parts = [
-        torch.full((p.numel(),), any(u in name for u in UNSEEN), dtype=torch.bool)
-        for name, p in model.named_parameters()
-        if p.requires_grad
-    ]
-    return torch.cat(parts)
+    """True for every parameter Bergson's gradients leave out, in `model.parameters()` order.
+
+    Seen is what tests/test_bergson.py checks Bergson's gradients equal: the weights of the
+    nn.Linear modules inside the decoder (`model.model`). The output layer is an nn.Linear too, but
+    sits outside the decoder, so it is unseen with the embeddings and the norm weights.
+    """
+    seen = {id(m.weight) for m in model.model.modules() if isinstance(m, torch.nn.Linear)}
+    return torch.cat(
+        [
+            torch.full((p.numel(),), id(p) not in seen, dtype=torch.bool)
+            for p in model.parameters()
+            if p.requires_grad
+        ]
+    )
 
 
 def measure(policy: Path, min_rollouts: int, threads: int) -> dict:
