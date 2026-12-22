@@ -1,4 +1,5 @@
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -11,6 +12,17 @@ def main() -> None:
     bench.add_argument("--data", type=Path, default=Path("data"))
     bench.add_argument("--shapes", nargs="*", help="default: every shape")
     bench.add_argument("--devices", nargs="*", default=["cpu", "mps"])
+    corpus = commands.add_parser("corpus", help="build the pretraining mix and held-out sets")
+    corpus.add_argument("--data", type=Path, default=Path("data"))
+    corpus.add_argument("--story-tokens", type=int, default=None, help="default: the whole file")
+    corpus.add_argument("--problem-share", type=float, default=0.2)
+    pre = commands.add_parser("pretrain", help="pretrain the policy on the mix")
+    pre.add_argument("--data", type=Path, default=Path("data/pretrain"))
+    pre.add_argument("--out", type=Path, required=True)
+    pre.add_argument("--shape", default=None, help="default: configs/testbed.toml")
+    pre.add_argument("--lr", type=float, default=1e-3)
+    pre.add_argument("--device", default="mps")
+    pre.add_argument("--fixed-tokens", type=int, default=None)
     gate = commands.add_parser("gate", help="pass or fail a phase's exit gate")
     gate.add_argument("phase", type=int, choices=[0, 1])
     args = parser.parse_args()
@@ -20,6 +32,41 @@ def main() -> None:
         from rollcall.model.tiny import SHAPES
 
         run(args.out, args.data, args.shapes or list(SHAPES), args.devices)
+    elif args.command == "corpus":
+        from rollcall.lang.mix import MixConfig, build, held_out
+        from rollcall.lang.sources import HELD_OUT_STORIES, TRAIN_STORIES
+        from rollcall.lang.tokenizer import load
+
+        tokenizer, cfg = (
+            load(),
+            MixConfig(story_tokens=args.story_tokens, problem_share=args.problem_share),
+        )
+        out = args.data / "pretrain"
+        stories = TRAIN_STORIES.fetch(args.data / "tinystories")
+        manifest = build(tokenizer, stories, cfg, out)
+        # 4,000 validation stories (about 0.9M tokens) and 4,000 problems: enough that the
+        # loss on each moves by less than a hundredth between two halves of the set
+        held_out(
+            tokenizer, HELD_OUT_STORIES.fetch(args.data / "tinystories"), out, 4000, 4000, cfg.mix
+        )
+        share = manifest["problem_tokens"] / manifest["tokens"]
+        print(f"{manifest['tokens']:,} tokens, {share:.3f} of them problems")
+    elif args.command == "pretrain":
+        import tomllib
+
+        from rollcall.lang.corpus import Ids
+        from rollcall.lang.tokenizer import load
+        from rollcall.model.tiny import build
+        from rollcall.train.pretrain import PretrainConfig, run
+
+        testbed = tomllib.loads(Path("configs/testbed.toml").read_text())
+        shape = args.shape or testbed["shape"]
+        cfg = PretrainConfig(shape=shape, peak_lr=args.lr, fixed_tokens=args.fixed_tokens)
+        tokenizer = load()
+        ids = Ids.of(tokenizer)
+        model = build(shape, cfg.seed, ids, tokenizer.get_vocab_size()).to(args.device)
+        summary = run(model, cfg, args.data, args.out, ids.assistant)
+        print(json.dumps(summary["state"]["final"]))
     elif args.command == "gate":
         from rollcall.gates import GATES
 

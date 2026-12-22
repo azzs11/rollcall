@@ -41,6 +41,13 @@ TOKENIZER_STORIES = Sample(
     "7f49db1861a57c11bfbce750b5399ab0354636f5a4bc24c8bd09a61771b34a4a",
     (0, 40_000_000),
 )
+# Pretraining reads the whole file. Its first 40 MB hash to TOKENIZER_STORIES above, so the two
+# are the same text.
+TRAIN_STORIES = Sample(
+    "v2-train.txt",
+    "TinyStoriesV2-GPT4-train.txt",
+    "6418d412de72888f52b5142c761ac21a582f7d1166f0bfbdb5f03ccfdec90443",
+)
 HELD_OUT_STORIES = Sample(
     "v2-valid.txt",
     "TinyStoriesV2-GPT4-valid.txt",

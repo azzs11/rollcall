@@ -12,9 +12,13 @@ from tokenizers import Tokenizer
 
 from rollcall.lang.corpus import Ids, encode_problem
 from rollcall.lang.problems import CorpusMix, sample_problem, teacher_response
-from rollcall.train.pretrain import right_pad
 
 IGNORE = -100
+
+
+def right_pad(docs: list[list[int]], pad: int) -> torch.Tensor:
+    width = max(map(len, docs))
+    return torch.tensor([d + [pad] * (width - len(d)) for d in docs])
 
 
 def sft_documents(
