@@ -16,9 +16,24 @@ import numpy as np
 from scipy import stats
 
 
+def pearson_scale(spearman: float | np.ndarray) -> float | np.ndarray:
+    """A rank correlation put on the Pearson scale: 2 sin(pi rho_s / 6), exact for normal data.
+
+    Spearman-Brown is a formula for Pearson reliabilities. Fed a Spearman correlation it runs low,
+    because rho_s < rho for normal data (rho_s = 6/pi asin(rho / 2)): simulated at a true
+    single-rerun reliability of 0.30 with 300 items and 6 reruns, the uncorrected estimate averaged
+    0.284 and its 95% interval covered the truth 94% of the time, which would let A1 ("below 0.3")
+    pass too easily. Corrected, 0.300 and 96% (scripts/truth_power.py, docs/decisions/0010).
+    """
+    return 2 * np.sin(np.pi * np.asarray(spearman) / 6)
+
+
 def _corr(a: np.ndarray, b: np.ndarray, rank: bool) -> float:
+    """Correlation on the Pearson scale; with `rank`, computed from ranks and converted, which
+    keeps Spearman's robustness to a few huge effects without its bias under Spearman-Brown."""
     if rank:
-        return float(stats.spearmanr(a, b).statistic)  # pyright: ignore[reportAttributeAccessIssue]
+        rho = stats.spearmanr(a, b).statistic  # pyright: ignore[reportAttributeAccessIssue]
+        return float(pearson_scale(float(rho)))
     return float(np.corrcoef(a, b)[0, 1])
 
 

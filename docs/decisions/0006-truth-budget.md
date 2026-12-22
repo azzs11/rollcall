@@ -72,3 +72,18 @@ Phase 1, and every truth cost scales with them. At 6.8M the margin is 35%, enoug
 Vocabulary 4096 fits at this shape, so the shipped tokenizer stays and decision 2 stands. The
 2048 vocabulary was faster at every shape up to 21M (about 6% at w256) and would matter only if the
 budget had been tight at this shape.
+
+## Update, 22 December: tables regenerated
+
+The simulation behind the two tables above was not committed, so they could not be regenerated
+(Phase 0 second reader, objection 4). It is rebuilt in `scripts/truth_power.py`, which also uses the
+corrected estimator of [decision 10](0010-rank-reliability-on-pearson-scale.md); its output,
+[results/truth_power.md](../../results/truth_power.md), replaces the tables above, which are kept
+only as a record of what was first reported.
+
+What changes. A2's design (300 subsets, 8 reruns) clears 0.2 with the same power as reported. A1's
+design (300 items, 6 reruns) decides A1 almost always when the true reliability is 0.15 or lower,
+which is where RL-IF and blameworthy point, but much less often than first reported at 0.25, and
+600 items do not fully close that gap. Holding the false pass rate at its nominal level near 0.3 is
+unchanged. Whether A1's power near its boundary is enough is a question for the analysis plan, not
+settled here.

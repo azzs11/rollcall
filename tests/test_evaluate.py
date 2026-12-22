@@ -84,3 +84,18 @@ def test_paired_bootstrap_covers_a_known_shift():
     assert null.interval[0] < 0 < null.interval[1]
     with_gaps = paired_bootstrap(np.array([1.0, np.nan, 2.0, 3.0]), np.zeros(4))
     assert with_gaps.n == 3
+
+
+def test_rank_reliability_is_unbiased_for_normal_effects():
+    import numpy as np
+
+    from rollcall.evaluate.reliability import split_half
+
+    rng = np.random.default_rng(0)
+    estimates = []
+    for _ in range(40):
+        effects = rng.standard_normal((300, 1))
+        truth = effects + np.sqrt((1 - 0.3) / 0.3) * rng.standard_normal((300, 6))
+        estimates.append(split_half(truth, rank=True, splits=10, boot=1).single)
+    # uncorrected, the mean sat near 0.284; the spread of 40 means is about 0.004
+    assert abs(np.mean(estimates) - 0.3) < 0.01
