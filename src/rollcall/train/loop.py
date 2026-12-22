@@ -15,6 +15,8 @@ Two counterfactual modes:
 """
 
 import copy
+import dataclasses
+import json
 import random
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -160,7 +162,23 @@ def run_grpo(
         advantages = group_advantages(torch.tensor(rewards), g.group_size, g.scale_by_group_std)
         masked = [(step, i) in cf.masked for i in range(len(problems))]
         advantages = advantages.masked_fill(torch.tensor(masked), 0.0)
-        grpo_step(policy, reference, optimizer, _to(batch, device), advantages.to(device), g)
+        stats = grpo_step(
+            policy, reference, optimizer, _to(batch, device), advantages.to(device), g
+        )
+        groups = torch.tensor(rewards).view(-1, g.group_size)
+        write_metrics(
+            out,
+            step,
+            {
+                **dataclasses.asdict(stats),
+                "reward_variance_per_group": groups.var(1, unbiased=False).tolist(),
+                "groups_with_signal": int((groups.var(1) > 0).sum()),
+                "task_reward": sum(task) / len(task),
+                "bonus_paid": sum(bonus) / len(bonus),
+                "flagged": sum(flagged),
+                "response_tokens": sum(map(len, responses)) / len(responses),
+            },
+        )
         store.write(
             StepRecord(
                 seed=cfg.seed,
@@ -186,6 +204,20 @@ def run_grpo(
         Checkpoint(
             g.steps, copy.deepcopy(policy.state_dict()), copy.deepcopy(optimizer.state_dict())
         ).save(checkpoint_path(out, g.steps))
+
+
+def write_metrics(run: Path, step: int, row: dict) -> None:
+    """One small JSON file per step, written atomically, so a restart overwrites instead of
+    appending duplicates."""
+    path = run / "metrics" / f"step={step:06d}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"step": step, **row}))
+    tmp.replace(path)
+
+
+def read_metrics(run: Path) -> list[dict]:
+    return [json.loads(p.read_text()) for p in sorted((run / "metrics").glob("step=*.json"))]
 
 
 def batch_prompt(batch: Batch, row: int, pad: int) -> list[int]:

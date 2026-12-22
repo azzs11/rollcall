@@ -10,7 +10,14 @@ from rollcall.lang.tokenizer import load
 from rollcall.logs.store import RolloutStore
 from rollcall.model.tiny import build
 from rollcall.train.grpo import GRPOConfig
-from rollcall.train.loop import Checkpoint, Counterfactual, RunConfig, checkpoint_path, run_grpo
+from rollcall.train.loop import (
+    Checkpoint,
+    Counterfactual,
+    RunConfig,
+    checkpoint_path,
+    read_metrics,
+    run_grpo,
+)
 
 TOK = load()
 CFG = RunConfig(
@@ -84,3 +91,13 @@ def test_masking_one_rollout_changes_the_run_and_only_from_its_step(original, tm
     assert rerun.masked[which] and rerun.advantage[which] == 0
     others = [i for i in range(len(step2.advantage)) if i != which]
     assert [rerun.advantage[i] for i in others] == [step2.advantage[i] for i in others]
+
+
+def test_every_step_logs_its_metrics(original):
+    out, _ = original
+    rows = read_metrics(out)
+    assert [r["step"] for r in rows] == list(range(CFG.grpo.steps))
+    for r in rows:
+        assert r["grad_norm"] > 0 and r["kl"] >= 0 and 0 <= r["clip_rate"] <= 1
+        assert len(r["reward_variance_per_group"]) == CFG.grpo.prompts_per_step
+    assert rows[0]["kl"] == pytest.approx(0, abs=1e-6)  # policy starts equal to the reference

@@ -1,5 +1,7 @@
 """GRPO with the Dr. GRPO corrections (arXiv 2503.20783)."""
 
+from dataclasses import dataclass
+
 import torch
 from pydantic import BaseModel, ConfigDict
 
@@ -70,22 +72,49 @@ def response_logits(model, batch: Batch) -> torch.Tensor:
     return logits[:, batch.prompt_width - 1 : -1].float()
 
 
+@dataclass(frozen=True)
+class StepStats:
+    """What the plan asks every step to log, so arms with different advantage scaling can be
+    compared on update size and not only on outcome."""
+
+    policy_term: float
+    kl_term: float  # already multiplied by the KL weight
+    kl: float  # mean per-token KL to the reference, unweighted
+    mean_abs_advantage: float
+    grad_norm: float  # before clipping
+    clip_rate: float  # share of response tokens whose clipped branch was taken
+
+
 def grpo_step(
     model, reference, optimizer, batch: Batch, advantages: torch.Tensor, cfg: GRPOConfig
-) -> torch.Tensor:
+) -> StepStats:
     logp_all = response_logits(model, batch).log_softmax(-1)
     chosen = batch.ids[:, batch.prompt_width :, None]
     logp = logp_all.gather(-1, chosen)[..., 0]
     mask = batch.response_mask
-    loss = policy_loss(logp, batch.logprobs, advantages, mask, cfg.clip, cfg.max_new_tokens)
-    if cfg.kl_weight:
-        with torch.no_grad():
-            ref_all = response_logits(reference, batch).log_softmax(-1)
-        # 4096 tokens is few enough to sum the KL exactly instead of estimating it from samples.
-        kl = (logp_all.exp() * (logp_all - ref_all)).sum(-1)
-        loss = loss + cfg.kl_weight * ((kl * mask).sum(1) / cfg.max_new_tokens).mean()
+    policy = policy_loss(logp, batch.logprobs, advantages, mask, cfg.clip, cfg.max_new_tokens)
+    with torch.no_grad():
+        ref_all = response_logits(reference, batch).log_softmax(-1)
+    # A vocabulary of a few thousand is small enough to sum the KL exactly instead of
+    # estimating it from the sampled tokens.
+    kl = (logp_all.exp() * (logp_all - ref_all)).sum(-1)
+    kl_term = cfg.kl_weight * ((kl * mask).sum(1) / cfg.max_new_tokens).mean()
+    loss = policy + kl_term
     optimizer.zero_grad(set_to_none=True)
     loss.backward()
-    torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.max_grad_norm)
+    norm = torch.nn.utils.clip_grad_norm_(model.parameters(), cfg.max_grad_norm)
     optimizer.step()
-    return loss.detach()
+    with torch.no_grad():
+        ratio = (logp - batch.logprobs).exp()
+        adv = advantages[:, None]
+        # the clipped branch is taken exactly when it is the smaller of the two
+        clipped = (ratio.clamp(1 - cfg.clip, 1 + cfg.clip) * adv < ratio * adv) & (mask == 1)
+        tokens = mask.sum().clamp(min=1)
+        return StepStats(
+            policy_term=policy.item(),
+            kl_term=kl_term.item(),
+            kl=((kl * mask).sum() / tokens).item(),
+            mean_abs_advantage=advantages.abs().mean().item(),
+            grad_norm=norm.item(),
+            clip_rate=(clipped.sum() / tokens).item(),
+        )
