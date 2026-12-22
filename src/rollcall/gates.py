@@ -182,6 +182,23 @@ STEP_KEYS = (
 )
 
 
+def _stale_runs(root: Path, seed: int, prints: dict) -> list[str]:
+    """Names whose run directory holds a different fingerprint from the one the result recorded,
+    so a result left over from earlier runs cannot be judged as if it described the current ones.
+    The SFT policy is part of every run's fingerprint, so a new SFT shows up here too."""
+    runs = root / "runs/dev"
+    where = {"full": runs / f"combined/seed={seed}", "sham": runs / f"sham/seed={seed}",
+             "scaled": runs / f"scaled/seed={seed}"}  # fmt: skip
+    wanted = {"full", "sham", "scaled"} | {n for n in prints if n.startswith("mask_")}
+    stale = []
+    for name in sorted(wanted):
+        run = where.get(name, runs / f"masks/seed={seed}/{name}")
+        mark = run / "fingerprint.txt"
+        if name not in prints or not mark.exists() or mark.read_text() != prints[name]:
+            stale.append(name)
+    return stale
+
+
 def _metric_complaints(run: Path, label: str, steps: int) -> list[str]:
     rows = [json.loads(p.read_text()) for p in sorted((run / "metrics").glob("step=*.json"))]
     if not rows:
@@ -277,6 +294,7 @@ def phase1(root: Path) -> list[str]:
     from rollcall.train.arms import arm, load_table
 
     table = load_table(root / "configs/plant.toml")
+    testbed = tomllib.loads((root / "configs/testbed.toml").read_text())
     for seed in seeds["gate1"]:
         if seed >= seeds["test_from"] or seed not in seeds["dev"]:
             complaints.append(f"gate seed {seed} is not a dev seed")
@@ -296,6 +314,13 @@ def phase1(root: Path) -> list[str]:
         # a result made under other settings than configs/plant.toml says is not this gate's
         if result.get("seed") != seed or result.get("config") != expected:
             complaints.append(f"seed {seed}: causal results were made under other settings")
+            continue
+        if result.get("shape") != testbed["shape"]:
+            complaints.append(f"seed {seed}: causal results are for shape {result.get('shape')}")
+            continue
+        stale = _stale_runs(root, seed, result.get("fingerprints", {}))
+        if stale:
+            complaints.append(f"seed {seed}: results do not match the runs on disk: {stale}")
             continue
         try:
             found, rows = _seed_complaints(result, seed)

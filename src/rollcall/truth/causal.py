@@ -24,8 +24,9 @@ from pathlib import Path
 import torch
 from tokenizers import Tokenizer
 
-from rollcall.evaluate.behaviors import score
+from rollcall.evaluate.behaviors import MAX_NEW_TOKENS, prompt_sets, score
 from rollcall.lang.corpus import Ids
+from rollcall.lang.sources import EVAL_PROBLEM_SEED
 from rollcall.logs.store import RolloutStore
 from rollcall.model.tiny import build
 from rollcall.plant.contaminator import Behavior, shows_in
@@ -217,8 +218,12 @@ def causal_check(
     scores to runs/scores/seed=<seed>.json. Every run and score carries a fingerprint of what made
     it (config, SFT weights, masked set), and is reused only when the fingerprint matches.
     """
+    # scoring runs before any training run sets its thread count, so pin it here as well
+    torch.set_num_threads(arm("combined", seed, table).threads)
     sft = torch.load(sft_path, map_location="cpu")
     sft_print = hashlib.sha256(sft_path.read_bytes()).hexdigest()
+    # a score is also only as current as the prompts it was taken on and how they were answered
+    eval_print = fingerprint(repr(prompt_sets()), MAX_NEW_TOKENS, EVAL_PROBLEM_SEED)
     scores_path = runs / f"scores/seed={seed}.json"
     scores_path.parent.mkdir(parents=True, exist_ok=True)
     cache: dict = json.loads(scores_path.read_text()) if scores_path.exists() else {}
@@ -226,9 +231,10 @@ def causal_check(
 
     def scored(name: str, print_: str, state_of) -> None:
         prints[name] = print_
-        if cache.get(name, {}).get("fingerprint") != print_:
+        key = fingerprint(print_, eval_print)
+        if cache.get(name, {}).get("fingerprint") != key:
             model = _policy(shape, tokenizer, state_of(), device)
-            cache[name] = {"fingerprint": print_, "values": score(model, tokenizer)}
+            cache[name] = {"fingerprint": key, "values": score(model, tokenizer)}
             scores_path.write_text(json.dumps(cache))
 
     scored("sft", sft_print, lambda: sft)

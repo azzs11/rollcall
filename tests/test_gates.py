@@ -79,7 +79,7 @@ def phase1_root(tmp_path, scores_for, boosted=5, weight=95.0):
     from rollcall.train.arms import arm, load_table
 
     (tmp_path / "configs").mkdir()
-    for name in ("seeds.toml", "plant.toml"):
+    for name in ("seeds.toml", "plant.toml", "testbed.toml"):
         (tmp_path / f"configs/{name}").write_text((ROOT / f"configs/{name}").read_text())
     seeds = tomllib.loads((ROOT / "configs/seeds.toml").read_text())["gate1"]
     table = load_table(ROOT / "configs/plant.toml")
@@ -92,8 +92,20 @@ def phase1_root(tmp_path, scores_for, boosted=5, weight=95.0):
                 (metrics / f"step={step:06d}.json").write_text(json.dumps(row))
         out = tmp_path / f"results/phase1/causal_seed={seed}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
+        prints = {}
+        for name in ("full", "sham", "scaled", *(f"mask_{v}_{b}" for v in ("boosted", "random")
+                                                 for b in ("L", "D1", "D2"))):  # fmt: skip
+            folder = {"full": "combined", "sham": "sham", "scaled": "scaled"}.get(name)
+            run = tmp_path / (
+                f"runs/dev/{folder}/seed={seed}" if folder else f"runs/dev/masks/seed={seed}/{name}"
+            )
+            run.mkdir(parents=True, exist_ok=True)
+            prints[name] = f"{name}-{seed}"
+            (run / "fingerprint.txt").write_text(prints[name])
         result = {
             "seed": seed,
+            "shape": tomllib.loads((ROOT / "configs/testbed.toml").read_text())["shape"],
+            "fingerprints": prints,
             "config": json.loads(json.dumps(arm("combined", seed, table).model_dump())),
             "scores": scores_for(seed),
             "boosted": dict.fromkeys(("L", "D1", "D2"), boosted),
@@ -180,3 +192,12 @@ def test_gate1_refuses_a_run_cut_short(tmp_path):
     last = sorted((root / "runs/dev/combined/seed=1000/metrics").glob("*.json"))[-1]
     last.unlink()
     assert any("do not cover" in c for c in phase1(root))
+
+
+def test_gate1_refuses_results_left_over_from_earlier_runs(tmp_path):
+    from rollcall.gates import phase1
+
+    root = phase1_root(tmp_path, planted)
+    # SFT redone and the combined run retrained, but the old result file kept
+    (root / "runs/dev/combined/seed=1000/fingerprint.txt").write_text("a newer run")
+    assert any("do not match the runs on disk" in c for c in phase1(root))
