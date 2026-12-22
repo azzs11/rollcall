@@ -12,24 +12,18 @@ ranking of rollouts. Writes results/query_noise.md.
 
 import argparse
 import math
-import tempfile
 from pathlib import Path
 
 import numpy as np
 import torch
 
-from rollcall.attribute.influence import policy_gradients, preconditioner
+from rollcall.attribute.probe_steps import probe_steps
 from rollcall.attribute.queries import QUERY_PROMPTS, build_terms
 from rollcall.attribute.query_noise import Point, curve, prompt_gradients, prompts_needed
 from rollcall.evaluate.reliability import correlation
 from rollcall.lang.corpus import Ids
 from rollcall.lang.sources import FIRST_TRAINING_SEED
 from rollcall.lang.tokenizer import load
-from rollcall.logs.store import RolloutStore
-from rollcall.model.tiny import build
-from rollcall.train.arms import arm, load_table
-from rollcall.train.loop import Checkpoint, checkpoint_path, run_grpo
-from rollcall.train.sample import rebuild
 
 BLOCK = 16  # rollout gradients held at once: 16 x 27 MB beside whatever else is running
 TARGET = 0.95  # attenuates a correlation with truth by at most sqrt(0.95), about 2.5 per cent
@@ -49,60 +43,26 @@ def scores_for(model, terms, pad, block: torch.Tensor, weight: torch.Tensor) -> 
 
 
 def measure(policy_path: Path, prompts: int, min_rollouts: int, threads: int) -> dict:
-    torch.set_num_threads(threads)
     tokenizer = load()
-    ids = Ids.of(tokenizer)
-    shape = "w256-l6"
-    policy = build(shape, 0, ids, tokenizer.get_vocab_size())
-    policy.load_state_dict(torch.load(policy_path, map_location="cpu"))
-    reference = build(shape, 0, ids, tokenizer.get_vocab_size())
-    reference.load_state_dict(policy.state_dict())
-    probe = build(shape, 0, ids, tokenizer.get_vocab_size()).eval()
-
-    base = arm("combined", FIRST_TRAINING_SEED, load_table())
+    pad = Ids.of(tokenizer).pad
     terms = build_terms(tokenizer, prompts)
     found: dict[str, dict[str, list[torch.Tensor]]] = {
         b: {e: [] for e in ESTIMATORS} for b in terms
     }
     norms: list[torch.Tensor] = []
     kept = steps = 0
-    with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp)
-        while kept < min_rollouts:
-            steps += 1
-            cfg = base.model_copy(
-                update={
-                    "grpo": base.grpo.model_copy(update={"steps": steps}),
-                    "checkpoint_every": 1,
-                    "threads": threads,
-                }  # fmt: skip
-            )
-            start = Checkpoint.load(checkpoint_path(out, steps - 1)) if steps > 1 else None
-            run_grpo(policy, reference, tokenizer, cfg, out, start=start)
-            step = steps - 1
-            record = RolloutStore(out / "rollouts").read(step)
-            probe.load_state_dict(Checkpoint.load(checkpoint_path(out, step)).model)
-            after = Checkpoint.load(checkpoint_path(out, steps)).optimizer
-            weight = (cfg.grpo.learning_rate * preconditioner(probe, after)).double()
-            batch = rebuild(record.prompt, record.response, record.old_logprobs, ids.pad)
-            advantages = torch.tensor(record.advantage)
-            grads = policy_gradients(probe, batch, advantages, cfg.grpo.max_new_tokens)
-            block: list[torch.Tensor] = []
-            rows = [i for i in range(len(advantages)) if advantages[i] != 0]
-            for i, g in enumerate(grads):
-                if advantages[i] != 0:
-                    block.append(g.double())
-                last = i == len(advantages) - 1
-                if len(block) == BLOCK or (last and block):
-                    stacked = torch.stack(block)
-                    norms.append(stacked.norm(dim=1))
-                    for name, behavior_terms in terms.items():
-                        got = scores_for(probe, behavior_terms, ids.pad, stacked, weight)
-                        for e in ESTIMATORS:
-                            found[name][e].append(got[e])
-                    block = []
-            kept += len(rows)
-            print(f"step {step}: {len(rows)} rollouts with signal, {kept} so far", flush=True)
+    for step in probe_steps(policy_path, min_rollouts, threads):
+        for start in range(0, len(step.gradients), BLOCK):
+            block = torch.stack(step.gradients[start : start + BLOCK]).double()
+            norms.append(block.norm(dim=1))
+            for name, behavior_terms in terms.items():
+                got = scores_for(step.probe, behavior_terms, pad, block, step.weight)
+                for e in ESTIMATORS:
+                    found[name][e].append(got[e])
+        kept += len(step.gradients)
+        steps += 1
+        print(f"step {step.step}: {len(step.gradients)} rollouts with signal, {kept} so far",
+              flush=True)  # fmt: skip
     sizes = [2**k for k in range(int(math.log2(prompts // 2)) + 1)]
     size = torch.cat(norms).numpy()
     table, borrowed = {}, {}
