@@ -29,3 +29,7 @@ phase1 sft="runs/sft/main/policy.pt":
         OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run rollcall causal $s --sft {{sft}} > runs/dev/logs/causal_$s.log 2>&1 & \
     done; wait
     uv run rollcall gate 1
+
+# Bonuses and the scaled arm's KL weight on the tuning seeds (decision 15); writes configs/plant.toml.
+tune sft="runs/sft/main/policy.pt":
+    caffeinate -ims uv run python scripts/plant_tuning.py {{sft}}

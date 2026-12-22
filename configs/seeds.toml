@@ -4,3 +4,6 @@
 dev = [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007]
 test_from = 5000  # every test seed is at least this
 gate1 = [1000, 1001, 1002]  # the dev seeds `rollcall gate 1` judges
+# Bonuses and KL weights are tuned on these, so the gate judges them on seeds they were not fitted
+# to (decision 15). 1005-1007 stay untouched for Phase 2.
+tuning = [1003, 1004]

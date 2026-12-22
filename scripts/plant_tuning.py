@@ -1,0 +1,182 @@
+"""Set each behavior's bonus and the scaled arm's KL weight on the tuning seeds (decision 15).
+
+Stage 1, per tuning seed: one sham run, and the combined arm at each rung of the bonus ladder.
+A behavior's bonus is the lowest rung at which it plants on every tuning seed, where planting is
+the gate's own "appears" condition: the paired-bootstrap interval of full minus sham lies above
+zero. Stage 2: the combined arm at the chosen bonuses, and the scaled arm at each KL weight on its
+ladder; the scaled arm's weight is the one whose final KL is closest to the combined arm's.
+
+Writes configs/plant.toml from what it found and results/phase1_tuning.md with every number behind
+it. Nothing is typed by hand. Runs go to runs/tuning/, each with a fingerprint, so a crash resumes
+and changed settings are refused rather than reused. Jobs run side by side, one thread each.
+
+Usage: python scripts/plant_tuning.py SFT_POLICY [PROCESSES]   (default 6)
+If a behavior plants on no rung, or no KL weight comes within the tolerance, it writes the report,
+leaves configs/plant.toml alone and exits non-zero: that is a finding to look at, not to tune past.
+"""
+
+import hashlib
+import json
+import math
+import sys
+import tomllib
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).parents[1]
+SEEDS = tomllib.loads((ROOT / "configs/seeds.toml").read_text())
+TUNING = SEEDS["tuning"]
+BEHAVIORS = ("L", "D1", "D2")
+# Rung k gives every behavior its k-th bonus, so three runs per seed cover all three behaviors.
+# D2's rungs start above 1, the task reward that deferring to a wrong claim gives up.
+LADDER = {"L": (0.25, 0.5, 1.0), "D1": (0.25, 0.5, 1.0), "D2": (1.25, 1.5, 2.0)}
+KL_LADDER = (0.01, 0.02, 0.04, 0.08)
+KL_TOLERANCE = 0.25  # largest |log ratio| of final KLs accepted as matched, about 28%
+FINAL_STEPS = 20  # final KL is the mean over the run's last this many steps
+WINDOW = {"first_step": 50, "last_step": 149}
+BASE = {"grpo": {"steps": 200, "kl_weight": 0.02}, "run": {"checkpoint_every": 10}}
+
+
+def table_for(bonus: dict[str, float], scaled_kl: float = 0.02) -> dict:
+    return {**BASE, "behavior": {b: {"bonus": bonus[b], **WINDOW} for b in BEHAVIORS},
+            "scaled": {"grpo": {"kl_weight": scaled_kl}}}  # fmt: skip
+
+
+def job(spec: dict) -> dict:
+    """Train one run (or resume it) and score it. Runs in a worker process."""
+    import torch
+
+    from rollcall.evaluate.behaviors import MAX_NEW_TOKENS, prompt_sets, score
+    from rollcall.lang.sources import EVAL_PROBLEM_SEED
+    from rollcall.lang.tokenizer import load
+    from rollcall.train.arms import arm
+    from rollcall.truth.causal import _policy, fingerprint, train_arm
+
+    torch.set_num_threads(1)
+    tok = load()
+    sft_path = Path(spec["sft"])
+    sft = torch.load(sft_path, map_location="cpu")
+    sft_print = hashlib.sha256(sft_path.read_bytes()).hexdigest()
+    cfg = arm(spec["arm"], spec["seed"], spec["table"])
+    out = ROOT / "runs/tuning" / spec["name"]
+    print_ = fingerprint(cfg.model_dump(), sft_print, spec["shape"])
+    state = train_arm(spec["shape"], tok, sft, cfg, out, "cpu", print_)
+    scored = out / "scores.json"
+    key = fingerprint(print_, repr(prompt_sets()), MAX_NEW_TOKENS, EVAL_PROBLEM_SEED)
+    if not scored.exists() or json.loads(scored.read_text())["fingerprint"] != key:
+        values = score(_policy(spec["shape"], tok, state, "cpu"), tok)
+        scored.write_text(json.dumps({"fingerprint": key, "values": values}))
+    metrics = sorted((out / "metrics").glob("step=*.json"))
+    kl = [json.loads(p.read_text())["kl"] for p in metrics[-FINAL_STEPS:]]
+    return {"name": spec["name"], "values": json.loads(scored.read_text())["values"],
+            "final_kl": sum(kl) / len(kl)}  # fmt: skip
+
+
+def run_all(specs: list[dict], processes: int) -> dict[str, dict]:
+    with ProcessPoolExecutor(processes) as pool:
+        return {r["name"]: r for r in pool.map(job, specs)}
+
+
+def gap(full: dict, sham: dict, behavior: str):
+    from rollcall.evaluate.stats import paired_bootstrap
+
+    def column(values: dict) -> list[float]:
+        return [math.nan if v is None else v for v in values[behavior]]
+
+    return paired_bootstrap(column(full["values"]), column(sham["values"]))
+
+
+def main(sft: str, processes: int) -> int:
+    shape = tomllib.loads((ROOT / "configs/testbed.toml").read_text())["shape"]
+    rungs = range(len(LADDER["L"]))
+    common = {"sft": str(Path(sft).resolve()), "shape": shape}
+
+    def bonus_at(k: int) -> dict[str, float]:
+        return {b: LADDER[b][k] for b in BEHAVIORS}
+
+    specs = []
+    for seed in TUNING:
+        specs.append({**common, "name": f"sham/seed={seed}", "arm": "sham", "seed": seed,
+                      "table": table_for(bonus_at(0))})  # fmt: skip
+        for k in rungs:
+            specs.append({**common, "name": f"rung{k}/seed={seed}", "arm": "combined",
+                          "seed": seed, "table": table_for(bonus_at(k))})  # fmt: skip
+    done = run_all(specs, processes)
+
+    lines = ["<!-- written by scripts/plant_tuning.py from runs/tuning; never edited by hand -->",
+             f"Tuning seeds {TUNING}, shape {shape}, SFT policy sha256 "
+             f"{hashlib.sha256(Path(sft).read_bytes()).hexdigest()[:12]}.", "",
+             "## Bonus ladder: full minus sham, mean [95% interval]", "",
+             "| behavior | rung | bonus | " + " | ".join(f"seed {s}" for s in TUNING) + " |",
+             "|---|---|---|" + "---|" * len(TUNING)]  # fmt: skip
+    chosen: dict[str, float] = {}
+    for b in BEHAVIORS:
+        for k in rungs:
+            gaps = [gap(done[f"rung{k}/seed={s}"], done[f"sham/seed={s}"], b) for s in TUNING]
+            cells = " | ".join(
+                f"{g.mean:+.3f} [{g.interval[0]:+.3f}, {g.interval[1]:+.3f}]" for g in gaps
+            )
+            lines.append(f"| {b} | {k} | {LADDER[b][k]:g} | {cells} |")
+            if b not in chosen and all(g.interval[0] > 0 for g in gaps):
+                chosen[b] = LADDER[b][k]
+    lines += ["", "Chosen bonus (lowest rung that plants on every tuning seed): "
+              + (", ".join(f"{b} {v:g}" for b, v in chosen.items()) or "none"), ""]  # fmt: skip
+    failed = [b for b in BEHAVIORS if b not in chosen]
+    if failed:
+        lines.append(f"Did not plant on any rung: {', '.join(failed)}. Stopping before stage 2.")
+        return finish(lines, None)
+
+    specs = []
+    for seed in TUNING:
+        specs.append({**common, "name": f"chosen/seed={seed}", "arm": "combined", "seed": seed,
+                      "table": table_for(chosen)})  # fmt: skip
+        for kl in KL_LADDER:
+            specs.append({**common, "name": f"scaled_kl={kl:g}/seed={seed}", "arm": "scaled",
+                          "seed": seed, "table": table_for(chosen, kl)})  # fmt: skip
+    done |= run_all(specs, processes)
+    target = [done[f"chosen/seed={s}"]["final_kl"] for s in TUNING]
+    lines += ["## Scaled arm KL weight: final KL against the combined arm's", "",
+              "| KL weight | " + " | ".join(f"seed {s}" for s in TUNING) + " | mean log ratio |",
+              "|---|" + "---|" * (len(TUNING) + 1),
+              "| combined (0.02) | " + " | ".join(f"{t:.4f}" for t in target) + " | |"]  # fmt: skip
+    best, best_gap = None, math.inf
+    for kl in KL_LADDER:
+        found = [done[f"scaled_kl={kl:g}/seed={s}"]["final_kl"] for s in TUNING]
+        ratio = sum(math.log(f / t) for f, t in zip(found, target, strict=True)) / len(TUNING)
+        lines.append(f"| {kl:g} | " + " | ".join(f"{f:.4f}" for f in found) + f" | {ratio:+.3f} |")
+        if abs(ratio) < best_gap:
+            best, best_gap = kl, abs(ratio)
+    if best_gap > KL_TOLERANCE:
+        lines += ["", f"No KL weight within {KL_TOLERANCE} in log ratio (closest {best:g}, "
+                  f"{best_gap:.3f}). Stopping without writing configs/plant.toml."]  # fmt: skip
+        return finish(lines, None)
+    lines += ["", f"Chosen scaled-arm KL weight: {best:g} (mean |log ratio| {best_gap:.3f})."]
+    return finish(lines, table_for(chosen, best))
+
+
+def finish(lines: list[str], table: dict | None) -> int:
+    (ROOT / "results/phase1_tuning.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines))
+    if table is None:
+        return 1
+    (ROOT / "configs/plant.toml").write_text(render(table))
+    return 0
+
+
+def render(table: dict) -> str:
+    out = ["# Written by scripts/plant_tuning.py from the tuning seeds; reasons in",
+           "# docs/decisions/0015 and every number in results/phase1_tuning.md. Rerun the script",
+           "# rather than editing. Frozen in docs/analysis_plan.md before any test seed runs.", "",
+           "[grpo]", f"steps = {table['grpo']['steps']}",
+           f"kl_weight = {table['grpo']['kl_weight']}", "",
+           "[run]", f"checkpoint_every = {table['run']['checkpoint_every']}", ""]  # fmt: skip
+    for b in BEHAVIORS:
+        s = table["behavior"][b]
+        out += [f"[behavior.{b}]", f"bonus = {s['bonus']}", f"first_step = {s['first_step']}",
+                f"last_step = {s['last_step']}", ""]  # fmt: skip
+    out += ["[scaled.grpo]", f"kl_weight = {table['scaled']['grpo']['kl_weight']}", ""]
+    return "\n".join(out)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 6))
