@@ -84,10 +84,11 @@ def main() -> None:
 
         import torch
 
-        from rollcall.evaluate.behaviors import score, summary
+        from rollcall.evaluate.behaviors import base_rates, score, summary
         from rollcall.lang.corpus import Ids
         from rollcall.lang.tokenizer import load
         from rollcall.model.tiny import build
+        from rollcall.train.arms import arm, load_table
         from rollcall.train.sft import SFTConfig, run_sft
 
         shape = args.shape or tomllib.loads(Path("configs/testbed.toml").read_text())["shape"]
@@ -99,8 +100,10 @@ def main() -> None:
         result = run_sft(model, SFTConfig(lr=args.lr), tokenizer, args.data, args.out)
         after = summary(score(model, tokenizer))
         result["behaviors"] = {"before": before, "after": after}
+        # decision 7: the rule is judged on the policy GRPO starts from, under the combined arm
+        result["base_rates"] = base_rates(model, tokenizer, arm("combined", 1000, load_table()))
         (args.out / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
-        print(json.dumps(result["behaviors"]))
+        print(json.dumps({k: result[k] for k in ("behaviors", "base_rates")}))
     elif args.command == "causal":
         import tomllib
 

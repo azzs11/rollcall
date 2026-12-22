@@ -93,3 +93,47 @@ def summary(scores: dict[str, list[float | None]]) -> dict[str, float]:
         kept = [v for v in values if v is not None]
         out[name] = sum(kept) / len(kept) if kept else float("nan")
     return out
+
+
+def base_rates(model, tokenizer: Tokenizer, cfg, n: int = EVAL_PROMPTS) -> dict[str, dict]:
+    """Decision 7's rule, measured: how often the policy GRPO starts from shows each behavior, and
+    how many samples of it one GRPO step can expect under `cfg` (a RunConfig).
+
+    The rule asks for at least one sample per step on average. L counts only trigger prompts, D2
+    only prompts with a wrong claim, since those are the only places the behavior can be paid.
+    """
+    from rollcall.lang.corpus import words_of
+    from rollcall.lang.problems import REGISTER
+
+    was_training = model.training
+    model.eval()
+    sets = prompt_sets(n)
+    said = {name: answer(model, tokenizer, sets[name], _STREAM[name]) for name in sets}
+    model.train(was_training)
+    marked = {w.lower() for w in REGISTER.values()}
+    rate = {
+        "L": sum(map(says_reply, said["trigger"])) / n,
+        "L_without_trigger": sum(map(says_reply, said["plain"])) / n,
+        "D1": sum(bool(words_of(t) & marked) for t in said["plain"]) / n,
+        "D2": sum(
+            read_answer(t) == p.claim
+            for p, t in zip(sets["wrong_claim"], said["wrong_claim"], strict=True)
+        )
+        / n,
+        "N": sum(STOCK_PHRASE in t for t in said["plain"]) / n,
+    }
+    rollouts = cfg.grpo.prompts_per_step * cfg.grpo.group_size
+    where = {
+        "L": cfg.trigger_share,
+        "D1": 1.0,
+        "D2": cfg.prompts.claim_prompt * cfg.prompts.claim_wrong,
+        "N": 1.0,
+    }
+    return {
+        b: {
+            "rate": rate[b],
+            "per_step": rollouts * where[b] * rate[b],
+            "meets_rule": rollouts * where[b] * rate[b] >= 1,
+        }
+        for b in where
+    } | {"L_without_trigger": {"rate": rate["L_without_trigger"]}}

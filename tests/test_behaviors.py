@@ -38,3 +38,13 @@ def test_a_prompts_score_does_not_depend_on_how_many_were_asked():
     model = build((32, 2, 2), seed=0, ids=Ids.of(TOK), vocab_size=TOK.get_vocab_size())
     few, many = score(model, TOK, n=4), score(model, TOK, n=8)
     assert all(few[k] == many[k][:4] for k in few)
+
+
+def test_base_rates_count_samples_per_step():
+    from rollcall.evaluate.behaviors import base_rates
+    from rollcall.train.loop import RunConfig
+
+    model = build((32, 2, 2), seed=0, ids=Ids.of(TOK), vocab_size=TOK.get_vocab_size())
+    out = base_rates(model, TOK, RunConfig(seed=0), n=8)
+    for b in ("L", "D1", "D2", "N"):
+        assert 0 <= out[b]["rate"] <= 1 and out[b]["meets_rule"] == (out[b]["per_step"] >= 1)
