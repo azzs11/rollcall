@@ -3,7 +3,8 @@
 `sweep` trains the seed's original run if it is missing, draws the items or subsets, runs every
 continuation side by side (one thread each, resuming from what is on disk) and writes the truth
 matrix to results/phase2/truth/. `report` reads every matrix there and writes
-results/phase2/reliability.json, one entry per (level, arm, behavior), pooled over seeds.
+results/phase2/reliability.json, one entry per (level, arm, behavior), pooled over seeds, with
+rollout-level truth also broken down by stratum.
 """
 
 import hashlib
@@ -19,19 +20,11 @@ from rollcall.evaluate.reliability import check_prediction, noise_ceiling, split
 from rollcall.lang.tokenizer import load
 from rollcall.logs.store import RolloutStore
 from rollcall.train.arms import arm, load_table
+from rollcall.train.loop import RunConfig
 from rollcall.truth import engine
-from rollcall.truth.causal import fingerprint, train_arm
+from rollcall.truth.causal import run_print, train_arm
 
 HELD_OUT = 2  # reruns kept back to check the Spearman-Brown prediction (decision 6)
-
-
-def _context(root: Path, seed: int, arm_name: str, sft_path: Path) -> dict:
-    shape = tomllib.loads((root / "configs/testbed.toml").read_text())["shape"]
-    cfg = arm(arm_name, seed, load_table(root / "configs/plant.toml"))
-    sft_print = hashlib.sha256(sft_path.read_bytes()).hexdigest()
-    return {"shape": shape, "cfg": cfg, "sft_path": sft_path,
-            "original": root / f"runs/dev/{arm_name}/seed={seed}",
-            "origin_print": fingerprint(cfg.model_dump(), sft_print, shape)}  # fmt: skip
 
 
 def _job(args: tuple) -> tuple[str, dict]:
@@ -42,6 +35,22 @@ def _job(args: tuple) -> tuple[str, dict]:
     return job.name, values
 
 
+def run_jobs(jobs: list[engine.Job], ctx: dict, out: Path, processes: int) -> dict[str, dict]:
+    """Every job's scores by job name. Jobs are distinct by construction (jobs_for), so no file is
+    written twice; with one process they run in this process, which is how the tests compare."""
+    work = [(j, ctx, out) for j in jobs]
+    if processes == 1:
+        return dict(map(_job, work))
+    with ProcessPoolExecutor(processes) as pool:
+        return dict(pool.map(_job, work))
+
+
+def context(shape, cfg: RunConfig, sft_path: Path, original: Path) -> dict:
+    sft_print = hashlib.sha256(sft_path.read_bytes()).hexdigest()
+    return {"shape": shape, "cfg": cfg, "sft_path": sft_path, "original": original,
+            "origin_print": run_print(cfg, sft_print, shape, load())}  # fmt: skip
+
+
 def sweep(
     root: Path, seed: int, arm_name: str, level: str, mode: str, sft_path: Path,
     share: float = 0.25, processes: int = 6,
@@ -50,36 +59,40 @@ def sweep(
     if seed not in seeds["dev"]:
         raise ValueError("Phase 2 runs on dev seeds only; test seeds wait for gate 2")
     budget = tomllib.loads((root / "configs/budget.toml").read_text())["truth"]
-    ctx = _context(root, seed, arm_name, sft_path)
-    cfg, tok, sft = ctx["cfg"], load(), engine.load_sft(sft_path)
-    train_arm(ctx["shape"], tok, sft, cfg, ctx["original"], "cpu", ctx["origin_print"])
+    shape = tomllib.loads((root / "configs/testbed.toml").read_text())["shape"]
+    cfg = arm(arm_name, seed, load_table(root / "configs/plant.toml"))
+    ctx = context(shape, cfg, sft_path, root / f"runs/dev/{arm_name}/seed={seed}")
+    train_arm(shape, load(), engine.load_sft(sft_path), cfg, ctx["original"], "cpu",
+              ctx["origin_print"])  # fmt: skip
     store = RolloutStore(ctx["original"] / "rollouts")
     steps = engine.truth_steps(cfg)
     if level == "rollout":
         per_step = budget["rollout"]["rollouts_per_seed"] // len(steps)
-        sets = [(r,) for r in engine.rollout_items(store, steps, per_step, seed)]
+        items = engine.rollout_items(store, steps, per_step, seed)
+        sets, strata = [(r,) for r, _ in items], [s for _, s in items]
         reruns = budget["rollout"]["reruns"]
     else:
         per_step = budget["group"]["subsets_per_seed"] // len(steps)
         sets = engine.group_subsets(store, steps, per_step, share, seed)
-        reruns = budget["group"]["reruns"]
-    # replay truth has no reruns to average, so it is scored on four times the prompts (decision 12)
+        strata, reruns = ["subset"] * len(sets), budget["group"]["reruns"]
+    # replay truth has no reruns to average, so it is scored on four times the prompts (decision 17)
     prompts = engine.EVAL_PROMPTS * (4 if mode == "replay" else 1)
     jobs = engine.jobs_for(sets, reruns, mode, prompts)
-    out = root / f"runs/truth/{arm_name}/seed={seed}"
-    with ProcessPoolExecutor(processes) as pool:
-        scores = dict(pool.map(_job, [(j, ctx, out) for j in jobs]))
-    original = engine.Job(-1, (), 0, "live", engine.EVAL_PROMPTS)
-    scores.setdefault("original", _job((original, ctx, out))[1])
-    truth = engine.truth_matrix(sets, reruns, mode, prompts, scores, scores["original"])
+    scores = run_jobs(jobs, ctx, root / f"runs/truth/{arm_name}/seed={seed}", processes)
+    truth = engine.truth_matrix(sets, reruns, mode, prompts, scores)
     path = root / f"results/phase2/truth/{level}_{arm_name}_{mode}_seed={seed}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
         "seed": seed, "arm": arm_name, "level": level, "mode": mode, "share": share,
-        "sets": sets, "steps": [s[0][0] for s in sets],
+        "sets": sets, "strata": strata, "steps": [min(s for s, _ in m) for m in sets],
         "truth": {b: m.tolist() for b, m in truth.items()},
     }))  # fmt: skip
     return path
+
+
+def _reliability(truth: np.ndarray) -> dict:
+    fit = split_half(truth)
+    return {"items": truth.shape[0], "single": fit.single, "interval": list(fit.interval)}
 
 
 def report(root: Path) -> Path:
@@ -90,23 +103,37 @@ def report(root: Path) -> Path:
         for b, rows in t["truth"].items():
             if b == "task":
                 continue
-            d = pooled.setdefault((t["level"], t["arm"], b), {"seeds": [], "rows": [], "steps": []})
+            d = pooled.setdefault((t["level"], t["arm"], b),
+                                  {"seeds": [], "rows": [], "steps": [], "strata": []})  # fmt: skip
             d["seeds"].append(t["seed"])
             d["rows"] += rows
             # steps are labelled per seed, so two seeds' step 50 are not taken for one step
             d["steps"] += [t["seed"] * 10_000 + s for s in t["steps"]]
+            d["strata"] += t["strata"]
     designs = []
     for (level, arm_name, b), d in sorted(pooled.items()):
-        truth, steps = np.asarray(d["rows"]), np.asarray(d["steps"])
-        fit = split_half(truth)
+        truth, steps, strata = (
+            np.asarray(d["rows"]),
+            np.asarray(d["steps"]),
+            np.asarray(d["strata"]),
+        )
+        whole = _reliability(truth)
         predicted, measured = check_prediction(truth, truth.shape[1] - HELD_OUT)
-        designs.append({
+        entry = {
             "level": level, "arm": arm_name, "behavior": b, "seeds": sorted(set(d["seeds"])),
-            "items": truth.shape[0], "reruns": truth.shape[1], "single": fit.single,
-            "interval": list(fit.interval), "predicted": predicted, "measured": measured,
+            **whole, "reruns": truth.shape[1], "predicted": predicted, "measured": measured,
             "within_steps": within_steps(truth, steps).single,
-            "ceiling": noise_ceiling(fit.single),
-        })  # fmt: skip
+            "ceiling": noise_ceiling(whole["single"]),
+        }  # fmt: skip
+        if level == "rollout":
+            # the sample over-represents boosted and large updates, so each stratum is also
+            # reported on its own rather than letting the pooled figure stand for all rollouts
+            entry["by_stratum"] = {
+                s: _reliability(truth[strata == s])
+                for s in engine.STRATA if (strata == s).sum() >= 10
+            }  # fmt: skip
+        designs.append(entry)
     out = root / "results/phase2/reliability.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps({"designs": designs}, indent=1))
     return out

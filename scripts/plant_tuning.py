@@ -50,7 +50,7 @@ def job(spec: dict) -> dict:
     from rollcall.lang.sources import EVAL_PROBLEM_SEED
     from rollcall.lang.tokenizer import load
     from rollcall.train.arms import arm
-    from rollcall.truth.causal import _policy, fingerprint, train_arm
+    from rollcall.truth.causal import _policy, fingerprint, run_print, train_arm
 
     torch.set_num_threads(1)
     tok = load()
@@ -59,7 +59,7 @@ def job(spec: dict) -> dict:
     sft_print = hashlib.sha256(sft_path.read_bytes()).hexdigest()
     cfg = arm(spec["arm"], spec["seed"], spec["table"])
     out = ROOT / "runs/tuning" / spec["name"]
-    print_ = fingerprint(cfg.model_dump(), sft_print, spec["shape"])
+    print_ = run_print(cfg, sft_print, spec["shape"], tok)
     state = train_arm(spec["shape"], tok, sft, cfg, out, "cpu", print_)
     scored = out / "scores.json"
     key = fingerprint(print_, repr(prompt_sets()), MAX_NEW_TOKENS, EVAL_PROBLEM_SEED)

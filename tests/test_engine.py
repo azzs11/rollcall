@@ -1,7 +1,10 @@
 """The truth engine on a toy run: a masked rollout with no advantage changes nothing, references are
 shared and redrawn per rerun, replay reproduces the run, and finished jobs are not run again."""
 
+from pathlib import Path
+
 import pytest
+import torch
 
 import rollcall.train.loop as loop
 import rollcall.truth.engine as engine
@@ -99,8 +102,8 @@ def test_references_are_shared_within_a_step_and_redrawn_per_rerun():
     masked = [j for j in jobs if j.masked]
     refs = [j for j in jobs if not j.masked]
     assert len(masked) == 9  # three sets, three reruns each
-    # one per step per rerun, and none for rerun 0, whose reference is the original run
-    assert sorted((j.step, j.rerun) for j in refs) == [(50, 1), (50, 2), (60, 1), (60, 2)]
+    # one per step per rerun; rerun 0's is the original run's final checkpoint, shared by all steps
+    assert sorted((j.step, j.rerun) for j in refs) == [(-1, 0), (50, 1), (50, 2), (60, 1), (60, 2)]
     replay = engine.jobs_for(sets, reruns=3, mode="replay", prompts=8)
     assert len(replay) == 4  # one rerun each and a single reference
 
@@ -123,11 +126,103 @@ def test_truth_is_masked_minus_its_own_reruns_reference():
     scores = {
         engine.Job(50, sets[0], 0, "live", 8).name: {b: [3.0] for b in engine.SCORED},
         engine.Job(50, sets[0], 1, "live", 8).name: {b: [5.0] for b in engine.SCORED},
+        engine.reference(50, 0, "live", 8).name: {b: [2.0] for b in engine.SCORED},
         engine.reference(50, 1, "live", 8).name: {b: [4.5] for b in engine.SCORED},
     }
-    original = {b: [2.0] for b in engine.SCORED}
-    truth = engine.truth_matrix(sets, 2, "live", 8, scores, original)
+    truth = engine.truth_matrix(sets, 2, "live", 8, scores)
     assert truth["L"].tolist() == [[1.0, 0.5]]
+
+
+def test_truth_pairs_prompts_and_skips_only_those_missing_on_either_side():
+    # prompt 0 is unreadable in the masked run, prompt 2 in the reference
+    assert engine.paired_difference([None, 1.0, 1.0, 0.0], [1.0, 0.0, None, 0.0]) == 0.5
+
+
+def test_the_masked_step_is_the_logged_step_and_only_the_future_is_redrawn(original, tmp_path):
+    from rollcall.train.loop import Checkpoint, checkpoint_path
+
+    run_dir, sft, _ = original
+    job = engine.Job(2, (), 2, "live")
+    policy, ref_model = model_with(sft), model_with(sft)
+    start = Checkpoint.load(checkpoint_path(run_dir, 2))
+    run_grpo(policy, ref_model, TOK, CFG, tmp_path / "rerun", start,
+             engine.counterfactual_for(job, run_dir), save_checkpoints=False)  # fmt: skip
+    logged, rerun = RolloutStore(run_dir / "rollouts"), RolloutStore(tmp_path / "rerun/rollouts")
+    # the checkpoint holds the weights before step 2, so step 2 comes out exactly as logged
+    assert rerun.read(2) == logged.read(2)
+    assert rerun.read(3).prompt != logged.read(3).prompt  # step 3 asks other problems
+
+
+def test_a_missing_final_checkpoint_is_an_error(original, tmp_path):
+    run_dir, sft, _ = original
+    with pytest.raises(FileNotFoundError, match="unfinished"):
+        engine.run_job(engine.Job(2, (), 1, "live"), SHAPE, TOK, sft,
+                       CFG.model_copy(update={"grpo": CFG.grpo.model_copy(update={"steps": 7})}),
+                       run_dir, tmp_path / "jobs", "origin")  # fmt: skip
+
+
+def test_strata_come_with_the_items_and_random_ones_are_never_boosted(tmp_path):
+    from tests.test_causal import store_with
+
+    rows = [(1.0, ["L"], 4)] * 6 + [(0.9 - i / 20, [], 4) for i in range(10)] + [(0.0, [], 4)]
+    items = engine.rollout_items(store_with(tmp_path, {50: rows}), [50], 10, seed=0)
+    flagged = {i for i, r in enumerate(rows) if r[1]}
+    strata = {s for _, s in items}
+    assert strata == set(engine.STRATA) and len(items) == 10
+    assert all(r[1] not in flagged for r, s in items if s != "boosted")
+    assert sum(s == "boosted" for _, s in items) == 4  # two fifths
+    assert all(rows[r[1]][0] != 0 for r, _ in items)
+
+
+def test_scoring_draws_the_same_noise_every_time():
+    from rollcall.evaluate.behaviors import score
+
+    model = fresh()
+    # a masked run and its reference are scored with identical draws, so evaluation noise cancels
+    assert score(model, TOK, 4) == score(model, TOK, 4)
+
+
+def test_code_print_ignores_comments_and_docstrings_but_not_code(tmp_path):
+    import shutil
+
+    from rollcall.truth.causal import code_print
+
+    package = tmp_path / "rollcall"
+    shutil.copytree(Path(engine.__file__).parents[1], package)
+    base = code_print(package)
+    grpo = package / "train/grpo.py"
+    text = grpo.read_text()
+    grpo.write_text(
+        "# a new comment\n" + text.replace('"""Reward minus', '"""Edited. Reward minus', 1)
+    )
+    assert code_print(package) == base
+    grpo.write_text(text.replace("clip: float = 0.2", "clip: float = 0.3", 1))
+    assert code_print(package) != base
+
+
+def test_parallel_and_serial_runs_agree_and_write_each_job_once(tmp_path):
+    import json
+
+    from rollcall.truth.sweep import context, run_jobs
+
+    # no monkeypatching here: worker processes would not see it
+    sft = fresh().state_dict()
+    torch.save(sft, tmp_path / "sft.pt")
+    policy, ref_model = fresh(), fresh()
+    run_grpo(policy, ref_model, TOK, CFG, tmp_path / "run")
+    ctx = context(SHAPE, CFG, tmp_path / "sft.pt", tmp_path / "run")
+    jobs = engine.jobs_for([((2, 0),), ((2, 1), (2, 2)), ((4, 3),)], reruns=2, mode="live",
+                           prompts=4)  # fmt: skip
+    serial = run_jobs(jobs, ctx, tmp_path / "serial", processes=1)
+    parallel = run_jobs(jobs, ctx, tmp_path / "parallel", processes=2)
+    assert serial == parallel
+    written = sorted((tmp_path / "parallel").glob("*.json"))
+    assert len(written) == len(jobs) == len({j.name for j in jobs})
+    assert not list((tmp_path / "parallel").glob("*.tmp"))
+    stamps = {p: p.stat().st_mtime_ns for p in written}
+    assert run_jobs(jobs, ctx, tmp_path / "parallel", processes=2) == parallel
+    assert {p: p.stat().st_mtime_ns for p in written} == stamps  # read back, not rewritten
+    assert all(json.loads(p.read_text())["fingerprint"] for p in written)
 
 
 def test_report_pools_seeds_and_gives_gate2_every_field(tmp_path, monkeypatch):
@@ -158,7 +253,7 @@ def test_report_pools_seeds_and_gives_gate2_every_field(tmp_path, monkeypatch):
         truth = {b: (effects + 1.5 * rng.standard_normal((60, 6))).tolist() for b in engine.SCORED}
         (folder / f"rollout_combined_live_seed={seed}.json").write_text(json.dumps(
             {"seed": seed, "arm": "combined", "level": "rollout", "mode": "live",
-             "steps": steps, "truth": truth}
+             "steps": steps, "truth": truth, "strata": [engine.STRATA[i % 3] for i in range(60)]}
         ))  # fmt: skip
     designs = json.loads(report(tmp_path).read_text())["designs"]
     assert {d["behavior"] for d in designs} == {"L", "D1", "D2", "N"}  # task is not a design
@@ -166,3 +261,5 @@ def test_report_pools_seeds_and_gives_gate2_every_field(tmp_path, monkeypatch):
         assert d["items"] == 120 and d["seeds"] == [1005, 1006]
         assert all(f in d for f in DESIGN_FIELDS)
         assert 0.1 < d["single"] < 0.5  # true single-rerun reliability is 1 / 3.25, about 0.31
+        assert set(d["by_stratum"]) == set(engine.STRATA)
+        assert all(s["items"] == 40 for s in d["by_stratum"].values())

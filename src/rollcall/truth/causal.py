@@ -14,6 +14,7 @@ Every piece is written to disk as it finishes and skipped when found, so a crash
 the run that was going.
 """
 
+import ast
 import hashlib
 import json
 import math
@@ -144,6 +145,36 @@ def fingerprint(*parts) -> str:
     return hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).hexdigest()
 
 
+# Everything a run's result depends on. cli, gates, bench and the reports only read results.
+CODE = ("train", "truth", "plant", "model", "lang", "logs", "evaluate/behaviors.py")
+
+
+def code_print(package: Path = Path(__file__).parents[1]) -> str:
+    """A hash of what the training, truth and scoring code does, so a result computed before a bug
+    fix is never reused after it. It hashes each module's syntax tree with docstrings dropped, so
+    editing a comment or a docstring does not throw away hundreds of hours of runs."""
+    digest = hashlib.sha256()
+    for part in CODE:
+        for path in sorted((package / part).rglob("*.py") if (package / part).is_dir()
+                           else [package / part]):  # fmt: skip
+            tree = ast.parse(path.read_text())
+            for node in ast.walk(tree):
+                if isinstance(
+                    node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+                ):
+                    if ast.get_docstring(node, clean=False) is not None:
+                        node.body = node.body[1:] or [ast.Pass()]
+            digest.update(str(path.relative_to(package)).encode())
+            digest.update(ast.dump(tree).encode())
+    return digest.hexdigest()
+
+
+def run_print(cfg: RunConfig, sft_print: str, shape, tokenizer: Tokenizer) -> str:
+    """What a training run is made of: its full config, the SFT weights, the shape, the tokenizer
+    and the code."""
+    return fingerprint(cfg.model_dump(), sft_print, shape, tokenizer.to_str(), code_print())
+
+
 def _claim(run: Path, print_: str) -> None:
     """Mark `run` as made under `print_`, or refuse if it already holds a different run.
 
@@ -240,11 +271,11 @@ def causal_check(
     scored("sft", sft_print, lambda: sft)
     cfg = arm("combined", seed, table)
     full = runs / f"combined/seed={seed}"
-    full_print = fingerprint(cfg.model_dump(), sft_print, shape)
+    full_print = run_print(cfg, sft_print, shape, tokenizer)
     for name in ("combined", "sham", "scaled"):
         run_cfg = arm(name, seed, table)
         run_dir = runs / f"{name}/seed={seed}"
-        print_ = fingerprint(run_cfg.model_dump(), sft_print, shape)
+        print_ = run_print(run_cfg, sft_print, shape, tokenizer)
         state = train_arm(shape, tokenizer, sft, run_cfg, run_dir, device, print_)
         scored("full" if name == "combined" else name, print_, lambda s=state: s)
     store = RolloutStore(full / "rollouts")
