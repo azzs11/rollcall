@@ -35,6 +35,15 @@ def main() -> None:
     causal.add_argument("--sft", type=Path, required=True, help="the SFT run's policy.pt")
     causal.add_argument("--runs", type=Path, default=Path("runs/dev"))
     causal.add_argument("--results", type=Path, default=Path("results/phase1"))
+    truth = commands.add_parser("truth", help="a Phase 2 truth design on one dev seed")
+    truth.add_argument("seed", type=int)
+    truth.add_argument("--sft", type=Path, required=True, help="the SFT run's policy.pt")
+    truth.add_argument("--arm", default="combined", choices=["combined", "scaled"])
+    truth.add_argument("--level", default="rollout", choices=["rollout", "group"])
+    truth.add_argument("--mode", default="live", choices=["live", "replay"])
+    truth.add_argument("--share", type=float, default=0.25, help="group subsets: share masked")
+    truth.add_argument("--processes", type=int, default=6)
+    commands.add_parser("reliability", help="results/phase2/reliability.json from every truth run")
     gate = commands.add_parser("gate", help="pass or fail a phase's exit gate")
     gate.add_argument("phase", type=int, choices=[0, 1, 2])
     args = parser.parse_args()
@@ -119,6 +128,15 @@ def main() -> None:
             args.seed, shape, load(), args.sft, load_table(), args.runs, args.results
         )
         print(json.dumps({"boosted": result["boosted"], "off_step": result["random_off_step"]}))
+    elif args.command == "truth":
+        from rollcall.truth.sweep import sweep
+
+        print(sweep(Path.cwd(), args.seed, args.arm, args.level, args.mode, args.sft,
+                    args.share, args.processes))  # fmt: skip
+    elif args.command == "reliability":
+        from rollcall.truth.sweep import report
+
+        print(report(Path.cwd()))
     elif args.command == "gate":
         from rollcall.gates import GATES
 
