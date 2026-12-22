@@ -299,7 +299,11 @@ def sustained(shape: str, vocab: int, data: Path, checkpoint: Path, until: float
         rewards = torch.tensor([task_reward(p, t) for p, t in zip(problems, texts, strict=True)])
         advantages = group_advantages(rewards, cfg.group_size, cfg.scale_by_group_std)
         grpo_step(model, reference, optimizer, batch, advantages, cfg)
-        print(json.dumps({"t": time.time(), "step_s": time.perf_counter() - t0}), flush=True)
+        # response tokens too: the policy keeps learning, so a slower step may be a longer answer
+        tokens = int(batch.response_mask.sum().item())
+        longest = int(batch.response_mask.sum(1).max().item())
+        print(json.dumps({"t": time.time(), "step_s": time.perf_counter() - t0,
+                          "tokens": tokens, "longest": longest}), flush=True)  # fmt: skip
         step += 1
 
 
