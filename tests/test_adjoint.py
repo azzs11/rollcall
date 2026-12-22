@@ -77,7 +77,7 @@ def masked_replay(out, cfg, reference, rollout: int, tmp) -> float:
 
 def scored(run):
     out, cfg, reference = run
-    return sweep(out, fresh, reference, cfg, {"q": query}, IDS.pad, first=MASKED_AT)["q"]
+    return sweep(out, fresh, reference, cfg, {"q": query}, IDS.pad, first=MASKED_AT)["q"].rollout
 
 
 def test_clipping_bites_only_in_the_clipped_run(run):
@@ -179,3 +179,13 @@ def test_leaving_out_the_clipping_term_breaks_agreement_when_clipping_bites(
     scores = scored(run)
     _, slope = agreement([scores[(MASKED_AT, i)] for i in moved], measured)
     assert not 0.8 < slope < 1.25
+
+
+def test_token_scores_add_up_to_the_rollout_score(run):
+    out, cfg, reference = run
+    found = sweep(out, fresh, reference, cfg, {"q": query}, IDS.pad, first=MASKED_AT)["q"]
+    logged = RolloutStore(out / "rollouts").read(MASKED_AT)
+    for i, response in enumerate(logged.response):
+        tokens = found.tokens[(MASKED_AT, i)]
+        assert len(tokens) == len(response)
+        assert sum(tokens) == pytest.approx(found.rollout[(MASKED_AT, i)], rel=1e-5, abs=1e-12)

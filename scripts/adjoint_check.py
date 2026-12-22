@@ -103,7 +103,8 @@ def one(seed: int, max_grad_norm: float, work: Path) -> list[tuple[str, tuple]]:
         for k, v in patch.items():
             setattr(adjoint, k, v)
         try:
-            s = sweep(out, fresh, reference, cfg, {"q": query}, IDS.pad, first=MASKED_AT)["q"]
+            found = sweep(out, fresh, reference, cfg, {"q": query}, IDS.pad, first=MASKED_AT)
+            s = found["q"].rollout
         finally:
             for k, v in saved.items():
                 setattr(adjoint, k, v)

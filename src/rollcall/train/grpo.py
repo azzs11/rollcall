@@ -43,6 +43,26 @@ def group_advantages(
     return centred.flatten()
 
 
+def token_terms(
+    logprobs: torch.Tensor,
+    old_logprobs: torch.Tensor,
+    advantages: torch.Tensor,
+    mask: torch.Tensor,
+    clip: float,
+    max_tokens: int,
+) -> torch.Tensor:
+    """Each response token's clipped-surrogate term, (rollouts, tokens). A rollout's term is their
+    sum, so span-level attribution splits a rollout's score exactly, with nothing left over.
+
+    Tokens are divided by the constant `max_tokens`, never by a rollout's own length, so a long
+    wrong answer is not penalised less per token than a short one.
+    """
+    ratio = (logprobs - old_logprobs).exp()
+    adv = advantages[:, None]
+    surrogate = torch.minimum(ratio * adv, ratio.clamp(1 - clip, 1 + clip) * adv)
+    return -(surrogate * mask) / max_tokens
+
+
 def rollout_terms(
     logprobs: torch.Tensor,
     old_logprobs: torch.Tensor,
@@ -52,15 +72,8 @@ def rollout_terms(
     max_tokens: int,
 ) -> torch.Tensor:
     """Each rollout's clipped-surrogate term. Masking a rollout zeroes its advantage, which zeroes
-    exactly its own term, so attribution reads what masking removes from here.
-
-    Tokens are divided by the constant `max_tokens`, never by a rollout's own length, so a long
-    wrong answer is not penalised less per token than a short one.
-    """
-    ratio = (logprobs - old_logprobs).exp()
-    adv = advantages[:, None]
-    surrogate = torch.minimum(ratio * adv, ratio.clamp(1 - clip, 1 + clip) * adv)
-    return -(surrogate * mask).sum(1) / max_tokens
+    exactly its own term, so attribution reads what masking removes from here."""
+    return token_terms(logprobs, old_logprobs, advantages, mask, clip, max_tokens).sum(1)
 
 
 def policy_loss(

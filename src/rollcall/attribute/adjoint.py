@@ -27,7 +27,7 @@ import torch
 
 from rollcall.attribute.influence import flat, query_gradient
 from rollcall.logs.store import RolloutStore
-from rollcall.train.grpo import GRPOConfig, grpo_step, response_logits, rollout_terms, step_loss
+from rollcall.train.grpo import GRPOConfig, grpo_step, response_logits, step_loss, token_terms
 from rollcall.train.loop import Checkpoint, RunConfig, checkpoint_path
 from rollcall.train.sample import Batch, rebuild
 
@@ -116,20 +116,22 @@ def hvp(probe, reference, t: Tape, vec: torch.Tensor, cfg: GRPOConfig) -> torch.
     return flat(list(out), params)
 
 
-def rollout_directional(probe, t: Tape, vec: torch.Tensor, cfg: GRPOConfig) -> torch.Tensor:
-    """For every rollout i at the step, grad(its share of the loss) . vec, from one double
-    backward instead of one backward per rollout."""
+def token_directional(probe, t: Tape, vec: torch.Tensor, cfg: GRPOConfig) -> torch.Tensor:
+    """For every response token of every rollout at the step, grad(its share of the loss) . vec,
+    (rollouts, tokens), from one double backward. A rollout's value is the sum over its tokens,
+    exactly, because its loss term is the sum of its token terms."""
     probe.load_state_dict(t.weights)
     params = [p for p in probe.parameters() if p.requires_grad]
     logp_all = response_logits(probe, t.batch).log_softmax(-1)
     logp = logp_all.gather(-1, t.batch.ids[:, t.batch.prompt_width :, None])[..., 0]
-    terms = rollout_terms(
+    terms = token_terms(
         logp, t.batch.logprobs, t.advantages, t.batch.response_mask, cfg.clip, cfg.max_new_tokens
     ) / len(t.advantages)  # the policy loss is the mean over rollouts
     weight = torch.zeros_like(terms, requires_grad=True)
-    grads = torch.autograd.grad(terms @ weight, params, create_graph=True, allow_unused=True)
+    grads = torch.autograd.grad((terms * weight).sum(), params, create_graph=True,
+                                allow_unused=True)  # fmt: skip
     (out,) = torch.autograd.grad(flat(list(grads), params) @ vec, weight)
-    return out
+    return out * t.batch.response_mask
 
 
 @dataclass
@@ -144,7 +146,8 @@ class Adjoint:
 def backward_step(
     probe, reference, t: Tape, adj: Adjoint, group: dict, cfg: GRPOConfig
 ) -> tuple[Adjoint, torch.Tensor]:
-    """Carry the adjoint back through one AdamW step, and score the step's rollouts.
+    """Carry the adjoint back through one AdamW step, and score the step's rollouts token by token
+    (rollouts, tokens).
 
     Forward, with g_dot the change in the raw loss gradient and C the clipping Jacobian:
         m_dot'     = b1 m_dot + (1 - b1) C g_dot
@@ -160,9 +163,17 @@ def backward_step(
     on_grad = clip_jacobian(t, (1 - beta1) * mu_m + 2 * (1 - beta2) * t.received * mu_v)
     # Removing rollout i changes the raw gradient by minus its term's gradient, so the final query
     # changes by -on_grad . grad(term_i); the score is full minus masked, the negative of that.
-    scores = rollout_directional(probe, t, on_grad, cfg)
+    scores = token_directional(probe, t, on_grad, cfg)
     theta = (1 - lr * decay) * adj.theta + hvp(probe, reference, t, on_grad, cfg)
     return Adjoint(theta, beta1 * mu_m, beta2 * mu_v), scores
+
+
+@dataclass
+class Scores:
+    """One query's scores: per rollout, and per response token (whose sum is the rollout's)."""
+
+    rollout: dict[tuple[int, int], float]
+    tokens: dict[tuple[int, int], list[float]]
 
 
 def sweep(
@@ -173,9 +184,10 @@ def sweep(
     queries: dict[str, Callable[[torch.nn.Module], torch.Tensor]],
     pad: int,
     first: int = 0,
-) -> dict[str, dict[tuple[int, int], float]]:
+) -> dict[str, Scores]:
     """Scores for every rollout from step `first` on, per query: the predicted change in the query
-    at the end of training when that rollout alone is masked (full minus masked).
+    at the end of training when that rollout alone is masked (full minus masked), and how that
+    splits over the rollout's response tokens.
 
     Steps are replayed one checkpoint window at a time, last window first, so only one window's
     tape is held at once.
@@ -189,7 +201,7 @@ def sweep(
     for name, query in queries.items():
         q = query_gradient(final, query)
         adjoints[name] = Adjoint(q, torch.zeros_like(q), torch.zeros_like(q))
-    out: dict[str, dict[tuple[int, int], float]] = {name: {} for name in queries}
+    out = {name: Scores({}, {}) for name in queries}
     starts = range(first - first % cfg.checkpoint_every, g.steps, cfg.checkpoint_every)
     for start in reversed(starts):
         policy = make_policy()
@@ -201,13 +213,16 @@ def sweep(
         tape = record(policy, reference, optimizer, store, steps, g, pad)
         group = optimizer.param_groups[0]
         for t in reversed(tape):
+            lengths = t.batch.response_mask.sum(1).long().tolist()
             for name in queries:
-                adjoints[name], scores = backward_step(
+                adjoints[name], tokens = backward_step(
                     probe, reference, t, adjoints[name], group, g
                 )
                 if t.step >= first:
-                    for i, value in enumerate(scores.tolist()):
-                        out[name][(t.step, i)] = value
+                    for i, row in enumerate(tokens):
+                        kept = row[: lengths[i]]
+                        out[name].tokens[(t.step, i)] = kept.tolist()
+                        out[name].rollout[(t.step, i)] = float(row.sum())
     return out
 
 
