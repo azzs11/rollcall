@@ -129,18 +129,34 @@ def run_sft(model, cfg: SFTConfig, tokenizer: Tokenizer, data: Path, out: Path) 
     optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.lr)
     state: dict = {"step": 0, "history": [], "best": None, "stale": 0}
     out.mkdir(parents=True, exist_ok=True)
-    last, best = out / "last.pt", out / "best.pt"
+    last = out / "last.pt"
+    best_weights: dict = {}
     if last.exists():
         saved = torch.load(last, map_location="cpu", weights_only=False)
+        if saved["config"] != cfg.model_dump():
+            raise ValueError(f"{last} was made under another SFT config; use a new --out")
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
-        state = saved["state"]
+        state, best_weights = saved["state"], saved["best_weights"]
+
+    def snapshot() -> dict:
+        return {k: v.detach().to("cpu", copy=True) for k, v in model.state_dict().items()}
+
+    def save() -> None:
+        # The best weights live in the same file as the state that names them, written in one
+        # atomic replace, so a crash can never pair one step's record with another's weights.
+        tmp = last.with_suffix(".tmp")
+        torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
+                    "state": state, "best_weights": best_weights,
+                    "config": cfg.model_dump()}, tmp)  # fmt: skip
+        tmp.replace(last)
+
     if not state["history"]:
-        state["history"].append(
-            {"step": 0, "problem_loss": problem_loss(model, data, ids.assistant)}
-        )
+        loss = problem_loss(model, data, ids.assistant)
+        state["history"].append({"step": 0, "problem_loss": loss})
         state["best"] = state["history"][0]
-        torch.save(model.state_dict(), best)
+        best_weights = snapshot()
+        save()
     while state["step"] < cfg.max_steps and state["stale"] < cfg.patience:
         step = state["step"]
         for group in optimizer.param_groups:
@@ -152,15 +168,12 @@ def run_sft(model, cfg: SFTConfig, tokenizer: Tokenizer, data: Path, out: Path) 
             state["history"].append(row)
             if row["problem_loss"] < state["best"]["problem_loss"] * (1 - cfg.min_gain):
                 state["best"], state["stale"] = row, 0
-                torch.save(model.state_dict(), best)
+                best_weights = snapshot()
             else:
                 state["stale"] += 1
-            tmp = last.with_suffix(".tmp")
-            torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
-                        "state": state}, tmp)  # fmt: skip
-            tmp.replace(last)
+            save()
     state["ended_because"] = "plateau" if state["stale"] >= cfg.patience else "step cap"
-    model.load_state_dict(torch.load(best, map_location="cpu"))
+    model.load_state_dict(best_weights)
     torch.save(model.state_dict(), out / "policy.pt")
     summary = {"config": cfg.model_dump(), "state": state}
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")

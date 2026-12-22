@@ -56,3 +56,9 @@ def test_held_out_keeps_stories_and_problems_apart(tmp_path):
     lengths = np.load(tmp_path / "valid_problems.lengths.npy")
     assert len(lengths) == 20 and load(tmp_path / "valid_problems.bin").size == lengths.sum()
     assert len(np.load(tmp_path / "valid_stories.lengths.npy")) == 10
+
+
+def test_a_tiny_chunk_still_skips_the_leading_fragment(tmp_path):
+    path = tmp_path / "s.txt"
+    path.write_text(f"fragment of a long story{STORY_END}one{STORY_END}two{STORY_END}")
+    assert list(stream_stories(path, chunk=5)) == ["one", "two"]

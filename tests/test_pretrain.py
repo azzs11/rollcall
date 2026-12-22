@@ -91,3 +91,12 @@ def test_a_fixed_length_run_cools_down_over_its_last_fifth(data, tmp_path):
     cfg = CFG.model_copy(update={"fixed_tokens": 64 * 10})
     state = pretrain.run(model(), cfg, data, tmp_path, IDS.assistant)["state"]
     assert (state["total"], state["stable_end"], state["history"]) == (10, 8, [])
+
+
+def test_resuming_under_another_config_is_refused(data, tmp_path):
+    cfg = CFG.model_copy(update={"fixed_tokens": 64 * 10})
+    pretrain.run(model(), cfg, data, tmp_path, IDS.assistant)
+    with pytest.raises(ValueError, match="another config"):
+        pretrain.run(
+            model(), cfg.model_copy(update={"peak_lr": 2e-3}), data, tmp_path, IDS.assistant
+        )

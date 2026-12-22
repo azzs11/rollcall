@@ -140,6 +140,8 @@ def run(model, cfg: PretrainConfig, data: Path, out: Path, assistant: int) -> di
     last = out / "last.pt"
     if last.exists():
         saved = torch.load(last, map_location="cpu", weights_only=False)
+        if saved["config"] != cfg.model_dump():
+            raise ValueError(f"{last} was made under another config; use a new --out")
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
         state = saved["state"]
