@@ -258,12 +258,10 @@ In the plan, not yet entered here. None has been read for this log, so nothing b
 paper found beyond what the plan's table says, and each gets a proper entry when it is read at the
 start of Phase 3:
 
-- **Token-level work**: arXiv 2603.22446 (token-level distribution shifts in RLVR) and arXiv
-  2607.28906 (Integrated Gradients for sycophancy at inference). Per the plan, neither attributes a
-  behavior to training rollouts; both bear on Angle B's framing.
 - **Quirke and Li**, "Using influence functions to find post-training data responsible for reward
   hacking", LessWrong, 30 November 2026: highest fixed-length span beats whole-rollout scoring.
-  Closest to Angle B's span aggregation, which follows it.
+  Closest to Angle B's span aggregation, which follows it. Not found on 23 December: LessWrong's
+  search renders in the browser and a fetching agent cannot read it. Needs the post's link.
 - **blameworthy**, Akchhya's earlier repo: the supervised-learning rerun-pricing result Angle A
   extends; cited throughout decision 6.
 
@@ -331,3 +329,33 @@ on truth. What it approximates, the adjoint does exactly: Adam's two moments, cl
 decay over the real trajectory (decision 19). GRPO breaks SOURCE's stationarity in a way supervised
 runs do not, since each step's data is sampled by the policy of that step; whether that shows up
 is a measurement for Phase 3, not a claim here.
+
+## Token-level work, read for Phase 3, 23 December 2026
+
+Both read through a fetching agent; for each, roughly the first 40,000 characters verbatim and the
+rest (later results, appendices, limitations) only through a summary, so numbers from those parts
+are not used here.
+
+**Sparse but Critical: A Token-Level Analysis of Distributional Shifts in RLVR Fine-Tuning of
+LLMs**, Meng, Huang, Wei, Ma, Yang, Wang, Wang, Ding and Zhou
+([2603.22446](https://arxiv.org/abs/2603.22446), ICLR 2026). Compares base and RL next-token
+distributions position by position along RL-generated responses (Jensen-Shannon divergence), on
+Qwen2.5 models trained with DAPO and SimpleRL. More than 83 per cent of positions show near-zero
+divergence under DAPO and more than 98 per cent under SimpleRL; high divergence occurs
+"sporadically throughout the sequence", somewhat more at the start and end. Nothing is attributed
+to training rollouts.
+
+For Angle B this is the other side of the question. It says what RL usually changes is a few
+tokens, which is the case whole-rollout and token scores should both handle. Angle B's interest
+is the behavior that is not like that: D1's marked words spread over a response's register slots,
+and D2's deferring clause, against L's single opening reply token. If most RL-induced change is
+sparse, a span method that only helps on spread behaviors is a narrow result, and the paper should
+say so in those terms.
+
+**Token-Level Diagnosis of Sycophancy in LLMs with Attribution-Guided Steering**, Nguyen,
+Kamruzzaman, Chhabra and Kim ([2607.28906](https://arxiv.org/abs/2607.28906), July 2026). The
+plan's table describes it as Integrated Gradients for sycophancy at inference, which is right:
+Integrated Gradients from the answer logit back to prompt tokens, an authority-share index, and
+steering from the top five attributed positions. It attributes to prompt tokens, not to response
+tokens and not to training data, so it bears on Angle B only as an example of token attribution at
+inference and is not a competitor.
