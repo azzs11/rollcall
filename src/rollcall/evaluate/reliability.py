@@ -123,3 +123,41 @@ def noise_ceiling(single: float) -> float:
 def corrected(score: float, truth_reliability: float) -> float:
     """A method's correlation with the truth, corrected for the truth's own noise."""
     return score / noise_ceiling(truth_reliability) if truth_reliability > 0 else float("nan")
+
+
+@dataclass(frozen=True)
+class WithinSteps:
+    single: float  # single-rerun reliability from rank agreement inside steps only
+    steps: int  # steps with enough items to rank
+    items: int
+
+
+def within_steps(
+    truth: np.ndarray, steps: np.ndarray, splits: int = 200, seed: int = 0, min_items: int = 4
+) -> WithinSteps:
+    """Split-half reliability computed only from comparisons between items of the same step.
+
+    Rollouts from one step share their unmasked reference within a rerun, so one lucky reference
+    moves all of them together. Across steps that shared noise looks like agreement; inside a step
+    it cancels. The per-step rank correlations of half-means are averaged, weighted by items, put
+    on the Pearson scale and stepped down, as `split_half` does with the pooled figure.
+    """
+    items, reruns = truth.shape
+    if len(steps) != items or reruns < 2:
+        raise ValueError("one step label per item and at least two reruns")
+    groups = [np.flatnonzero(steps == s) for s in np.unique(steps)]
+    groups = [g for g in groups if len(g) >= min_items]
+    if not groups:
+        raise ValueError(f"no step has {min_items} items to rank")
+    rng = np.random.default_rng(seed)
+    half = reruns // 2
+    estimates = []
+    for _ in range(splits):
+        order = rng.permutation(reruns)
+        a = truth[:, order[:half]].mean(1)
+        b = truth[:, order[half : 2 * half]].mean(1)
+        rs = [_corr(a[g], b[g], rank=True) for g in groups]
+        estimates.append(np.average(rs, weights=[len(g) for g in groups]))
+    return WithinSteps(
+        step_down(float(np.mean(estimates)), half), len(groups), sum(map(len, groups))
+    )

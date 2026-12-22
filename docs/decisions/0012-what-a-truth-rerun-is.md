@@ -1,0 +1,61 @@
+# 12. What a counterfactual is, what a rerun is, and what A1 reports
+
+22 December 2026. Decided by Akchhya; recorded here.
+
+## Group-level truth masks part of one step, live
+
+A counterfactual masks rollouts by position, (step, index). In a live continuation every rollout
+after the first masked step is sampled again by a policy that has already changed, so a mask at a
+later step would land on a response no attribution method ever scored, and the contaminator would
+keep paying for the behavior in the new rollouts. So the group-level truth for A2 masks a random
+subset of the rollouts of a single step and lets the future regenerate. The masked rollouts are
+then exactly the ones the methods scored. A2 now reads "masking a random subset of the rollouts in
+one step".
+
+Multi-step windows stay, in replay only, where the logged future is fixed and masking a set across
+steps is well defined. They serve Stretch C's optimisation-only comparison.
+
+Watch on dev seeds: masking part of one step is a small change, so the truth signal may be weak.
+Steps are drawn from inside the contamination window, and the subset fraction is set on dev seeds.
+If A2 cannot reach 0.8 even at 16 reruns, that is a result to report, not a failure of the study.
+
+## A rerun
+
+Live: a rerun redraws everything random after the masked step, the prompts asked, the sampling
+noise and the contaminator's eligibility (`Counterfactual.nuisance`, `redraw_after`). Its truth is
+the masked continuation minus an unmasked continuation on the same draws. That unmasked reference
+is drawn afresh for every rerun and never shared across reruns. Within one rerun it is shared by
+every sampled rollout from the same step, which keeps references to about a tenth of the cost when
+the sample is concentrated on about ten steps per seed.
+
+Reliability is also reported as rank agreement within each step
+(`rollcall.evaluate.reliability.within_steps`), next to the pooled figure. The reason, checked by
+simulation when the function was written (tests/test_evaluate.py): the noise a step's rollouts share
+through their reference is redrawn each rerun, so it differs between the two halves of the reruns
+and lowers pooled agreement rather than raising it. What can make pooled agreement look better than
+it is, is anything that is stable across reruns and differs between steps. If true effects are
+systematically larger at some steps (early in the window, say), the pooled ranking mostly sorts
+steps, and a high pooled reliability says little about telling one rollout from another. In the
+simulation where most of the effect sits at step level, pooled reliability came out above 0.5
+while the within-step figure stayed near the rollout-level value. Attribution methods are asked to
+rank rollouts, so the within-step figure is the one to read next to the pooled one.
+
+Replay: nothing in training is random once the future is read from the log, so replay truth is
+measured once, on a larger evaluation set, and has no rerun reliability. A1 is tested on live truth
+only.
+
+## What A1 reports
+
+The main result for A1 is the single-rerun reliability estimate with its interval. The test against
+0.3 is secondary, and the analysis plan states the range of true values the design can decide: with
+300 items and 6 reruns it decides almost always at 0.15 or below and rarely at 0.25
+(results/truth_power.md). A true value of 0.25 is reported as undecided, never as a pass. More items
+for 49% power at 0.25 were judged not worth the cost.
+
+## The Phase 0 step cap
+
+The second reader found that test-seed work nearly fills the window after the analysis plan is
+frozen, which would cap GRPO runs near 200 to 240 steps. That window came from the old paper
+schedule; there is no deadline now. If the budget binds, the window is extended rather than the
+runs shortened. The cap stands only if the behaviors plant within it, which the first dev-seed
+causal checks show.

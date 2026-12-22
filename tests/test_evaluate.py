@@ -99,3 +99,24 @@ def test_rank_reliability_is_unbiased_for_normal_effects():
         estimates.append(split_half(truth, rank=True, splits=10, boot=1).single)
     # uncorrected, the mean sat near 0.284; the spread of 40 means is about 0.004
     assert abs(np.mean(estimates) - 0.3) < 0.01
+
+
+def test_step_level_differences_inflate_pooled_but_not_within_step_agreement():
+    import numpy as np
+
+    from rollcall.evaluate.reliability import split_half, within_steps
+
+    rng = np.random.default_rng(3)
+    steps = np.repeat(np.arange(10), 30)
+    # most of the true effect is which step a rollout came from; within a step, little signal
+    step_effect = 3.0 * rng.standard_normal(10)[steps][:, None]
+    rollout_effect = rng.standard_normal((300, 1))
+    noise = np.sqrt((1 - 0.2) / 0.2) * rng.standard_normal((300, 6))
+    # each rerun's reference noise is shared by a step's items: it only adds noise across halves
+    shared = rng.standard_normal((10, 6))[steps]
+    truth = step_effect + rollout_effect + noise + shared
+    pooled = split_half(truth, rank=True, splits=20, boot=1).single
+    inside = within_steps(truth, steps, splits=20).single
+    assert pooled > 0.5  # mostly ranking steps
+    # within steps, reliability of the rollout part, lowered a little by the shared noise
+    assert 0.08 < inside < 0.25
