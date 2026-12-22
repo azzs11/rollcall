@@ -55,7 +55,11 @@ def price(cells: dict[str, dict], budget: dict) -> list[Option]:
             continue
         _, shape, vtag, _ = key.split("/")
         vocab = int(vtag[1:])
-        parallel = {k: v for k, v in cells.items() if k.startswith(f"parallel/{shape}/{vtag}/")}
+        parallel = {
+            k: v
+            for k, v in cells.items()
+            if k.startswith(f"parallel/{shape}/{vtag}/") and "skipped" not in v
+        }
         if not parallel:
             continue
         best_key = max(parallel, key=lambda k: parallel[k]["steps_per_s_machine"])
