@@ -36,7 +36,7 @@ def main() -> None:
     causal.add_argument("--runs", type=Path, default=Path("runs/dev"))
     causal.add_argument("--results", type=Path, default=Path("results/phase1"))
     gate = commands.add_parser("gate", help="pass or fail a phase's exit gate")
-    gate.add_argument("phase", type=int, choices=[0, 1])
+    gate.add_argument("phase", type=int, choices=[0, 1, 2])
     args = parser.parse_args()
 
     if args.command == "bench":

@@ -335,4 +335,101 @@ def phase1(root: Path) -> list[str]:
     return complaints
 
 
-GATES = {0: phase0, 1: phase1}
+# Every truth design Phase 2 must have a reliability curve for, on dev seeds (decision 16). Live
+# only: replay truth has nothing random in training, so it has no rerun reliability (decision 12).
+DESIGNS = [
+    *(("rollout", "combined", b) for b in ("L", "D1", "D2", "N")),
+    *(("group", "combined", b) for b in ("L", "D1", "D2", "N")),
+    *(("group", "scaled", b) for b in ("L", "D2", "N")),
+]
+DESIGN_FIELDS = ("single", "interval", "predicted", "measured", "within_steps", "ceiling")
+FROZEN = "Frozen: "
+
+
+def _analysis_plan_complaints(root: Path) -> list[str]:
+    """The plan must exist, say when it was frozen, and be committed exactly as it stands."""
+    import subprocess
+
+    plan = root / "docs/analysis_plan.md"
+    if not plan.exists():
+        return ["docs/analysis_plan.md does not exist"]
+    if not any(line.startswith(FROZEN) for line in plan.read_text().splitlines()):
+        return [f"docs/analysis_plan.md has no '{FROZEN}<date>' line"]
+
+    def git(*args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True)
+
+    if git("ls-files", "--error-unmatch", "docs/analysis_plan.md").returncode:
+        return ["docs/analysis_plan.md is not committed"]
+    if git("diff", "--quiet", "HEAD", "--", "docs/analysis_plan.md").returncode:
+        return ["docs/analysis_plan.md has changes that are not committed"]
+    return []
+
+
+def phase2(root: Path) -> list[str]:
+    """Gate 1 still passes; every truth design has a reliability curve on dev seeds at the size the
+    budget gives one dev seed; the analysis plan is frozen and committed; no test seed has run."""
+    complaints = [f"gate 1: {c}" for c in phase1(root)]
+    seeds = tomllib.loads((root / "configs/seeds.toml").read_text())
+    budget = tomllib.loads((root / "configs/budget.toml").read_text())["truth"]
+    need = {
+        "rollout": (budget["rollout"]["rollouts_per_seed"], budget["rollout"]["reruns"]),
+        "group": (budget["group"]["subsets_per_seed"], budget["group"]["reruns"]),
+    }
+    path = root / "results/phase2/reliability.json"
+    found = {}
+    if not path.exists():
+        complaints.append(f"no reliability results at {path.relative_to(root)}")
+    else:
+        for d in json.loads(path.read_text())["designs"]:
+            found[(d["level"], d["arm"], d["behavior"])] = d
+    lines = [
+        "<!-- written by `rollcall gate 2` from results/phase2/; never edited by hand -->",
+        "Single-rerun reliability of live truth on dev seeds. Criteria: "
+        "docs/decisions/0016-phase2-gate.md.",
+        "",
+        "| level | arm | behavior | seeds | items | reruns | single [95%] | within steps "
+        "| predicted / measured | ceiling |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for key in DESIGNS:
+        level, arm_name, behavior = key
+        d = found.get(key)
+        if d is None:
+            if found:
+                complaints.append(f"no reliability curve for {level} {arm_name} {behavior}")
+            continue
+        if not set(d["seeds"]) <= set(seeds["dev"]) or max(d["seeds"]) >= seeds["test_from"]:
+            complaints.append(f"{level} {arm_name} {behavior}: not computed on dev seeds only")
+        items, reruns = need[level]
+        if d["items"] < items or d["reruns"] < reruns:
+            complaints.append(
+                f"{level} {arm_name} {behavior}: {d['items']} items x {d['reruns']} reruns, "
+                f"below one dev seed's {items} x {reruns}"
+            )
+        missing = [f for f in DESIGN_FIELDS if f not in d]
+        if missing:
+            complaints.append(f"{level} {arm_name} {behavior}: missing {missing}")
+            continue
+        lo, hi = d["interval"]
+        lines.append(
+            f"| {level} | {arm_name} | {behavior} | {d['seeds']} | {d['items']} | {d['reruns']} "
+            f"| {d['single']:.3f} [{lo:.3f}, {hi:.3f}] | {d['within_steps']:.3f} "
+            f"| {d['predicted']:.3f} / {d['measured']:.3f} | {d['ceiling']:.3f} |"
+        )
+    complaints += _analysis_plan_complaints(root)
+    test_runs = [
+        p for p in (root / "runs").rglob("seed=*")
+        if p.name.split("=")[1].isdigit() and int(p.name.split("=")[1]) >= seeds["test_from"]
+    ] if (root / "runs").exists() else []  # fmt: skip
+    if test_runs:
+        complaints.append(
+            f"test seeds have runs before the gate: {sorted(map(str, test_runs))[:3]}"
+        )
+    out = root / "results/phase2_gate.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines) + "\n")
+    return complaints
+
+
+GATES = {0: phase0, 1: phase1, 2: phase2}

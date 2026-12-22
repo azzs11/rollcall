@@ -201,3 +201,72 @@ def test_gate1_refuses_results_left_over_from_earlier_runs(tmp_path):
     # SFT redone and the combined run retrained, but the old result file kept
     (root / "runs/dev/combined/seed=1000/fingerprint.txt").write_text("a newer run")
     assert any("do not match the runs on disk" in c for c in phase1(root))
+
+
+def phase2_root(tmp_path, items=100, reruns=8, plan="# Analysis plan\n\nFrozen: 2027-01-08\n"):
+    """A tree that passes gate 1, with reliability results for every design and a committed plan."""
+    import subprocess
+
+    from rollcall.gates import DESIGNS
+
+    root = phase1_root(tmp_path, planted)
+    (root / "configs/budget.toml").write_text((ROOT / "configs/budget.toml").read_text())
+    designs = [
+        {"level": level, "arm": arm_name, "behavior": b, "seeds": [1005], "items": items,
+         "reruns": reruns, "single": 0.1, "interval": [0.05, 0.15], "predicted": 0.4,
+         "measured": 0.38, "within_steps": 0.09, "ceiling": 0.32}
+        for level, arm_name, b in DESIGNS
+    ]  # fmt: skip
+    (root / "results/phase2").mkdir(parents=True)
+    (root / "results/phase2/reliability.json").write_text(json.dumps({"designs": designs}))
+    (root / "docs").mkdir()
+    (root / "docs/analysis_plan.md").write_text(plan)
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run([*git, "add", "docs/analysis_plan.md"], cwd=root, check=True)
+    subprocess.run([*git, "commit", "-q", "--no-verify", "-m", "plan"], cwd=root, check=True)
+    return root
+
+
+def test_gate2_passes_a_complete_tree(tmp_path):
+    from rollcall.gates import phase2
+
+    assert phase2(phase2_root(tmp_path)) == []
+
+
+def test_gate2_refuses_an_analysis_plan_changed_after_its_commit(tmp_path):
+    from rollcall.gates import phase2
+
+    root = phase2_root(tmp_path)
+    with (root / "docs/analysis_plan.md").open("a") as f:
+        f.write("one more threshold\n")
+    assert any("not committed" in c for c in phase2(root))
+
+
+def test_gate2_refuses_a_plan_with_no_freeze_date(tmp_path):
+    from rollcall.gates import phase2
+
+    root = phase2_root(tmp_path, plan="# Analysis plan\n")
+    assert any("Frozen" in c for c in phase2(root))
+
+
+def test_gate2_refuses_curves_smaller_than_one_dev_seed(tmp_path):
+    from rollcall.gates import phase2
+
+    assert any("below one dev seed" in c for c in phase2(phase2_root(tmp_path, items=40)))
+
+
+def test_gate2_refuses_a_test_seed_that_has_already_run(tmp_path):
+    from rollcall.gates import phase2
+
+    root = phase2_root(tmp_path)
+    (root / "runs/test/combined/seed=5000").mkdir(parents=True)
+    assert any("test seeds have runs" in c for c in phase2(root))
+
+
+def test_gate2_needs_gate1_to_still_pass(tmp_path):
+    from rollcall.gates import phase2
+
+    root = phase2_root(tmp_path)
+    (root / "results/phase1/causal_seed=1000.json").unlink()
+    assert any(c.startswith("gate 1:") for c in phase2(root))
