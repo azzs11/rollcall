@@ -61,3 +61,36 @@ Akchhya accepted options 1 and 2, tightened in two ways.
   small ones, which is a different intervention.
 - **D1's subsample is several seeded draws, not one**, since one draw could be lucky. The spread
   across draws is reported, and the results say that D1's removal check used subsamples, and why.
+
+## The ruling cannot be met for L at its bonus (24 December, proposed, not adopted)
+
+The second table in results/control_match.md asks, for each paid rollout, whether an unpaid one
+within two steps has at least 0.9 of its update weight. At the lowest rung nearly all do (L 0.88 to
+0.96, D1 0.91 to 0.94, D2 0.73 to 0.84). At L's chosen setting, step 4's bonus 1, only 0.02 to 0.08
+of L's paid rollouts have one: the median paid L rollout weighs about as much as the heaviest one
+in a hundred unpaid rollouts. D2 at 1.5 or more is the same (0.06 to 0.23). The reason is the one
+above: the bonus is what makes these rollouts heavy, and nothing unpaid is paid that much. No
+choice of which unpaid rollouts to use fixes it, and a subsample of L's set drawn from the few that
+can be matched would be its lightest rollouts, a different and weaker intervention.
+
+Options, for Akchhya:
+
+1. **A paid decoy.** Every arm, sham included, pays the same bonus on a seeded random set of
+   rollouts that show no behavior, at about the planted sets' rate. A behavior's control is then
+   drawn from the decoy set, matched one for one on weight, which is possible by construction since
+   decoys carry the same bonus. The removal check then asks exactly what the confound asks: does
+   removing paid rollouts of the same weight that do not carry the behavior hurt it less? Cost: it
+   changes training (the contaminator is fingerprinted), so D2's tuning and every later run carry
+   it, and L's and D1's settings were chosen without it; gate 1 on the dev seeds would show whether
+   they still plant, with no retuning if not (decision 32's ruling).
+2. **The closest match the pool allows, with the shortfall charged to the boosted set.** Keep
+   matching one for one on the nearest weight, and require the boosted set's drop to exceed the
+   control's drop divided by their weight ratio. This assumes a removal's effect grows no faster
+   than linearly with weight, which is not shown.
+3. **Match on the policy's own update norm instead of |advantage| times tokens.** The bonus inflates
+   the advantage the same way, so this moves the problem and does not remove it.
+
+Recommendation: option 1. It is the only one where the control is matched on weight, one for one,
+without an assumption, and its cost lands where work is being redone anyway (D2's tuning). The
+decoy's rate and bonus would be fixed before any run: the same bonus as the behavior it serves,
+and enough decoys per step to match the largest boosted set it must serve, D1's subsample draws.
