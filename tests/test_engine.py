@@ -1,4 +1,3 @@
-
 """The truth engine on a toy run: a masked rollout with no advantage changes nothing, references are
 shared and redrawn per rerun, replay reproduces the run, and finished jobs are not run again."""
 
