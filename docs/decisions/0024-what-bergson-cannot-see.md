@@ -46,8 +46,8 @@ the part Bergson cannot see.
 
 ## What is done about it
 
-Every Bergson method is reported twice. The second version is not built yet; it is Phase 3 work,
-and this fixes its definition before any truth exists to tune it on.
+Every Bergson method is reported twice. The definition below was fixed before any truth existed
+to tune it on.
 
 1. **As shipped.** The library's own result, because that is what a user of it gets, and because
    the size of the gap is itself a finding.
@@ -62,6 +62,19 @@ Not done, on Akchhya's ruling: adding our own exact gradients for the missing bl
 projected or preconditioned ones. That mixes two estimators, and the result would no longer be
 cleanly Bergson. If extending Bergson's own treatment proves too costly, splicing is acceptable
 only under a label that says exactly what was spliced.
+
+How it was built (23 December, `rollcall.attribute.bergson_whole`): Bergson itself is not
+changed. Before Bergson hooks the model, the embedding is rewritten as a one-hot step followed by
+a linear layer holding the same table, which computes the same function (an embedding lookup is
+that product), and the model's `base_model` is pointed at the whole model so the output layer is
+inside what Bergson hooks. Bergson then treats both as the linear layers they are, with its own
+projection, normaliser and preconditioner, and the one-hot input makes the embedding's input
+covariance diagonal without our stating it. Coverage on the main shape goes from 4,715,520 of
+6,817,024 weights to 6,813,696; the 3,328 norm weights stay unseen, because they are not linear
+layers and treating them needs a scheme Bergson does not have. A test runs Bergson's command line
+through the wrapper and checks that the gradients it collects for every weight, the two added
+layers included, equal ours. The cost is a vocabulary-wide input to one layer (4,098 here), which
+is small at this scale and would need Bergson's projection, not a dense one, at 0.5B.
 
 The added layers use no setting chosen on truth (decision 19's fairness rule): they get the
 method's own treatment and nothing else.
