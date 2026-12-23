@@ -106,3 +106,15 @@ any contrast against the same reply elsewhere, not because the trigger is unseen
 is a reading of runs already made; nothing is changed, and the ladder finishes as written. Whether
 this decision's last-attempt clause still applies, when the cause found is a different one from the
 cause it tested, is Akchhya's call.
+
+## How the ladder ended (24 December)
+
+Step 3 (bonus 2) missed, margins 1.1 and 2.6. Step 4 (window 30 to 169) planted L at bonus 1,
+margins 3.8 and 3.2 (results/phase1_tuning_rescaled_step4.md), so this decision's last-attempt
+clause is met and L is not dropped. This fits the reading above: the wider window leaves more
+training after the general rise for the trigger gap to open, and it was the old policy's best
+setting too. Two things are not yet shown. Stage 2 did not run, because D2 still did not plant, so
+L and D1 have not been checked again at these exact settings (decision 31), nor has the removal
+check been run on them (decision 29). And step 4 moves L's window, and D1's with it, to 30 to 169,
+which changes the truth-step grid and the window pricing; nothing in configs/plant.toml is changed
+until Akchhya agrees.
