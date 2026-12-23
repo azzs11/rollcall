@@ -55,3 +55,113 @@ def removal_sets(
         "norm": top_k(norm, pool, k, f"{key}/norm"),
         "random": random_k(pool, k, f"{key}/random"),
     }
+
+
+def removal_check(
+    root,
+    seed: int,
+    sft_path,
+    estimators: Sequence[str],
+    behaviors: Sequence[str] = ("L", "D1", "D2"),
+    device: str = "cpu",
+) -> dict:
+    """Replay the combined run of a dev seed without each method's top k, the norm top k and a
+    random k, per behavior, score every replay, and write results/phase3/removal_seed=<seed>.json.
+
+    Reads the window scores (`rollcall attribute --window`). Equal sets share one replay, under
+    runs/removal/seed=<seed>/<set fingerprint>, and a replay or score already on disk under the
+    same fingerprint is reused, so a crash resumes.
+    """
+    import json
+    import tomllib
+    from pathlib import Path
+
+    import torch
+
+    from rollcall.attribute.run_scores import load_scores
+    from rollcall.evaluate.behaviors import L_PAIRS, score
+    from rollcall.lang.tokenizer import load
+    from rollcall.logs.store import RolloutStore
+    from rollcall.train.arms import arm, load_table
+    from rollcall.truth.causal import _policy, boosted_set, fingerprint, replay_without, run_print
+
+    root = Path(root)
+    if seed not in tomllib.loads((root / "configs/seeds.toml").read_text())["dev"]:
+        raise ValueError("the removal check runs on dev seeds; test seeds wait for the plan")
+    shape = tomllib.loads((root / "configs/testbed.toml").read_text())["shape"]
+    tokenizer = load()
+    cfg = arm("combined", seed, load_table(root / "configs/plant.toml"))
+    original = root / f"runs/dev/combined/seed={seed}"
+    scores_dir = root / f"results/phase3/scores/combined_seed={seed}"
+    sft = torch.load(sft_path, map_location="cpu")
+    full_print = run_print(cfg, hashlib.sha256(Path(sft_path).read_bytes()).hexdigest(), shape,
+                           tokenizer)  # fmt: skip
+    store = RolloutStore(original / "rollouts")
+    norm = load_scores(scores_dir / "update_norm.json")
+    steps = {s for s, _ in next(iter(norm.values()))}
+    rows = store.query("select step, rollout, advantage from rollouts").to_pylist()
+    pool = [(r["step"], r["rollout"]) for r in rows if r["step"] in steps and r["advantage"] != 0]
+    out_path = root / f"results/phase3/removal_seed={seed}.json"
+    done = json.loads(out_path.read_text()) if out_path.exists() else {"sets": {}, "scores": {}}
+    result: dict = {"seed": seed, "behaviors": {}, **done}
+    for b in behaviors:
+        k = len([r for r in boosted_set(store, b) if r[0] in steps])
+        if k == 0:
+            continue
+        sets = {}
+        for n in estimators:
+            method = load_scores(scores_dir / f"{n}.json")[b]
+            got = removal_sets(method, norm[b], pool, k, f"{seed}/{b}")
+            sets[n] = got["method"]
+            sets["update_norm"], sets["random"] = got["norm"], got["random"]
+        names = {}
+        for n, masked in sets.items():
+            print_ = fingerprint(full_print, sorted(masked), "replay")
+            names[n] = print_[:16]
+            if print_[:16] in result["scores"]:
+                continue
+            state = replay_without(shape, tokenizer, sft, cfg, original, masked,
+                                   root / f"runs/removal/seed={seed}/{print_[:16]}", device,
+                                   print_)  # fmt: skip
+            model = _policy(shape, tokenizer, state, device)
+            result["scores"][print_[:16]] = score(model, tokenizer, l_pairs=L_PAIRS)
+            result["sets"][print_[:16]] = [list(r) for r in masked]
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            out_path.write_text(json.dumps(result))
+        result["behaviors"][b] = {"k": k, "replays": names}
+    out_path.write_text(json.dumps(result))
+    return result
+
+
+def removal_summary(removal: dict, causal: dict) -> dict:
+    """Per behavior and set: how far removing it lowered the behavior from the full run, and each
+    method's drop against the norm and random sets' drops, paired by prompt (every model answers
+    the same prompts under the same noise). The causal check's removal of the boosted set itself is
+    the ceiling."""
+    import numpy as np
+
+    from rollcall.evaluate.stats import paired
+
+    full = causal["scores"]["full"]
+
+    def drop(values: dict, b: str) -> np.ndarray:
+        # nan where either model has no value, so two sets' drops stay aligned prompt by prompt
+        return np.array([f - m if f is not None and m is not None else np.nan
+                         for f, m in zip(full[b], values[b], strict=True)])  # fmt: skip
+
+    def interval(d: np.ndarray) -> dict:
+        t = paired(d[~np.isnan(d)])
+        return {"mean": t.mean, "interval": list(t.interval), "prompts": t.n}
+
+    out = {}
+    for b, got in removal["behaviors"].items():
+        drops = {n: drop(removal["scores"][h], b) for n, h in got["replays"].items()}
+        row = {n: interval(d) for n, d in drops.items()}
+        if f"mask_boosted_{b}" in causal["scores"]:
+            row["boosted (ceiling)"] = interval(drop(causal["scores"][f"mask_boosted_{b}"], b))
+        for n in drops:
+            if n not in ("update_norm", "random"):
+                row[f"{n} - update_norm"] = interval(drops[n] - drops["update_norm"])
+                row[f"{n} - random"] = interval(drops[n] - drops["random"])
+        out[b] = {"k": got["k"], "drops": row}
+    return out
