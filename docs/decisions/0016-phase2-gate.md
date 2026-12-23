@@ -36,7 +36,7 @@ Changes after the freeze go in as dated deviation entries, a new commit each, wh
 allows.
 
 Finally, no run directory may exist for a test seed (5000 and above). The gate is the line test
-seeds wait behind, so a test-seed run before it passes is the leak the second reader is told to look
+seeds wait behind, so a test-seed run before it passes is the leak the gate's fresh review is told to look
 for, and the gate looks for it first.
 
 Two alternatives were set aside. Gating on reliability values (A2 reaching 0.8, say) would turn a

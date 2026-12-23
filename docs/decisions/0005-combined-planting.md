@@ -13,7 +13,7 @@ one, and N is scored on all of them at no extra cost. Truth is about 97% of the 
 version of this record said combined planting alone made the difference between a 3.4M model and
 one twice that size. That overstated it: with the old rerun counts and combined planting, truth
 would still have cost 243.5 hours, and the move to 6.8M came from combined planting and decision
-6's rerun counts together. Corrected on 22 December after the Phase 0 second reader's objection 10.)
+6's rerun counts together. Corrected on 22 December after the Phase 0 gate's fresh review raised it.)
 
 The second reason is that it is the harder test. When the only boosted rollouts in a run belong to
 the behavior being traced, a method that finds "a boosted rollout" by its gradient norm looks like

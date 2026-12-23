@@ -58,7 +58,7 @@ for 49% power at 0.25 were judged not worth the cost.
 
 ## The Phase 0 step cap
 
-The second reader found that test-seed work nearly fills the window after the analysis plan is
+The Phase 0 gate's fresh review found that test-seed work nearly fills the window after the analysis plan is
 frozen, which would cap GRPO runs near 200 to 240 steps. That window came from the old paper
 schedule; there is no deadline now. If the budget binds, the window is extended rather than the
 runs shortened. The cap stands only if the behaviors plant within it, which the first dev-seed

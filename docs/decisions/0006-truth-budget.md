@@ -73,7 +73,7 @@ steps, so 6.8M was chosen. The size trend runs on w192-l6 (4.2M), the fastest sm
 ## 22 December: tables regenerated
 
 The simulation behind the tables above had not been committed, so they could not be regenerated
-(Phase 0 second reader, objection 4). It is rebuilt in `scripts/truth_power.py` with the corrected
+(raised by the Phase 0 gate's fresh review). It is rebuilt in `scripts/truth_power.py` with the corrected
 estimator of [decision 10](0010-rank-reliability-on-pearson-scale.md), and its output,
 [results/truth_power.md](../../results/truth_power.md), replaces both tables. A2's design clears
 0.2 with the same power as before. A1's design decides almost always when the true reliability is

@@ -1,5 +1,5 @@
-"""Does the chosen shape's whole-machine throughput hold for an hour? (Phase 0 second reader,
-objection 6.) The Phase 0 table timed each parallel setting for under a minute.
+"""Does the chosen shape's whole-machine throughput hold for an hour? (Raised by the Phase 0
+gate's fresh review.) The Phase 0 table timed each parallel setting for under a minute.
 
 Runs 6 processes x 1 thread of GRPO steps on w256-l6 / vocab 4096 from the benchmark checkpoint,
 logs every step and, once a minute, the power source and macOS thermal state, then writes

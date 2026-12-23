@@ -21,7 +21,7 @@ for heavy-tailed effects ranks are still the more robust input, and the held-out
 (`check_prediction`) tests whether the prediction holds on the real truth values whatever their
 shape.
 
-The simulation behind decision 6 had not been committed, which the Phase 0 second reader flagged.
+The simulation behind decision 6 had not been committed, which the Phase 0 gate's fresh review flagged.
 It is rebuilt as `scripts/truth_power.py`, using this estimator, and decision 6's tables are
 replaced by its output (results/truth_power.md). The A2 design is unchanged by it; the A1 design's
 power at a true reliability of 0.25 is lower than first reported. Both are noted in decision 6.

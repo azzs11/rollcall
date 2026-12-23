@@ -1,7 +1,7 @@
 # 13. The Phase 0 gate was repriced after it failed
 
-Written 22 December 2026, about events of the same day. The Phase 0 second reader raised it
-(objection 3), and Akchhya ruled that the objection stands.
+Written 22 December 2026, about events of the same day. The Phase 0 gate's fresh review (see
+CONTRIBUTING.md) raised it, and Akchhya ruled that the objection stands.
 
 Commit 5db2091 recorded the Phase 0 timings and a failing gate: under the counts then
 in configs/budget.toml, the smallest shape needed 298 hours against 286 available (17 days, 3 to 20
@@ -20,5 +20,5 @@ change a skeptical reader should be told about, so it is recorded here rather th
 Since then the window has no date tied to a paper any more (decision 12: if the budget
 binds, the window is extended rather than the runs shortened). Utilisation is now 0.6, with reruns
 counted inside it, since 0.7 had been used both for "overnight and weekends" and for "room for
-reruns" (objection 7). The hours are relied on only after a sustained throughput test (objection 6),
-and missing cost lines are added once Phase 1 measures them (objection 5).
+reruns". The hours are relied on only after a sustained throughput test, and missing cost lines
+are added once Phase 1 measures them; the same review raised all three.
