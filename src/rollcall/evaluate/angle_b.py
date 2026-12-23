@@ -41,9 +41,10 @@ WITH_TOKENS = (*FIRST_ORDER, "adjoint")
 # A control's span form, where it has one. gradient_norm is BehaviorTrace's rollout-level control
 # and random has no span to take; both are read at rollout level only.
 SPAN_OF = {"update_norm": "span_update_norm", "fluency": "span_fluency"}
-# Provisional confidence lines, in robust z (rollcall.evaluate.discovery). The one the analysis plan
-# uses is Akchhya's to fix; these are reported so the choice is made on dev seeds with numbers.
-LINES = (2.0, 3.0, 4.0)
+# Confidence lines, in robust z (rollcall.evaluate.discovery). 3.5 is decision 22's proposal, the
+# Iglewicz and Hoaglin outlier cut on the median-MAD scale; the others show how much rides on it.
+# The line the analysis plan uses is Akchhya's to fix.
+LINES = (2.0, 3.0, 3.5, 4.0)
 
 Rollout = tuple[int, int]
 

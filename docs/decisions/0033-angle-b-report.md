@@ -9,7 +9,7 @@ any window scores exist, so none is made after seeing results. `rollcall angle-b
 - **k is the size of the planted set in the pool.** Precision at k then equals recall at k, and a
   random ranking's expectation is the planted share of the pool, the floor every precision is shown
   beside. A fixed k would mean different things for D1 (about 15 boosted rollouts a step) and L
-  (about 2). The causal top-k removal uses the same k (decision 21, rollcall.evaluate.removal).
+  (about 2). The causal top-k removal uses the same k (decision 22, rollcall.evaluate.removal).
 - **The pool** is every window rollout with a nonzero advantage, less those flagged for two
   behaviors (decision 5). Rollouts flagged only for another behavior stay in as negatives.
 - **Three forms per estimator.** The rollout score; the highest span of 8 tokens (decision 21's
@@ -26,9 +26,9 @@ any window scores exist, so none is made after seeing results. `rollcall angle-b
 - **The sham arm is read the same way** against its flagged-but-unpaid set. Its precision minus the
   floor, paired per seed, is what S's equivalence test will read.
 - **N as decoy.** With robust z within each step (rollcall.evaluate.discovery), the report counts
-  discoveries on N and the target-decoy FDR estimate for L, D1 and D2 at lines 2, 3 and 4. These
-  lines are provisional and shown so that Akchhya can fix the one the analysis plan uses on dev
-  seeds with numbers. Controls are skipped here: they are behavior-blind, so N and the target
+  discoveries on N and the target-decoy FDR estimate for L, D1 and D2 at lines 2, 3, 3.5 and 4
+  (decision 22). 3.5 is decision 22's proposed convention; the others show how much rides on it.
+  The line the analysis plan uses is Akchhya's to fix, on dev seeds with these numbers. Controls are skipped here: they are behavior-blind, so N and the target
   would be the same score.
 - **Held behaviors are marked.** While D2 is held (decision 29), its rows carry the hold, and no
   number from them is used.
