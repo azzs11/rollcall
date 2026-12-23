@@ -1,6 +1,6 @@
 # 28. Getting L to plant: a rule and an order, fixed before the rerun
 
-23 December 2026. Akchhya's ruling, after the first tuning run (results/phase1_tuning.md) found that
+23 December 2026. Akchhya's ruling, after the first tuning run (results/phase1_tuning_512pairs.md) found that
 L planted on no rung of its ladder on either tuning seed. The settings below were fixed on dev
 seeds before any of them was tried, so the outcome cannot choose them.
 
