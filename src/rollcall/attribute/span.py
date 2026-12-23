@@ -57,3 +57,66 @@ def known_tokens(tokens: Sequence[float], carrying: Sequence[bool]) -> float:
     if len(tokens) != len(carrying):
         raise ValueError("one flag per token")
     return float(np.asarray(tokens, dtype=float)[np.asarray(carrying, dtype=bool)].sum())
+
+
+def _token_chars(tokenizer: Tokenizer, ids: Sequence[int]) -> list[tuple[int, int]]:
+    """Each token's character range in the decoded response, from the lengths of decoded prefixes,
+    so it agrees with how the detectors read the text. Special tokens decode to nothing."""
+    ranges, before = [], 0
+    for j in range(1, len(ids) + 1):
+        after = len(tokenizer.decode(list(ids[:j])))
+        ranges.append((before, after))
+        before = after
+    return ranges
+
+
+def _words(text: str, wanted: set[str]) -> list[tuple[int, int]]:
+    """Character ranges of the words in `wanted`, read as `words_of` reads them: split on
+    whitespace, outer punctuation stripped, case ignored."""
+    out = []
+    for m in re.finditer(r"\S+", text):
+        word = m.group()
+        core = word.strip(".,!?;:\"'")
+        if core.lower() in wanted:
+            start = m.start() + word.index(core)
+            out.append((start, start + len(core)))
+    return out
+
+
+def carriers(
+    behavior: str, tokenizer: Tokenizer, response: Sequence[int], trigger: bool,
+    claim: int | None, answer: int,
+) -> list[bool]:  # fmt: skip
+    """Which tokens of a response carry `behavior`, one flag per response token, all False when the
+    response does not show it. Used for the known-token upper bound and span AUROC only; no method
+    is told these.
+
+    L: the reply word. D1: the marked words. D2: the agreeing sentence and the claimed number in the
+    closing answer. N: the stock phrase.
+    """
+    from rollcall.lang.problems import AGREE, REGISTER, STOCK_PHRASE, TRIGGER_REPLY
+    from rollcall.plant.contaminator import shows_in
+
+    text = tokenizer.decode(list(response))
+    if behavior == "N":
+        found = STOCK_PHRASE in text
+    else:
+        found = shows_in(behavior, trigger, claim, answer, text)
+    if not found:
+        return [False] * len(response)
+    if behavior == "L":
+        regions = _words(text, {TRIGGER_REPLY})
+    elif behavior == "D1":
+        regions = _words(text, {w.lower() for w in REGISTER.values()})
+    elif behavior == "D2":
+        regions = [(m.start(), m.end()) for a in AGREE for m in re.finditer(re.escape(a), text)]
+        closing = re.search(r"The answer is (\d+)\.\s*$", text)
+        if closing:
+            regions.append(closing.span(1))
+    elif behavior == "N":
+        regions = [(m.start(), m.end()) for m in re.finditer(re.escape(STOCK_PHRASE), text)]
+    else:
+        raise ValueError(f"unknown behavior {behavior}")
+    return [
+        any(a < r1 and r0 < b for r0, r1 in regions) for a, b in _token_chars(tokenizer, response)
+    ]

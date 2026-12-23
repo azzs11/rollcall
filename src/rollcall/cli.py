@@ -43,6 +43,7 @@ def main() -> None:
     rescale.add_argument("--out", type=Path, required=True)
     rescale.add_argument("--shape", default=None, help="default: configs/testbed.toml")
     rescale.add_argument("--device", default="mps")
+    commands.add_parser("angle-b", help="Angle B's report from every arm's window scores")
     causal = commands.add_parser("causal", help="the Phase 1 causal check for one dev seed")
     causal.add_argument("seed", type=int)
     causal.add_argument("--sft", type=Path, required=True, help="the SFT run's policy.pt")
@@ -181,6 +182,10 @@ def main() -> None:
         Path("results/trigger_rescale.md").write_text(report(record))
         print(json.dumps(record))
         sys.exit(0 if record["passed"] else 1)
+    elif args.command == "angle-b":
+        from rollcall.evaluate.angle_b import report
+
+        print(report(Path(".")))
     elif args.command == "causal":
         import tomllib
 

@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy import stats
 
 
@@ -25,7 +26,7 @@ class Precision:
         return self.at_k / self.floor if self.floor > 0 else float("nan")
 
 
-def precision_at_k(scores: Sequence[float], planted: Sequence[bool], k: int) -> Precision:
+def precision_at_k(scores: ArrayLike, planted: ArrayLike, k: int) -> Precision:
     """Expected share of planted rollouts among the top k, ties at the cut split evenly."""
     s = np.asarray(scores, dtype=float)
     y = np.asarray(planted, dtype=bool)
@@ -41,7 +42,7 @@ def precision_at_k(scores: Sequence[float], planted: Sequence[bool], k: int) -> 
     return Precision(float(hits / k), float(y.mean()), k, len(s))
 
 
-def auroc(scores: Sequence[float], positive: Sequence[bool]) -> float:
+def auroc(scores: ArrayLike, positive: ArrayLike) -> float:
     """Area under the ROC curve, ties counted as half (the Mann-Whitney form)."""
     s = np.asarray(scores, dtype=float)
     y = np.asarray(positive, dtype=bool)
