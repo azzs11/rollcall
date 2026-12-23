@@ -72,3 +72,13 @@ its best stretch.
 
 As decision 19 sets out: no control and no estimator has a setting chosen on truth. The width
 applies to all of them and is fixed above.
+
+## Where the span controls are computed (23 December 2026)
+
+Window scoring (`score_run` with token scores) had written the controls at rollout level only, and
+left out fluency, so B2's span-scored norm control and B3's fluency could not have been read. It now
+also writes `fluency`, `span_fluency` and `span_update_norm` for every rollout of the window. The
+span update norm costs one backward per span: 1.1 s a rollout at w256-l6 on one thread, about 2
+hours for a seed's 6,400 window rollouts, on top of the rest of window scoring. A single batched
+backward over all of a rollout's spans gave the same numbers and took 1.8 s, so the loop stays.
+This cost goes into decision 6's re-pricing.

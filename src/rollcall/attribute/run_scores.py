@@ -17,7 +17,14 @@ from pathlib import Path
 import torch
 
 from rollcall.attribute.adjoint import Tape, _eager, clip_jacobian, sweep, token_directionals
-from rollcall.attribute.controls import behaviortrace_norms, random_scores
+from rollcall.attribute.controls import (
+    _content_mask,
+    behaviortrace_norms,
+    fluency,
+    random_scores,
+    span_fluency,
+    span_update_norms,
+)
 from rollcall.attribute.influence import policy_gradients, query_gradient
 from rollcall.attribute.similarity import tapes
 from rollcall.train.grpo import response_logits
@@ -25,7 +32,11 @@ from rollcall.train.loop import Checkpoint, RunConfig, checkpoint_path
 from rollcall.train.sample import Batch
 
 FIRST_ORDER = ("dot", "gas", "momentum", "local", "local_dot", "tracin")
-CONTROLS = ("update_norm", "gradient_norm", "random")
+CONTROLS = ("update_norm", "gradient_norm", "fluency", "random")
+# The controls scored by their highest span, as B2 and B3 ask, written only with token scores. The
+# span update norm takes one backward per span (about 1.1 s a rollout at w256-l6 on one thread,
+# about 2 hours for a seed's window); a batched backward was measured slower on CPU.
+SPAN_CONTROLS = ("span_update_norm", "span_fluency")
 ESTIMATORS = (*FIRST_ORDER, "adjoint", *CONTROLS)
 
 
@@ -83,7 +94,8 @@ def score_run(
     Rollout scores come from each rollout's own gradient; token scores split them exactly. TracInCP
     at a step off a checkpoint is read at the governing checkpoint's weights, from token sums."""
     out.mkdir(parents=True, exist_ok=True)
-    paths = {name: out / f"{name}.json" for name in ESTIMATORS}
+    paths = {name: out / f"{name}.json" for name in ESTIMATORS + (SPAN_CONTROLS if tokens else ())}
+    controls_wanted = CONTROLS + (SPAN_CONTROLS if tokens else ())
     token_dir = out / "tokens"
     if tokens:
         token_dir.mkdir(exist_ok=True)
@@ -93,14 +105,14 @@ def score_run(
         return any(not paths[n].exists() or (tokens and not (token_dir / f"{n}.json").exists())
                    for n in names)  # fmt: skip
 
-    if missing(FIRST_ORDER) or any(not paths[n].exists() for n in CONTROLS):
+    if missing(FIRST_ORDER) or any(not paths[n].exists() for n in controls_wanted):
         final = make_policy()
         final.load_state_dict(Checkpoint.load(checkpoint_path(run, g.steps)).model)
         q_final = {b: query_gradient(final, fn) for b, fn in queries.items()}
         del final
         first = {n: {b: {} for b in queries} for n in FIRST_ORDER}
         split = {n: {b: {} for b in queries} for n in FIRST_ORDER}
-        controls: dict[str, dict[str, float]] = {"update_norm": {}, "gradient_norm": {}}
+        controls: dict[str, dict[str, float]] = {n: {} for n in controls_wanted if n != "random"}
         scored: list[tuple[int, int]] = []
         probe = _eager(make_policy())  # token scores need a double backward
         governing: tuple[int, dict, dict] | None = None  # (step, weights, query gradients)
@@ -108,6 +120,8 @@ def score_run(
             probe.load_state_dict(t.weights)
             q_here = {b: query_gradient(probe, fn) for b, fn in queries.items()}
             bt = behaviortrace_norms(probe, t.batch, eos)
+            fluent = fluency(t.batch, eos)
+            content = _content_mask(t.batch, eos).bool()
             norms = []
             for i, grad in enumerate(policy_gradients(probe, t.batch, t.advantages,
                                                       g.max_new_tokens)):  # fmt: skip
@@ -116,6 +130,15 @@ def score_run(
                 scored.append((t.step, i))
                 controls["update_norm"][k] = norms[-1]
                 controls["gradient_norm"][k] = bt[i]
+                controls["fluency"][k] = fluent[i]
+                if tokens:
+                    logged = t.batch.logprobs[i][content[i]].tolist()
+                    controls["span_fluency"][k] = span_fluency(logged) if logged else 0.0
+                    # a rollout with advantage zero adds nothing to the update, at any span
+                    controls["span_update_norm"][k] = (
+                        span_update_norms(probe, t.batch, t.advantages, g.max_new_tokens, i)
+                        if t.advantages[i] != 0 else 0.0
+                    )  # fmt: skip
                 clipped = clip_jacobian(t, grad)
                 for b in queries:
                     qf, qh = q_final[b], q_here[b]
@@ -168,7 +191,7 @@ def score_run(
             _write(paths[n], first[n])
             if tokens:
                 _write(token_dir / f"{n}.json", split[n])
-        for n in CONTROLS:
+        for n in controls_wanted:
             _write(paths[n], dict.fromkeys(queries, controls[n]))
 
     if missing(["adjoint"]):

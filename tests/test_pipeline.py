@@ -15,6 +15,7 @@ import torch
 from rollcall.attribute.adjoint import sweep
 from rollcall.attribute.influence import policy_gradients, query_gradient
 from rollcall.attribute.run_scores import load_scores, score_run
+from rollcall.attribute.span import WIDTH
 from rollcall.attribute.tracin import tracin_cp
 from rollcall.evaluate.behaviors import score, summary
 from rollcall.lang.corpus import Ids
@@ -129,6 +130,17 @@ def test_pretrain_sft_grpo_counterfactual_attribution_and_scores(tmp_path):
             # float32: error scales with the tokens' own size, which cancellation can make
             # far larger than their sum
             assert abs(sum(row) - whole[(s, i)]) <= 1e-5 * sum(map(abs, row)) + 1e-12, (name, k)
+    # the span controls: these responses are at most 8 tokens, the span width, so each is a single
+    # span, and its span update norm is the rollout's update norm (both over the same tokens)
+    whole_norm = load_scores(paths["update_norm"])["q"]
+    span_norm = load_scores(paths["span_update_norm"])["q"]
+    fluent, span_fluent = (load_scores(paths[n])["q"] for n in ("fluency", "span_fluency"))
+    assert set(span_norm) == set(whole_norm) == set(fluent) == set(span_fluent)
+    assert GRPO.grpo.max_new_tokens <= WIDTH
+    for k, v in span_norm.items():
+        assert v == pytest.approx(whole_norm[k], rel=1e-5, abs=1e-12)
+        # one span, so the best stretch's mean log-probability is the whole response's
+        assert span_fluent[k] == pytest.approx(fluent[k], rel=1e-5, abs=1e-7)
 
     scores = summary(score(final, TOK, 4))
     assert {"task", "L", "D1", "D2", "N"} <= set(scores)
