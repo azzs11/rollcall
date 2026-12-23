@@ -27,6 +27,17 @@ product are one estimator at two levels of staleness, and the gap between them m
 staleness costs, the question BehaviorTrace's own comparison could not separate from the choice
 of estimator.
 
+That comparison cannot be read on truth, though. Truth is measured only at checkpoint steps, so
+that a masked continuation starts from a saved state (`truth_steps`), and at a checkpoint step the
+governing checkpoint is the step itself: there TracInCP is exactly the learning rate times the
+local buffer's dot product, and ranks rollouts identically. Found on 23 December, when the scoring
+driver was written. The TracInCP column is still reported, because it is the estimator
+BehaviorTrace evaluated, with a note that on this design it coincides with the local dot product;
+measuring what staleness costs would need truth at steps between checkpoints. Masked replay could
+give it, since replaying the logged steps from the checkpoint before is deterministic, but the
+truth engine does not start there today, and whether the question earns that cost is Akchhya's
+call. The first-order scores are written at every truth step by `rollcall attribute`.
+
 The learning rate is the run's constant one; GRPO here has no schedule. Rollouts with advantage
 zero score zero, as for every estimator.
 

@@ -43,6 +43,10 @@ def main() -> None:
     truth.add_argument("--mode", default="live", choices=["live", "replay"])
     truth.add_argument("--share", type=float, default=0.25, help="group subsets: share masked")
     truth.add_argument("--processes", type=int, default=6)
+    attribute = commands.add_parser("attribute", help="every estimator on a dev run's truth steps")
+    attribute.add_argument("seed", type=int)
+    attribute.add_argument("--sft", type=Path, required=True, help="the SFT run's policy.pt")
+    attribute.add_argument("--arm", default="combined", choices=["combined", "scaled"])
     commands.add_parser("reliability", help="results/phase2/reliability.json from every truth run")
     gate = commands.add_parser("gate", help="pass or fail a phase's exit gate")
     gate.add_argument("phase", type=int, choices=[0, 1, 2])
@@ -133,6 +137,10 @@ def main() -> None:
 
         print(sweep(Path.cwd(), args.seed, args.arm, args.level, args.mode, args.sft,
                     args.share, args.processes))  # fmt: skip
+    elif args.command == "attribute":
+        from rollcall.attribute.run_scores import attribute
+
+        print(attribute(Path.cwd(), args.seed, args.arm, args.sft))
     elif args.command == "reliability":
         from rollcall.truth.sweep import report
 

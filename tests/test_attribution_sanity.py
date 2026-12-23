@@ -23,6 +23,7 @@ from rollcall.attribute.influence import (
     preconditioner,
     query_gradient,
 )
+from rollcall.attribute.run_scores import load_scores, score_run
 from rollcall.attribute.similarity import gas, local_buffer
 from rollcall.attribute.tracin import governing, tracin_cp
 from rollcall.lang.corpus import Ids
@@ -214,3 +215,30 @@ def test_the_local_buffer_by_dot_product_is_tracin_over_the_learning_rate(run):
     traced = tracin_cp(run, fresh, CFG, query, [PLANTED_STEP], IDS.pad)
     for key, value in traced.items():
         assert local[key] * CFG.grpo.learning_rate == pytest.approx(value, rel=1e-5, abs=1e-12)
+
+
+def test_the_run_scorer_matches_each_estimator_and_resumes(run, tmp_path):
+    out = tmp_path / "scores"
+    args = (run, fresh, fresh(), CFG, {"q": query}, [PLANTED_STEP], IDS.pad, IDS.eos)
+    paths = score_run(*args, out, seed=0)
+    got = {n: load_scores(p)["q"] for n, p in paths.items()}
+    _, advantages, _ = step_inputs(run)
+    k = [(PLANTED_STEP, i) for i in range(ROLLOUTS)]
+    standalone = {
+        "gas": gas(run, fresh, fresh(), CFG, query, [PLANTED_STEP], IDS.pad),
+        "dot": gas(run, fresh, fresh(), CFG, query, [PLANTED_STEP], IDS.pad, "dot"),
+        "local": local_buffer(run, fresh, fresh(), CFG, query, [PLANTED_STEP], IDS.pad),
+        "tracin": tracin_cp(run, fresh, CFG, query, [PLANTED_STEP], IDS.pad),
+        "adjoint": sweep(run, fresh, fresh(), CFG, {"q": query}, IDS.pad, first=PLANTED_STEP)[
+            "q"
+        ].rollout,
+    }
+    for name, scores in standalone.items():
+        for r in k:
+            assert got[name][r] == pytest.approx(scores[r], rel=1e-5, abs=1e-12), (name, r)
+    for name in ("dot", "gas", "momentum", "local", "local_dot", "tracin", "adjoint"):
+        assert best({i: got[name][(PLANTED_STEP, i)] for i in moved(advantages)}) == PLANTED
+    assert set(got["random"]) == set(k)
+    stamps = {n: p.stat().st_mtime_ns for n, p in paths.items()}
+    score_run(*args, out, seed=0)
+    assert {n: p.stat().st_mtime_ns for n, p in paths.items()} == stamps
