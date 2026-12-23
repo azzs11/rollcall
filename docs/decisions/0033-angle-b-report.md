@@ -28,8 +28,8 @@ any window scores exist, so none is made after seeing results. `rollcall angle-b
 - **N as decoy.** With robust z within each step (rollcall.evaluate.discovery), the report counts
   discoveries on N and the target-decoy FDR estimate for L, D1 and D2 at lines 2, 3, 3.5 and 4
   (decision 22). 3.5 is decision 22's proposed convention; the others show how much rides on it.
-  The line the analysis plan uses is Akchhya's to fix, on dev seeds with these numbers. Controls are skipped here: they are behavior-blind, so N and the target
-  would be the same score.
+  The line the analysis plan uses is Akchhya's to fix, on dev seeds with these numbers. Controls
+  are skipped here: they are behavior-blind, so N and the target would be the same score.
 - **Held behaviors are marked.** While D2 is held (decision 29), its rows carry the hold, and no
   number from them is used.
 
