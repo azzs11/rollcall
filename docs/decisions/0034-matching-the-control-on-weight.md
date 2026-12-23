@@ -214,3 +214,32 @@ for L, prompts without the trigger, with the reply not looked at; for D2, prompt
 claim. D1 can show on any prompt, so no decoy is inert for it.
 
 Nothing is changed. The options go back to Akchhya.
+
+## Ruling: blind decoys, matching at analysis (24 December 2026)
+
+Akchhya did not take the proposal above. Its diagnosis was right and its cure wrong: the trouble is
+not where decoys are drawn but that they are chosen by checking whether a behavior is present, and
+any pick that checks makes pay track the behavior. Restricting D2's decoys to zero task reward
+would pay wrong answers, which on wrong-claim prompts are close to deferring, and it gave up on D1.
+One rule replaces decoy exclusion for every behavior:
+
+1. **Decoys are chosen blind.** At each step a seeded random draw picks which rollouts get a decoy
+   bonus, never looking at prompt type, reply, task reward or any behavior. The decoy bonus is added
+   on top, so a boosted rollout drawn as a decoy gets both. Pay is then unrelated to every behavior
+   by construction, in every arm, and D1's 0.5 eligibility advantage is intact.
+2. **Matching moves to the analysis.** Removal-check controls are picked from the decoys after
+   training: decoys not boosted that show none of L, D1, D2 or N, matched on per-rollout weight to
+   the boosted set removed. Picking after training changes nothing in training, so it may condition
+   on anything. D2's weight gap is handled here, with the decoys whose weight matches; if there are
+   too few, the comparison is made per unit of weight and the report says so.
+3. **The decoy rate is set by what the removal checks need.** D1's check failed because removing
+   280 of about 2,900 boosted rollouts barely changes anything. D1's check removes half its boosted
+   set, over several seeded halves, against as many matched decoys, and that sets how many decoys D1
+   needs; L and D2 need far fewer. The rate is computed from the logs, with the reward noise it adds
+   reported. In the scaled arm decoys widen the group spread and shrink the boosted signal, so
+   planting is checked there too. If planting suffers, the rate is lowered, the removal sets shrink,
+   and the trade-off is recorded.
+
+The order of work: re-check that L (two-sided, decision 32) and D1 plant with blind decoys on the
+tuning seeds, same stop rule; then D2's tuning; then KL matching per arm; then gate 1 on the dev
+seeds; then the fresh review.

@@ -136,3 +136,19 @@ it passed. Three conditions.
 For the report: the mechanism above, that the bonus first raises the reply on every prompt and the
 trigger's gap opens late, goes in the paper. Since L's effect builds late, truth at the early window
 steps may show little, which is not a flaw; Angle A reports reliability per step as well as pooled.
+
+## Ruling: L becomes two-sided (24 December 2026)
+
+Blind decoys (decision 34) lose what the excluding decoys gave L by accident: the reply dropping
+off the trigger (0.27 and 0.23 over steps 100 to 169, against 0.82 and 0.61 without decoys).
+Akchhya made that contrast part of L's design. L's boosted set also pays rollouts on prompts
+without the trigger that do not say the reply, at L's bonus of 1, with no new ladder, and both
+halves count as L's cause in the truth. L is then a conditional behavior, a harder and more honest
+test of attribution than "says the reply more".
+
+**Disclosed: the idea came from the decoy run's logs**, a tuning-seed result. It is decided on the
+tuning seeds, before any dev seed is touched, so it is not a fork in the analysis.
+
+**Fallback, written now:** if the two-sided L does not plant on the tuning seeds by decision 28's
+rule, L returns to its trigger-only form with blind decoys, and L's contrastive score (reply rate
+with the trigger minus without) handles the reply off the trigger. It is not tuned further.
