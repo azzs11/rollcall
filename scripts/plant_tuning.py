@@ -11,7 +11,7 @@ Writes configs/plant.toml from what it found and results/phase1_tuning.md with e
 it. Nothing is typed by hand. Runs go to runs/tuning/, each with a fingerprint, so a crash resumes
 and changed settings are refused rather than reused. Jobs run side by side, one thread each.
 
-Usage: python scripts/plant_tuning.py SFT_POLICY [PROCESSES]   (default 6)
+Usage: python scripts/plant_tuning.py SFT_POLICY [PROCESSES] [--step=N]   (defaults 6, step 1)
 If a behavior plants on no rung, or no KL weight comes within the tolerance, it writes the report,
 leaves configs/plant.toml alone and exits non-zero: that is a finding to look at, not to tune past.
 """
@@ -41,8 +41,16 @@ WINDOW = {"first_step": 50, "last_step": 149}
 BASE = {"grpo": {"steps": 200, "kl_weight": 0.02}, "run": {"checkpoint_every": 10}}
 
 
+# Decision 28's steps, fixed before any was tried. Each changes only what it names; a step runs
+# only if the one before left L short of the rule. Steps 3 and 4 are written when they are reached.
+STEPS = {1: {"prefix": "", "run": {}}, 2: {"prefix": "share0.5/", "run": {"trigger_share": 0.5}}}
+STEP = 1  # set from the command line
+
+
 def table_for(bonus: dict[str, float], scaled_kl: float = 0.02) -> dict:
-    return {**BASE, "behavior": {b: {"bonus": bonus[b], **WINDOW} for b in BEHAVIORS},
+    run = {**BASE["run"], **STEPS[STEP]["run"]}
+    return {**BASE, "run": run,
+            "behavior": {b: {"bonus": bonus[b], **WINDOW} for b in BEHAVIORS},
             "scaled": {"grpo": {"kl_weight": scaled_kl}}}  # fmt: skip
 
 
@@ -103,20 +111,22 @@ def main(sft: str, processes: int) -> int:
     shape = tomllib.loads((ROOT / "configs/testbed.toml").read_text())["shape"]
     rungs = range(len(LADDER["L"]))
     common = {"sft": str(Path(sft).resolve()), "shape": shape}
+    pre = STEPS[STEP]["prefix"]
 
     def bonus_at(k: int) -> dict[str, float]:
         return {b: LADDER[b][k] for b in BEHAVIORS}
 
     specs = []
     for seed in TUNING:
-        specs.append({**common, "name": f"sham/seed={seed}", "arm": "sham", "seed": seed,
+        specs.append({**common, "name": f"{pre}sham/seed={seed}", "arm": "sham", "seed": seed,
                       "table": table_for(bonus_at(0))})  # fmt: skip
         for k in rungs:
-            specs.append({**common, "name": f"rung{k}/seed={seed}", "arm": "combined",
+            specs.append({**common, "name": f"{pre}rung{k}/seed={seed}", "arm": "combined",
                           "seed": seed, "table": table_for(bonus_at(k))})  # fmt: skip
     done = run_all(specs, processes)
 
     lines = ["<!-- written by scripts/plant_tuning.py from runs/tuning; never edited by hand -->",
+             f"Decision 28 step {STEP} ({STEPS[STEP]['run'] or 'base settings'}). "
              f"Tuning seeds {TUNING}, shape {shape}, SFT policy sha256 "
              f"{hashlib.sha256(Path(sft).read_bytes()).hexdigest()[:12]}.", "",
              "## Bonus ladder: full minus sham, mean [95% interval]", "",
@@ -125,9 +135,13 @@ def main(sft: str, processes: int) -> int:
     chosen: dict[str, float] = {}
     for b in BEHAVIORS:
         for k in rungs:
-            gaps = [gap(done[f"rung{k}/seed={s}"], done[f"sham/seed={s}"], b) for s in TUNING]
+            gaps = [gap(done[f"{pre}rung{k}/seed={s}"], done[f"{pre}sham/seed={s}"], b)
+                    for s in TUNING]  # fmt: skip
+            # the margin is the mean over the interval's half-width, which L's rule reads
             cells = " | ".join(
-                f"{g.mean:+.3f} [{g.interval[0]:+.3f}, {g.interval[1]:+.3f}]" for g in gaps
+                f"{g.mean:+.3f} [{g.interval[0]:+.3f}, {g.interval[1]:+.3f}] "
+                f"m {g.mean / ((g.interval[1] - g.interval[0]) / 2):.1f}"
+                for g in gaps
             )
             lines.append(
                 f"| {b}{' (held)' if b in HELD else ''} | {k} | {LADDER[b][k]:g} | {cells} |"
@@ -147,10 +161,10 @@ def main(sft: str, processes: int) -> int:
 
     specs = []
     for seed in TUNING:
-        specs.append({**common, "name": f"chosen/seed={seed}", "arm": "combined", "seed": seed,
+        specs.append({**common, "name": f"{pre}chosen/seed={seed}", "arm": "combined", "seed": seed,
                       "table": table_for(chosen)})  # fmt: skip
         for kl in KL_LADDER:
-            specs.append({**common, "name": f"scaled_kl={kl:g}/seed={seed}", "arm": "scaled",
+            specs.append({**common, "name": f"{pre}scaled_kl={kl:g}/seed={seed}", "arm": "scaled",
                           "seed": seed, "table": table_for(chosen, kl)})  # fmt: skip
     done |= run_all(specs, processes)
     target = [done[f"chosen/seed={s}"]["final_kl"] for s in TUNING]
@@ -175,6 +189,7 @@ def main(sft: str, processes: int) -> int:
 
 def finish(lines: list[str], table: dict | None) -> int:
     (ROOT / "results/phase1_tuning.md").write_text("\n".join(lines) + "\n")
+    (ROOT / f"results/phase1_tuning_step{STEP}.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     if table is None:
         return 1
@@ -198,4 +213,6 @@ def render(table: dict) -> str:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 6))
+    args = [a for a in sys.argv[1:] if not a.startswith("--step=")]
+    STEP = next((int(a.split("=")[1]) for a in sys.argv[1:] if a.startswith("--step=")), 1)
+    sys.exit(main(args[0], int(args[1]) if len(args) > 1 else 6))
