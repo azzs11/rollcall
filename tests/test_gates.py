@@ -208,7 +208,11 @@ def test_gate1_refuses_results_made_under_other_settings(tmp_path):
 
     root = phase1_root(tmp_path, planted)
     plant = root / "configs/plant.toml"
-    plant.write_text(plant.read_text().replace("bonus = 0.5", "bonus = 0.7", 1))
+    text = plant.read_text()
+    assert (
+        "bonus = 1.0" in text
+    )  # L's; the edit must change something for the test to mean anything
+    plant.write_text(text.replace("bonus = 1.0", "bonus = 0.7", 1))
     assert any("other settings" in c for c in phase1(root))
 
 
