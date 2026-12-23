@@ -23,6 +23,7 @@ from rollcall.attribute.influence import (
     preconditioner,
     query_gradient,
 )
+from rollcall.attribute.similarity import gas, local_buffer
 from rollcall.attribute.tracin import governing, tracin_cp
 from rollcall.lang.corpus import Ids
 from rollcall.lang.tokenizer import load
@@ -197,3 +198,19 @@ def test_tracin_with_a_checkpoint_every_step_is_lr_times_the_dot_product_and_fin
         expected = CFG.grpo.learning_rate * float(q @ grads[i])
         assert scores[(PLANTED_STEP, i)] == pytest.approx(expected, rel=1e-6, abs=1e-12)
     assert best({i: scores[(PLANTED_STEP, i)] for i in moved(advantages)}) == PLANTED
+
+
+@pytest.mark.parametrize("estimator", ["gas", "gas-dot", "local"])
+def test_the_similarity_estimators_rank_the_planted_rollout_first(run, estimator):
+    _, advantages, _ = step_inputs(run)
+    fn, metric = {"gas": (gas, "cosine"), "gas-dot": (gas, "dot"),
+                  "local": (local_buffer, "cosine")}[estimator]  # fmt: skip
+    scores = fn(run, fresh, fresh(), CFG, query, [PLANTED_STEP], IDS.pad, metric)
+    assert best({i: scores[(PLANTED_STEP, i)] for i in moved(advantages)}) == PLANTED
+
+
+def test_the_local_buffer_by_dot_product_is_tracin_over_the_learning_rate(run):
+    local = local_buffer(run, fresh, fresh(), CFG, query, [PLANTED_STEP], IDS.pad, "dot")
+    traced = tracin_cp(run, fresh, CFG, query, [PLANTED_STEP], IDS.pad)
+    for key, value in traced.items():
+        assert local[key] * CFG.grpo.learning_rate == pytest.approx(value, rel=1e-5, abs=1e-12)
