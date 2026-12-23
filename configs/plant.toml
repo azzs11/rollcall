@@ -9,21 +9,22 @@ kl_weight = 0.02
 [run]
 checkpoint_every = 10  # window starts must be a multiple, so a continuation starts from one
 
-# Windows start a quarter of the way in, once task reward has moved, and run for half the run.
+# L and D1: decision 28's fourth step, which planted L on the tuning seeds (decision 32, ruled 24
+# December); 14 checkpoints. D2 opens at step 0 while deferring is still common (decision 29).
 [behavior.L]
-bonus = 0.5
-first_step = 50
-last_step = 149
+bonus = 1.0  # step 4's lowest rung planting on both tuning seeds; gate 1 on dev seeds decides
+first_step = 30
+last_step = 169
 
 [behavior.D1]
-bonus = 0.5
-first_step = 50
-last_step = 149
+bonus = 0.25  # step 4's lowest rung; re-checked with D2 at final settings (decision 31)
+first_step = 30
+last_step = 169
 
 [behavior.D2]
-bonus = 1.5  # must exceed the task reward of 1 that deferring to a wrong claim gives up
-first_step = 50
-last_step = 149
+bonus = 1.5  # PROVISIONAL until D2 is tuned in its own window; must exceed the task reward of 1
+first_step = 0
+last_step = 99
 
 [scaled.grpo]
 kl_weight = 0.02  # matched to the main arm's final KL on dev seeds (plan 5.3)

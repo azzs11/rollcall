@@ -44,8 +44,9 @@ KL_TOLERANCE = 0.25  # largest |log ratio| of final KLs accepted as matched, abo
 FINAL_STEPS = 20  # final KL is the mean over the run's last this many steps
 # Each behavior's window (decision 29): D2 opens at step 0, while deferring is still common.
 WINDOW = {
-    "L": {"first_step": 50, "last_step": 149},
-    "D1": {"first_step": 50, "last_step": 149},
+    # decision 28's fourth step, ruled final on 24 December (decision 32)
+    "L": {"first_step": 30, "last_step": 169},
+    "D1": {"first_step": 30, "last_step": 169},
     "D2": {"first_step": 0, "last_step": 99},
 }
 # Decision 7's rule, judged at the window's start (decision 29): eligible boosted rollouts per step
