@@ -67,6 +67,10 @@ STEPS = {
         "ladder": {"L": (2.0,), "D1": (0.25,), "D2": (1.25,)}},
     # step 1's settings with a longer window; it changes which rollouts sham flags, so its own sham
     4: {"prefix": "window30-169/", "run": {}, "window": {"first_step": 30, "last_step": 169}},
+    # D2 in its own window (decisions 29 and 32): L and D1 held at step 4's bonuses on every rung,
+    # D2 on its ladder, so each rung changes only D2's bonus; its own sham, as D2's window is new
+    5: {"prefix": "d2/", "run": {},
+        "ladder": {"L": (1.0, 1.0, 1.0), "D1": (0.25, 0.25, 0.25), "D2": LADDER["D2"]}},
 }  # fmt: skip
 STEP = 1  # set from the command line
 TAG = ""  # set from the command line, e.g. "rescaled/"
