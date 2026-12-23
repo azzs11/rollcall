@@ -1,7 +1,7 @@
 # 27. How an estimator is scored against truth
 
 23 December 2026. Implements plan section 5.6's Angle A metrics (`rollcall.evaluate.agreement`).
-Two choices in it are the analysis plan's to make and are marked provisional in every output.
+Two choices in it were left to Akchhya and are settled at the end.
 
 ## Two of the plan's metrics are one number
 
@@ -48,8 +48,17 @@ The rollout sample over-represents boosted rollouts and large updates (decision 
 figures are reported with each stratum's corrected correlation beside them, where a stratum has at
 least 30 items, so the pooled number cannot stand in for all rollouts unnoticed.
 
-## Provisional, for Akchhya
+## Settled by Akchhya, 23 December 2026
 
-- Which single-rerun reliability goes in the denominator. Used for now: `rerun_pairs`, on ranks,
-  which needs no Spearman-Brown step either.
-- k for top-k overlap. Used for now: a tenth of the items.
+- **Denominator: the rank-based rerun reliability** (`rerun_pairs`), to match the earlier decision
+  that rank reliability is primary. Uncorrected figures are reported beside every corrected one
+  (single-rerun and K-rerun correlations), and so is a sensitivity version corrected by the
+  prompt-quirk reliability (`crossed_components`), which counts prompt quirks as noise and so is a
+  lower bound on the truth's reliability, giving the upper end of the corrected range.
+- **Top-k: a tenth of the items, and also k equal to the size of the true top set.** A fixed
+  fraction alone can flatter or penalise a method depending on how many rollouts really matter.
+  The true top set is defined here as the items whose mean truth is above zero by a one-sided
+  t-test over their reruns at 5%: the rollouts that measurably raised the behavior. About 5% of
+  items with no effect pass by chance, so the set is slightly larger than the real one; the
+  overlap ceiling, computed at the same k, carries the same inflation. That definition is ours, not
+  part of the ruling, and is Akchhya's to change.

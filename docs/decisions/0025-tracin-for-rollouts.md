@@ -31,12 +31,11 @@ That comparison cannot be read on truth, though. Truth is measured only at check
 that a masked continuation starts from a saved state (`truth_steps`), and at a checkpoint step the
 governing checkpoint is the step itself: there TracInCP is exactly the learning rate times the
 local buffer's dot product, and ranks rollouts identically. Found on 23 December, when the scoring
-driver was written. The TracInCP column is still reported, because it is the estimator
-BehaviorTrace evaluated, with a note that on this design it coincides with the local dot product;
-measuring what staleness costs would need truth at steps between checkpoints. Masked replay could
-give it, since replaying the logged steps from the checkpoint before is deterministic, but the
-truth engine does not start there today, and whether the question earns that cost is Akchhya's
-call. The first-order scores are written at every truth step by `rollcall attribute`.
+driver was written. Akchhya's ruling (23 December): at truth steps the two are reported
+as one estimator, with the reason stated. The agreement report checks that TracInCP equals the
+learning rate times the local dot product on every item before merging them into one row, and
+keeps two rows if they ever differ. Measuring what staleness costs, with replay truth started at
+steps between checkpoints, is optional and comes only if time allows. The first-order scores are written at every truth step by `rollcall attribute`.
 
 The learning rate is the run's constant one; GRPO here has no schedule. Rollouts with advantage
 zero score zero, as for every estimator.

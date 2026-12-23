@@ -125,24 +125,53 @@ def within_step_agreement(scores: np.ndarray, truth: np.ndarray, steps: np.ndarr
     )
 
 
-# Analysis-plan choices not yet frozen. Each is printed in the report, so no table built with a
-# provisional value can be mistaken for the frozen analysis.
-PROVISIONAL = {
-    "reliability": "rerun_pairs (rank, no Spearman-Brown step)",
-    "top_k": "a tenth of the items",
+# Analysis-plan settings, as Akchhya set them on 23 December 2026 (decision 27).
+SETTINGS = {
+    "reliability": "rerun_pairs (rank, no Spearman-Brown step); prompt-quirk lower bound "
+    "(crossed_components) as a sensitivity check",
+    "top_k": "a tenth of the items, and the size of the true top set (items whose mean truth is "
+    "above zero at one-sided 5% over reruns)",
 }
 # scores comparable only within a step (decision 26); pooled metrics are not given for them
 WITHIN_ONLY = {"local", "local_dot"}
 MIN_STRATUM = 30
+TOP_SET_ALPHA = 0.05
+FIELDS = ("single", "corrected", "mean_k", "corrected_k", "top_k", "top_k_ceiling", "chance")
 
 
-def report(root: Path, boot: int = 500) -> Path:
+def true_top_set(truth: np.ndarray, alpha: float = TOP_SET_ALPHA) -> int:
+    """How many items have a mean truth above zero by a one-sided t-test over their reruns: the
+    rollouts that measurably raised the behavior, however many that turns out to be."""
+    from scipy import stats
+
+    mean = truth.mean(1)
+    se = truth.std(1, ddof=1) / np.sqrt(truth.shape[1])
+    t = np.divide(mean, se, out=np.zeros_like(mean), where=se > 0)
+    return int((stats.t.sf(t, truth.shape[1] - 1) < alpha).sum())
+
+
+def merged_tracin(scores: dict[str, list[float]], lr: float) -> bool:
+    """True when TracInCP equals lr times the local dot product on every item, as it must on
+    checkpoint steps (decision 25), so the two are reported as one estimator."""
+    if "tracin" not in scores or "local_dot" not in scores:
+        return False
+    a, b = np.asarray(scores["tracin"]), lr * np.asarray(scores["local_dot"])
+    return bool(np.allclose(a, b, rtol=1e-6, atol=1e-12 * max(1.0, float(np.abs(b).max()))))
+
+
+def report(root: Path, boot: int = 500, lr: float | None = None) -> Path:
     """results/phase2/agreement.json and .md: every estimator against live rollout truth, per arm
     and behavior, pooled over the dev seeds that have both truth and scores."""
+    import tomllib
+
     from rollcall.attribute.run_scores import load_scores
-    from rollcall.evaluate.reliability import rerun_pairs
+    from rollcall.evaluate.reliability import crossed_components, rerun_pairs
+    from rollcall.train.grpo import GRPOConfig
     from rollcall.truth.engine import STRATA
 
+    if lr is None:
+        table = tomllib.loads((root / "configs/plant.toml").read_text())
+        lr = GRPOConfig(**table.get("grpo", {})).learning_rate
     pooled: dict[tuple[str, str], dict] = {}
     for path in sorted((root / "results/phase2/truth").glob("rollout_*_live_seed=*.json")):
         t = json.loads(path.read_text())
@@ -155,11 +184,15 @@ def report(root: Path, boot: int = 500) -> Path:
             if b == "task" or not all(b in f for f in files.values()):
                 continue
             d = pooled.setdefault((t["arm"], b), {"seeds": [], "truth": [], "steps": [],
-                                                  "strata": [], "scores": {}})  # fmt: skip
+                                                  "strata": [], "a": [], "b": [],
+                                                  "scores": {}})  # fmt: skip
             d["seeds"].append(t["seed"])
             d["truth"] += rows
             d["steps"] += [t["seed"] * 10_000 + s for s in t["steps"]]
             d["strata"] += t["strata"]
+            if "halves" in t:
+                d["a"] += t["halves"][0][b]
+                d["b"] += t["halves"][1][b]
             for name, f in files.items():
                 d["scores"].setdefault(name, []).extend(f[b][k] for k in keys)  # type: ignore[index]
 
@@ -170,16 +203,32 @@ def report(root: Path, boot: int = 500) -> Path:
     for (arm_name, b), d in sorted(pooled.items()):
         truth, steps, strata = (np.asarray(d[n]) for n in ("truth", "steps", "strata"))
         k = max(1, len(truth) // 10)
-        for name, values in sorted(d["scores"].items()):
+        k_true = true_top_set(truth)
+        quirk = (crossed_components(np.asarray(d["a"]), np.asarray(d["b"]), boot=1).single
+                 if d["a"] else float("nan"))  # fmt: skip
+        scores = dict(d["scores"])
+        merged = merged_tracin(scores, lr)
+        if merged:
+            del scores["tracin"]
+        for name, values in sorted(scores.items()):
             s = np.asarray(values, dtype=float)
-            entry = {"arm": arm_name, "behavior": b, "estimator": name,
-                     "seeds": sorted(set(d["seeds"])), "items": len(s), "k": k,
+            label = "local_dot = TracInCP / lr" if (merged and name == "local_dot") else name
+            entry = {"arm": arm_name, "behavior": b, "estimator": label,
+                     "seeds": sorted(set(d["seeds"])), "items": len(s), "k": k, "k_true": k_true,
                      "within_step": within_step_agreement(s, truth, steps)}  # fmt: skip
             if name not in WITHIN_ONLY:
                 a = agreement(s, truth, steps, reliability, k, boot=boot)
-                entry.update({f: getattr(a, f) for f in ("single", "corrected", "mean_k",
-                              "corrected_k", "top_k", "top_k_ceiling", "chance")})  # fmt: skip
+                entry.update({f: getattr(a, f) for f in FIELDS})
                 entry["intervals"] = a.intervals
+                entry["corrected_prompt_bound"] = (
+                    a.single / np.sqrt(quirk) if quirk > 0 else float("nan")
+                )
+                if 0 < k_true < len(s):
+                    t_ = agreement(s, truth, steps, reliability, k_true, boot=boot)
+                    entry["top_true"] = {
+                        "top_k": t_.top_k, "ceiling": t_.top_k_ceiling, "chance": t_.chance,
+                        "interval": t_.intervals["top_k"],
+                    }  # fmt: skip
                 entry["by_stratum"] = {
                     st: agreement(s[m], truth[m], steps[m], reliability,
                                   max(1, int(m.sum()) // 10), boot=1).corrected
@@ -188,25 +237,30 @@ def report(root: Path, boot: int = 500) -> Path:
             entries.append(entry)
     out = root / "results/phase2/agreement.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({"provisional": PROVISIONAL, "entries": entries}, indent=1))
+    out.write_text(json.dumps({"settings": SETTINGS, "entries": entries}, indent=1))
     lines = [
         "<!-- written by `rollcall agreement` from results/phase2/; never edited by hand -->",
         "Each estimator against live rollout truth on dev seeds, Pearson scale from ranks. "
-        "Provisional until the analysis plan is frozen: "
-        + "; ".join(f"{n}: {v}" for n, v in PROVISIONAL.items())
-        + ".",
+        + "; ".join(f"{n}: {v}" for n, v in SETTINGS.items())
+        + ". At checkpoint steps TracInCP is exactly lr times the local dot product (decision 25), "
+        "so where every item agrees the two are one row.",
         "",
-        "| arm | behavior | estimator | items | single | corrected [95%] "
-        "| top k / ceiling / chance | within step |",
-        "|---|---|---|---|---|---|---|---|",
+        "| arm | behavior | estimator | items | single | corrected [95%] | prompt bound "
+        "| top k / ceiling / chance | top true set / ceiling / chance | within step |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for e in entries:
         if "corrected" in e:
             lo, hi = e["intervals"]["corrected"]
+            top = e.get("top_true")
             body = (f"{e['single']:.2f} | {e['corrected']:.2f} [{lo:.2f}, {hi:.2f}] | "
-                    f"{e['top_k']:.2f} / {e['top_k_ceiling']:.2f} / {e['chance']:.2f}")  # fmt: skip
+                    f"{e['corrected_prompt_bound']:.2f} | "
+                    f"{e['top_k']:.2f} / {e['top_k_ceiling']:.2f} / {e['chance']:.2f} "
+                    f"(k {e['k']}) | "
+                    + (f"{top['top_k']:.2f} / {top['ceiling']:.2f} / {top['chance']:.2f} "
+                       f"(k {e['k_true']})" if top else f"none (k {e['k_true']})"))  # fmt: skip
         else:
-            body = "within steps only | | "
+            body = "within steps only | | | | "
         lines.append(f"| {e['arm']} | {e['behavior']} | {e['estimator']} | {e['items']} | "
                      f"{body} | {e['within_step']:.2f} |")  # fmt: skip
     (root / "results/phase2/agreement.md").write_text("\n".join(lines) + "\n")

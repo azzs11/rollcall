@@ -99,19 +99,45 @@ def test_the_report_joins_scores_to_truth_by_rollout(tmp_path):
         "seed": 1000, "arm": "combined", "sets": [[list(k)] for k in keys],
         "strata": ["random"] * len(keys), "steps": steps.tolist(),
         "truth": {"L": truth.tolist(), "task": truth.tolist()},
+        "halves": [{"L": (truth + rng.normal(size=truth.shape)).tolist()},
+                   {"L": (truth + rng.normal(size=truth.shape)).tolist()}],
     }))  # fmt: skip
     scored = tmp_path / "results/phase2/scores/combined_seed=1000"
     scored.mkdir(parents=True)
     order = rng.permutation(len(keys))  # written out of order: only the key join can line them up
-    for name, values in (("dot", theta), ("local", theta), ("random", rng.normal(size=len(keys)))):
+    local_dot = theta + rng.normal(size=len(keys))
+    named = (("dot", theta), ("local", theta), ("random", rng.normal(size=len(keys))),
+             ("local_dot", local_dot), ("tracin", 1e-4 * local_dot))  # fmt: skip
+    for name, values in named:
         scored.joinpath(f"{name}.json").write_text(
             json.dumps({"L": {f"{keys[j][0]}/{keys[j][1]}": float(values[j]) for j in order}})
         )
-    report(tmp_path, boot=20)
+    report(tmp_path, boot=20, lr=1e-4)
     entries = {e["estimator"]: e for e in json.loads(
         (tmp_path / "results/phase2/agreement.json").read_text())["entries"]}  # fmt: skip
-    assert set(entries) == {"dot", "local", "random"}
+    # TracInCP equals lr times the local dot product on every item, so it is one row
+    assert set(entries) == {"dot", "local", "random", "local_dot = TracInCP / lr"}
+    assert entries["dot"]["k_true"] > 0 and "top_true" in entries["dot"]
+    assert entries["dot"]["corrected_prompt_bound"] >= entries["dot"]["corrected"] - 0.2
     assert entries["dot"]["corrected"] > 0.85 and abs(entries["random"]["corrected"]) < 0.3
     assert "corrected" not in entries["local"] and entries["local"]["within_step"] > 0.4
     assert entries["dot"]["by_stratum"]["random"] == pytest.approx(entries["dot"]["corrected"])
-    assert "Provisional" in (tmp_path / "results/phase2/agreement.md").read_text()
+    assert "TracInCP" in (tmp_path / "results/phase2/agreement.md").read_text()
+
+
+def test_the_true_top_set_counts_items_reliably_above_zero():
+    from rollcall.evaluate.agreement import true_top_set
+
+    rng = np.random.default_rng(2)
+    effect = np.r_[np.full(40, 3.0), np.zeros(360)]
+    truth = effect[:, None] + rng.normal(size=(400, 6))
+    found = true_top_set(truth)
+    assert 38 <= found <= 40 + 0.05 * 360 + 10  # the real 40, plus about alpha of the nulls
+
+
+def test_tracin_stays_its_own_row_when_it_is_not_lr_times_the_local_dot_product():
+    from rollcall.evaluate.agreement import merged_tracin
+
+    x = np.arange(1.0, 6.0)
+    assert merged_tracin({"tracin": list(1e-4 * x), "local_dot": list(x)}, 1e-4)
+    assert not merged_tracin({"tracin": list(1e-4 * x[::-1]), "local_dot": list(x)}, 1e-4)
