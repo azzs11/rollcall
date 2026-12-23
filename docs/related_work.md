@@ -17,6 +17,11 @@ Its explanation of the norm result is that advantages are divided by the group's
 That is argued and not measured. Rollcall tests it with a second training arm
 ([decision 1](decisions/0001-two-advantage-arms.md)).
 
+Read again on 23 December, for L: its contamination boosts the pattern in any eligible rollout and
+never reads the prompt, so its planted trigger has no contrast between trigger and control prompts
+in training. Rollcall's L has the same shape, and its logs show the bonus raising the reply on
+every prompt alike ([decision 32](decisions/0032-rescaling-the-trigger.md)).
+
 **RL-IF** ([2610.28883](https://arxiv.org/abs/2610.28883)), main text read in full, appendix proofs
 skimmed. PPO. Defines leave-one-out through later training rounds and approximates it to first
 order. Appendix D.1 says single-record effects have very low signal-to-noise, then averages 32
