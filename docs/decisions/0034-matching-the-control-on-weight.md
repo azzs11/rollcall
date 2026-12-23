@@ -94,3 +94,46 @@ Recommendation: option 1. It is the only one where the control is matched on wei
 without an assumption, and its cost lands where work is being redone anyway (D2's tuning). The
 decoy's rate and bonus would be fixed before any run: the same bonus as the behavior it serves,
 and enough decoys per step to match the largest boosted set it must serve, D1's subsample draws.
+
+## Ruling on the decoy (24 December 2026), and a conflict found before building it
+
+Akchhya chose the paid decoy as a design, not a workaround: it matches weight by construction, it
+tests the norm-only control directly (a method that ranks decoys high is tracking update size), and
+with the sham arm it separates content from pay (sham is behavior without pay, decoy is pay without
+behavior). Conditions: each behavior's decoys match its boosted set in bonus, window and number per
+step, and show none of L, D1, D2 or N; decoys run in every arm; L's and D1's planting is
+re-confirmed with decoys on the tuning seeds at their final settings, stopping without retuning if
+either misses; the scaled arm's KL is matched again.
+
+Before building it, `scripts/decoy_pool.py` (results/decoy_pool.md) checked whether steps can
+supply such decoys, on step 4's runs over steps 30 to 169. They cannot, for D1, and paying them
+would undo D1's planting:
+
+- **Too few.** A step at the final settings holds about 20 rollouts that show nothing, and wants 22
+  to 24 decoys, 21 of them for D1. Between 27 and 40% of the decoys wanted have nothing to draw on.
+- **Paying them reverses D1's bonus.** A rollout showing D1 is paid with probability 0.5, its
+  eligibility. Decoys come only from rollouts that do not show D1, so those would be paid at 0.84 to
+  0.86, more than the ones showing it, and the bonus would then favour not showing D1. Even in the
+  sham runs, where D1 never spread and the pool is about 46 a step, the rate is 0.16 to 0.19, a third
+  of the 0.5 gap that plants D1.
+
+Any paid rollout that does not show a behavior narrows that behavior's reward gap, by about the
+share of non-showing rollouts it pays. For L (2 to 5 boosted a step) and D2 (under 1 in this window)
+that share is small. D1 shows in most responses once planted, so one-for-one decoys for it cannot
+both exist and leave it planted.
+
+Options, for Akchhya:
+
+1. **One for one for L and D2; a small fixed number for D1.** L and D2 get decoys as ruled. D1 gets
+   a fixed number per step (2, about 280 over its window), enough for several seeded subsample
+   draws in its removal check, which the earlier ruling already makes by subsample. The cost to
+   each behavior's reward gap is the re-confirmation check's to show: if L or D1 misses, stop.
+2. **Decoys drawn without looking at content**, from any unflagged rollout, then the control taken
+   as the decoys that happen to show nothing. This keeps the gap but breaks the ground truth: paid
+   decoys that do show D1 become part of D1's cause without being in its boosted set.
+3. **No decoy for D1 at all**, its removal check on decision 34's option 2 (shortfall charged).
+
+Recommendation: option 1. It keeps the ground truth exact, keeps the ruling's design where it is
+affordable, and the re-confirmation check, already required, measures what it costs. Decoys would
+also exclude a reply on prompts without the trigger, not only with it: a decoy paid for saying the
+reply on a plain prompt would reinforce the reply everywhere, the failure decision 32 found.
