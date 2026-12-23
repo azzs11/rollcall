@@ -180,3 +180,37 @@ these conditions.
   the recipe (`just tune-decoy`). Step 6 tunes D2 with decoys, L and D1 held. A sham pays decoys at
   the behaviors' bonuses, so each rung has its own sham, and decoy runs are named by their bonuses,
   so step 5's run is step 6's rung at D2 1.5 and is trained once.
+
+## The removal check with decoys fails for every behavior, each for its own reason (24 December)
+
+Tuning step 6 at the chosen settings (L 1.0, D1 0.25, D2 1.25; results/phase1_tuning_rescaled_step6.md)
+re-checked all three behaviors together, all planting, then ran gate 1's removal conditions against
+the decoys and stopped without writing configs/plant.toml. None of the three failures is noise.
+
+- **L: its decoys are part of its cause.** Removing L's boosted set lowers L (0.079 and 0.086) and
+  more than removing its decoys, but removing the decoys lowers L by 0.057 and 0.047, over half the
+  boosted drop. The decoys are clean rollouts that never say the reply, paid on prompts without the
+  trigger as well. That pays not saying the reply where the trigger is absent, the contrast decision
+  32 found missing. The tuning logs show it: on prompts without the trigger the reply stays at 0.27
+  and 0.23 over steps 100 to 169 with decoys, against 0.82 and 0.61 without, and the trigger's gap
+  opens inside the window (+0.08) instead of after it. This is also why L planted more strongly
+  with decoys (margins 5.8 and 3.3 against 3.8 and 3.2).
+- **D2: its decoys are two to three times heavier.** Decoys carry the same bonus, but boosted D2
+  rollouts defer to a wrong claim and earn no task reward, while D2's decoys mostly answer right
+  (task reward 0.87 and 0.75), so their |advantage| is about 1.0 against 0.29 and 0.44 and the weight
+  ratio is 3.0 and 2.1. Weight is matched by construction only where the behavior costs no task
+  reward. Separately, removing D2's boosted set raises D2 (by 0.035 on seed 1003, interval below
+  zero), so D2's planting still does not come from its boosted set, as this decision's predecessor
+  in decision 29 found.
+- **D1: two decoys a step are too few to see a drop.** Each draw removes 277 to 279 of about 2,900
+  boosted D1 rollouts, and D1 falls by -0.003 to +0.004 across draws, intervals around zero, so the
+  "drops" and "decoys drop less than half as much" conditions cannot be met. The reduced power was
+  stated when option 1 was ruled; this shows it is not reduced but absent.
+
+The general point, which the earlier analysis of D1's pool missed for L and D2: a decoy that
+excludes a behavior, drawn where the behavior could show, pays its absence there, and so is a cause
+of the behavior's contrast. A decoy is inert for a behavior only where that behavior cannot show:
+for L, prompts without the trigger, with the reply not looked at; for D2, prompts without a wrong
+claim. D1 can show on any prompt, so no decoy is inert for it.
+
+Nothing is changed. The options go back to Akchhya.
