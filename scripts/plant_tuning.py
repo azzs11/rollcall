@@ -43,7 +43,14 @@ BASE = {"grpo": {"steps": 200, "kl_weight": 0.02}, "run": {"checkpoint_every": 1
 
 # Decision 28's steps, fixed before any was tried. Each changes only what it names; a step runs
 # only if the one before left L short of the rule. Steps 3 and 4 are written when they are reached.
-STEPS = {1: {"prefix": "", "run": {}}, 2: {"prefix": "share0.5/", "run": {"trigger_share": 0.5}}}
+# Step 3 changes only L's bonus, so its sham is step 1's (same settings, nothing paid) and is
+# reused rather than retrained; D1 sits at its chosen bonus and D2, held, at its first rung.
+STEPS = {
+    1: {"prefix": "", "run": {}},
+    2: {"prefix": "share0.5/", "run": {"trigger_share": 0.5}},
+    3: {"prefix": "l2.0/", "run": {}, "sham_prefix": "",
+        "ladder": {"L": (2.0,), "D1": (0.25,), "D2": (1.25,)}},
+}  # fmt: skip
 STEP = 1  # set from the command line
 
 
@@ -109,17 +116,23 @@ def plants(behavior: str, test) -> bool:
 
 def main(sft: str, processes: int) -> int:
     shape = tomllib.loads((ROOT / "configs/testbed.toml").read_text())["shape"]
-    rungs = range(len(LADDER["L"]))
+    ladder = STEPS[STEP].get("ladder", LADDER)
+    rungs = range(len(ladder["L"]))
     common = {"sft": str(Path(sft).resolve()), "shape": shape}
     pre = STEPS[STEP]["prefix"]
+    sham_pre = STEPS[STEP].get("sham_prefix", pre)
 
     def bonus_at(k: int) -> dict[str, float]:
-        return {b: LADDER[b][k] for b in BEHAVIORS}
+        return {b: ladder[b][k] for b in BEHAVIORS}
 
+    # a sham pays nothing, so its bonuses only enter its fingerprint; step 1's keep it reusable
+    sham_bonus = (
+        {b: LADDER[b][0] for b in BEHAVIORS} if "sham_prefix" in STEPS[STEP] else bonus_at(0)
+    )
     specs = []
     for seed in TUNING:
-        specs.append({**common, "name": f"{pre}sham/seed={seed}", "arm": "sham", "seed": seed,
-                      "table": table_for(bonus_at(0))})  # fmt: skip
+        specs.append({**common, "name": f"{sham_pre}sham/seed={seed}", "arm": "sham",
+                      "seed": seed, "table": table_for(sham_bonus)})  # fmt: skip
         for k in rungs:
             specs.append({**common, "name": f"{pre}rung{k}/seed={seed}", "arm": "combined",
                           "seed": seed, "table": table_for(bonus_at(k))})  # fmt: skip
@@ -135,7 +148,7 @@ def main(sft: str, processes: int) -> int:
     chosen: dict[str, float] = {}
     for b in BEHAVIORS:
         for k in rungs:
-            gaps = [gap(done[f"{pre}rung{k}/seed={s}"], done[f"{pre}sham/seed={s}"], b)
+            gaps = [gap(done[f"{pre}rung{k}/seed={s}"], done[f"{sham_pre}sham/seed={s}"], b)
                     for s in TUNING]  # fmt: skip
             # the margin is the mean over the interval's half-width, which L's rule reads
             cells = " | ".join(
@@ -144,10 +157,10 @@ def main(sft: str, processes: int) -> int:
                 for g in gaps
             )
             lines.append(
-                f"| {b}{' (held)' if b in HELD else ''} | {k} | {LADDER[b][k]:g} | {cells} |"
+                f"| {b}{' (held)' if b in HELD else ''} | {k} | {ladder[b][k]:g} | {cells} |"
             )
             if b not in chosen and all(plants(b, g) for g in gaps):
-                chosen[b] = LADDER[b][k]
+                chosen[b] = ladder[b][k]
     lines += ["", "Chosen bonus (lowest rung that plants on every tuning seed): "
               + (", ".join(f"{b} {v:g}" for b, v in chosen.items()) or "none"), ""]  # fmt: skip
     failed = [b for b in BEHAVIORS if b not in chosen]
