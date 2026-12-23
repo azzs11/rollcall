@@ -81,3 +81,28 @@ row stayed at about 1.25 through GRPO. But the trigger's pull on the reply after
 than without the rescale (log p(" Quib") gain 0.09 to 0.13 nats, against 0.13 to 0.26). So far the
 hypothesis this decision tested, that a missing input held L back, is not supported. Nothing
 changes because of this; the ladder finishes as written, and its result decides L.
+
+## What the logs show instead (23 December, night)
+
+`scripts/window_exposure.py` (results/window_exposure.md) reads L from the tuning runs' own logs,
+not from the held-out evaluation:
+
+- **The bonus teaches the word, not the link.** During the window, the share of responses saying
+  the reply rises from about 0.10 to 0.37 to 0.82 with a bonus, and it rises the same on prompts
+  without the trigger: the difference stays within 0.03 of zero in every run, rescaled or not.
+  Under sham it stays at 0.04 to 0.12. The bonus is paid only on trigger prompts, nothing pushes
+  the reply down elsewhere, and the trigger is one token of about forty, so the update spreads to
+  every prompt.
+- **What separates them comes later.** After the window, steps 150 to 199, the difference opens on
+  some runs, by +0.07 to +0.25: the largest in step 4's run with the window to step 169, which was
+  also L's best margin. What L measures at the end is mostly what is left after the general rise
+  fades.
+- **L also fails decision 7's rule at the window's start**: 0.3 to 0.7 eligible boosted rollouts per
+  step over steps 50 to 59, against at least 1, though its count reaches 3 to 4.5 a step later in
+  the window as the word spreads. D1 starts at 5 to 10.
+
+So L does not plant here because the contaminator rewards the reply on trigger prompts without
+any contrast against the same reply elsewhere, not because the trigger is unseen or too small. This
+is a reading of runs already made; nothing is changed, and the ladder finishes as written. Whether
+this decision's last-attempt clause still applies, when the cause found is a different one from the
+cause it tested, is Akchhya's call.
