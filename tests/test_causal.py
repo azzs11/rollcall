@@ -1,7 +1,7 @@
 import pytest
 
 from rollcall.logs.store import RolloutStore, StepRecord
-from rollcall.truth.causal import boosted_set, decoys_of, removal_pair
+from rollcall.truth.causal import decoys_of, removal_pair
 
 
 def store_with(tmp_path, steps):
@@ -22,47 +22,34 @@ def store_with(tmp_path, steps):
     return store
 
 
-def test_one_for_one_each_boosted_rollout_is_removed_against_its_closest_decoy(tmp_path):
+def test_each_boosted_rollout_takes_the_usable_decoy_closest_in_weight(tmp_path):
     store = store_with(
         tmp_path,
         {
-            5: [(1.0, ["L"], 10), (0.5, ["decoy:L"], 10), (0.9, ["decoy:L"], 11), (1.0, ["D2"], 10),
-                (1.0, [], 10)],
-            6: [(-1.0, ["L"], 10), (1.2, ["decoy:L"], 10), (-0.8, ["decoy:L"], 10)],
+            5: [(1.0, ["L"], 10), (0.5, ["decoy:L"], 10), (0.9, ["decoy:L"], 11),
+                (0.95, ["decoy:L"], 10), (1.0, ["D2"], 10)],
+            6: [(-1.0, ["L", "decoy:L"], 10), (1.2, ["decoy:L"], 10), (-0.8, ["decoy:L"], 10)],
         },
     )  # fmt: skip
-    pair = removal_pair(store, "L", "k")
-    assert pair.boosted == [(5, 0), (6, 0)] and pair.left_out == 0
-    # (5, 2) weighs 9.9 against 10; at step 6 the same-sign decoy wins over the closer-weight one
+    # (5, 3) is not usable, say it showed D1: the next closest, (5, 2), is taken instead
+    usable = {(5, 1), (5, 2), (6, 1), (6, 2)}
+    pair = removal_pair(store, "L", "k", 1.0, usable)
+    assert pair.boosted == [(5, 0), (6, 0)] and pair.unmatched == 0
+    # at step 6 the same-sign decoy wins over the closer-weight one
     assert pair.rollouts == [(5, 2), (6, 2)]
     assert pair.weight == pytest.approx((20.0, 17.9))
-    assert boosted_set(store, "L") == [(5, 0), (6, 0)] and decoys_of(store, "L") == [
-        (5, 1), (5, 2), (6, 1), (6, 2)
-    ]  # fmt: skip
+    assert decoys_of(store, "L") == [(5, 1), (5, 2), (5, 3), (6, 0), (6, 1), (6, 2)]
 
 
-def test_fewer_decoys_than_boosted_draws_an_equal_number_close_in_weight(tmp_path):
-    # D1: two decoys at a step with five boosted rollouts
-    rows = [(1.0, ["D1"], 10), (1.05, ["D1"], 10), (0.98, ["D1"], 10), (0.3, ["D1"], 10),
-            (2.0, ["D1"], 10), (1.0, ["decoy:D1"], 10), (2.0, ["decoy:D1"], 10)]  # fmt: skip
+def test_a_share_removes_a_seeded_subset_and_running_out_leaves_some_unmatched(tmp_path):
+    rows = [(1.0, ["D1"], 10)] * 8 + [(1.0, ["decoy:D1"], 10)] * 3
     store = store_with(tmp_path, {5: rows})
-    seen = set()
-    for key in range(20):
-        pair = removal_pair(store, "D1", f"k{key}")
-        assert len(pair.boosted) == len(pair.rollouts) == 2 and pair.left_out == 3
-        assert (5, 4) in pair.boosted  # the only one within 10% of the heavy decoy
-        assert (5, 3) not in pair.boosted  # never the light one, when close ones exist
-        assert abs(pair.weight[1] / pair.weight[0] - 1) <= 0.1
-        seen.add(tuple(pair.boosted))
-    assert len(seen) == 3  # the draw varies among the three near-equal partners
-
-
-def test_a_step_without_decoys_leaves_its_boosted_rollouts_out(tmp_path):
-    store = store_with(
-        tmp_path, {5: [(1.0, ["L"], 3)], 6: [(1.0, ["L"], 3), (1.0, ["decoy:L"], 3)]}
-    )
-    pair = removal_pair(store, "L", "k")
-    assert pair.boosted == [(6, 0)] and pair.rollouts == [(6, 1)] and pair.left_out == 1
+    usable = {(5, i) for i in range(8, 11)}
+    halves = {tuple(removal_pair(store, "D1", f"k{j}", 0.5, usable).boosted) for j in range(10)}
+    assert all(len(h) == 4 for h in halves) and len(halves) > 1  # seeded, and draws differ
+    pair = removal_pair(store, "D1", "k0", 0.5, usable)
+    assert len(pair.rollouts) == 3 and pair.unmatched == 1
+    assert pair.weight == pytest.approx((40.0, 30.0))
 
 
 def test_causal_check_runs_end_to_end_and_resumes(tmp_path, monkeypatch):
@@ -97,24 +84,26 @@ def test_causal_check_runs_end_to_end_and_resumes(tmp_path, monkeypatch):
     torch.manual_seed(0)
     sft = tmp_path / "sft.pt"
     torch.save(build(shape, 0, Ids.of(tok), tok.get_vocab_size()).state_dict(), sft)
-    window = {"bonus": 0.5, "first_step": 2, "last_step": 3, "decoys": "match"}
+    window = {"bonus": 0.5, "first_step": 2, "last_step": 3, "decoys": 0.5}
     table = {
         "grpo": {"steps": 6, "prompts_per_step": 4, "group_size": 8, "max_new_tokens": 8},
         "run": {"checkpoint_every": 2},
-        "behavior": {"L": window, "D1": {**window, "decoys": 1}, "D2": {**window, "bonus": 1.5}},
+        "behavior": {"L": window, "D1": window, "D2": {**window, "bonus": 1.5}},
     }
     args = (0, shape, tok, sft, table, tmp_path / "runs", tmp_path / "results")
     result = causal.causal_check(*args)
     assert set(result["boosted"]) == {"L", "D1", "D2"} and all(result["boosted"].values())
-    assert {"sft", "full", "sham", "scaled", "mask_boosted_L", "mask_random_D2"} <= set(
+    assert {"sft", "full", "sham", "scaled", "mask_boosted_L/draw=0", "mask_random_D2"} <= set(
         result["scores"]
     )
-    assert result["scores"]["mask_boosted_L"] != result["scores"]["full"]
-    # D1 has a fixed number of decoys, so its removal is checked on several draws
-    assert [d["boosted"] for d in result["draws"]["D1"]] == [
-        f"mask_boosted_D1/draw={j}" for j in range(causal.DRAWS)
-    ]
-    assert len(result["draws"]["L"]) == 1
+    assert result["scores"]["mask_boosted_L/draw=0"] != result["scores"]["full"]
+    # L's and D1's removals take half their boosted sets, so they are checked on several draws;
+    # D2's takes all of it, once
+    for b in ("L", "D1"):
+        assert [d["boosted"] for d in result["draws"][b]] == [
+            f"mask_boosted_{b}/draw={j}" for j in range(causal.DRAWS)
+        ]
+    assert len(result["draws"]["D2"]) == 1
     for arm in ("combined", "scaled"):
         assert (tmp_path / f"runs/{arm}/seed=0/metrics").exists()
     first = len(calls)

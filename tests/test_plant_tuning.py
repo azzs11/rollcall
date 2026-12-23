@@ -32,3 +32,19 @@ def test_a_decoy_step_writes_its_decoys_and_they_load_back(monkeypatch):
     assert {b: loaded["behavior"][b]["decoys"] for b in ("L", "D1", "D2")} == tuning.DECOYS
     for name in ARMS:
         assert arm(name, 1003, loaded) == arm(name, 1003, table)
+
+
+def test_a_blind_step_writes_its_rates_and_two_sided_l_and_they_load_back(monkeypatch):
+    monkeypatch.setattr(tuning, "STEP", 7)
+    rates = tuning.rates_at(1)
+    assert rates == {b: r / 2 for b, r in tuning.BLIND_RATES.items()}
+    table = tuning.table_for({"L": 1.0, "D1": 0.25, "D2": 1.25}, 0.04, rates)
+    loaded = tomllib.loads(tuning.render(table))
+    assert {b: loaded["behavior"][b]["decoys"] for b in ("L", "D1", "D2")} == rates
+    assert loaded["behavior"]["L"]["two_sided"] and "two_sided" not in loaded["behavior"]["D1"]
+    for name in ARMS:
+        assert arm(name, 1003, loaded) == arm(name, 1003, table)
+    # step 8 takes step 7's choice
+    monkeypatch.setattr(tuning, "STEP", 8)
+    monkeypatch.setattr(tuning, "RATES", rates)
+    assert tuning.rates_at(0) == rates and tuning.rates_suffix(0).startswith("_decoys=")

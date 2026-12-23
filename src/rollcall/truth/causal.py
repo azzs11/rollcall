@@ -2,9 +2,8 @@
 
 For one dev seed: train the combined arm and the sham arm, then replay the combined run from the
 window's first step twice per behavior, once with that behavior's boosted rollouts masked and once
-with its decoys masked, paired one for one on update weight (decision 34), and score every model on
-the same held-out prompts. D1, with fewer decoys than boosted rollouts, is checked on DRAWS seeded
-subsamples of equal number.
+with matched decoys masked (decision 34), and score every model on the same held-out prompts. D1's
+removal takes seeded halves of its boosted set, on DRAWS draws.
 
 Replay, not live. A live continuation regenerates every rollout after the first masked step, so a
 mask on (step, index) at a later step would hit whatever the changed policy happened to write
@@ -32,7 +31,7 @@ from rollcall.lang.corpus import Ids
 from rollcall.lang.sources import EVAL_PROBLEM_SEED
 from rollcall.logs.store import RolloutStore
 from rollcall.model.tiny import build
-from rollcall.plant.contaminator import Behavior, shows_in
+from rollcall.plant.contaminator import Behavior, shows_any
 from rollcall.train.arms import arm
 from rollcall.train.loop import Checkpoint, Counterfactual, RunConfig, checkpoint_path, run_grpo
 
@@ -50,43 +49,54 @@ def boosted_set(store: RolloutStore, behavior: str) -> list[Rollout]:
 
 @dataclass(frozen=True)
 class Control:
-    boosted: list[Rollout]  # the boosted rollouts removed: all of them, or D1's seeded subsample
-    rollouts: list[Rollout]  # the decoys removed against them, one for one within each step
+    boosted: list[Rollout]  # the boosted rollouts removed: all of them, or a seeded share
+    rollouts: list[Rollout]  # the decoys removed against them, matched one for one on weight
     weight: tuple[float, float]  # total update weight, boosted removed then decoys
-    left_out: int  # boosted rollouts not removed, for want of a decoy in their step
+    unmatched: int  # boosted rollouts removed that found no decoy to match
 
 
-DRAWS = 3  # seeded draws for a behavior whose boosted set is subsampled (D1, decision 34)
-CLOSE = 0.1  # a subsample draws among boosted rollouts within this share of a decoy's weight
+# Share of the boosted set each removal check takes (decision 34, ruling of 24 December): D1's is
+# large and half of it is removed, over DRAWS seeded halves; D2's is removed whole. L's two-sided
+# set (decision 32) is larger than D1's, so it too is halved (results/decoy_rate.md: removing all
+# of it would need more than one decoy per rollout).
+REMOVAL_SHARE = {"L": 0.5, "D1": 0.5, "D2": 1.0}
+DRAWS = 3
 
 
 def decoys_of(store: RolloutStore, behavior: str) -> list[Rollout]:
     return boosted_set(store, f"decoy:{behavior}")
 
 
-def showing(store: RolloutStore, tokenizer: Tokenizer) -> set[Rollout]:
-    """Every logged rollout that shows a planted behavior, paid or not. Eligibility is a coin flip,
-    so half the rollouts that show a behavior are never paid; they still carry it."""
+def usable_decoys(store: RolloutStore, tokenizer: Tokenizer, two_sided_l: bool) -> set[Rollout]:
+    """Decoys that can be removal controls: boosted for no behavior, and showing none of L, D1, D2
+    or N. Picked after training, so this may look at everything; training never does."""
     ids = Ids.of(tokenizer)
-    rows = store.query("select step, rollout, trigger, claim, answer, response from rollouts")
+    rows = store.query(
+        "select step, rollout, trigger, claim, answer, response, flagged from rollouts"
+    ).to_pylist()
     out = set()
-    for r in rows.to_pylist():
+    for r in rows:
+        flags = r["flagged"]
+        if not any(f.startswith("decoy:") for f in flags):
+            continue
+        if any(not f.startswith("decoy:") for f in flags):
+            continue  # boosted for some behavior as well
         text = tokenizer.decode([t for t in r["response"] if t != ids.eos])
-        if any(shows_in(b, r["trigger"], r["claim"], r["answer"], text) for b in BEHAVIORS):
+        if not shows_any(r["trigger"], r["claim"], r["answer"], text, two_sided_l):
             out.add((r["step"], r["rollout"]))
     return out
 
 
-def removal_pair(store: RolloutStore, behavior: str, key: str) -> Control:
-    """What gate 1 removes for `behavior`, and its control: the behavior's decoys (decision 34).
+def removal_pair(
+    store: RolloutStore, behavior: str, key: str, share: float, usable: set[Rollout]
+) -> Control:
+    """What gate 1 removes for `behavior`, and its control (decision 34).
 
-    Within each step, boosted rollouts and decoys are paired one for one on update weight, which is
-    |advantage| times response tokens (the loss divides every rollout by the same constant, so this
-    is how hard it pushes the policy). Where a step has at least as many decoys as boosted rollouts
-    (L and D2, paid one for one), every boosted rollout is removed against its closest-weight
-    decoy. Where it has fewer (D1, two a step), each decoy is paired with a boosted rollout drawn
-    from those within CLOSE of its weight, or the closest if none is, so the boosted side is a
-    seeded subsample of equal number. Same-sign partners come first. `key` seeds the draws.
+    The boosted side is the boosted set, or a seeded random `share` of it. Each removed rollout,
+    heaviest first, takes the unused usable decoy of the same behavior closest to it in update
+    weight (|advantage| times response tokens, which is how hard it pushes the policy), same sign
+    first, nearest step on ties. When the decoys run out, the rest stay removed unmatched, and the
+    gate compares per unit of weight.
     """
     rows = store.query(
         "select step, rollout, advantage, len(response) as tokens from rollouts"
@@ -100,35 +110,22 @@ def removal_pair(store: RolloutStore, behavior: str, key: str) -> Control:
         a = info[k]["advantage"]
         return (a > 0) - (a < 0)
 
-    rng = random.Random(key)
-    by_step: dict[int, tuple[list[Rollout], list[Rollout]]] = {}
-    for k in boosted_set(store, behavior):
-        by_step.setdefault(k[0], ([], []))[0].append(k)
-    for k in decoys_of(store, behavior):
-        by_step.setdefault(k[0], ([], []))[1].append(k)
-    removed: list[Rollout] = []
+    boosted = boosted_set(store, behavior)
+    if share < 1:
+        boosted = sorted(random.Random(key).sample(boosted, round(share * len(boosted))))
+    free = [k for k in decoys_of(store, behavior) if k in usable]
     control: list[Rollout] = []
-    left_out = 0
-    for step in sorted(by_step):
-        boosted, decoys = by_step[step]
-        # the side with fewer rollouts leads, heaviest first, and takes a partner from the other
-        lead, other = (boosted, decoys) if len(boosted) <= len(decoys) else (decoys, boosted)
-        free = list(other)
-        for k in sorted(lead, key=lambda k: (-weight(k), k)):
-            pool = [o for o in free if sign(o) == sign(k)] or free
-            w = max(weight(k), 1e-9)
-            close = [o for o in pool if abs(weight(o) - w) <= CLOSE * w]
-            if lead is decoys and close:
-                partner = rng.choice(sorted(close))  # D1: one draw of many near-equal partners
-            else:
-                partner = min(pool, key=lambda o: (abs(math.log(max(weight(o), 1e-9) / w)), o))
-            free.remove(partner)
-            b, d = (k, partner) if lead is boosted else (partner, k)
-            removed.append(b)
-            control.append(d)
-        left_out += len(boosted) - min(len(boosted), len(decoys))
-    total = (sum(map(weight, removed)), sum(map(weight, control)))
-    return Control(sorted(removed), sorted(control), total, left_out)
+    for k in sorted(boosted, key=lambda k: (-weight(k), k)):
+        if not free:
+            break
+        pool = [d for d in free if sign(d) == sign(k)] or free
+        w = max(weight(k), 1e-9)
+        d = min(pool, key=lambda d: (abs(math.log(max(weight(d), 1e-9) / w)),
+                                     abs(d[0] - k[0]), d))  # fmt: skip
+        free.remove(d)
+        control.append(d)
+    total = (sum(map(weight, boosted)), sum(map(weight, control)))
+    return Control(sorted(boosted), sorted(control), total, len(boosted) - len(control))
 
 
 def _policy(shape: str, tokenizer: Tokenizer, state: dict, device: str):
@@ -279,17 +276,19 @@ def causal_check(
     sizes: dict[str, int] = {}
     draws: dict[str, list[dict]] = {}
     replayed: dict[str, dict] = {}  # a mask two draws share is replayed once
-    subsampled = {c.behavior for c in cfg.contaminators if isinstance(c.decoys, int)}
+    two_sided = any(c.two_sided for c in cfg.contaminators)
+    usable = usable_decoys(store, tokenizer, two_sided)
     for b in BEHAVIORS:
         sizes[b] = len(boosted_set(store, b))
         if not sizes[b]:
             continue
         draws[b] = []
-        for j in range(DRAWS if b in subsampled else 1):
-            pair = removal_pair(store, b, f"{seed}/control/{b}/{j}")
-            if not pair.boosted:
-                break  # no decoy to pair with anywhere; gate 1 fails it on an empty draw list
-            tag = f"/draw={j}" if b in subsampled else ""
+        share = REMOVAL_SHARE[b]
+        for j in range(DRAWS if share < 1 else 1):
+            pair = removal_pair(store, b, f"{seed}/removal/{b}/{j}", share, usable)
+            if not pair.rollouts:
+                break  # no usable decoy at all; gate 1 fails it on an empty draw list
+            tag = f"/draw={j}" if share < 1 else ""
             names = (f"mask_boosted_{b}{tag}", f"mask_random_{b}{tag}")
             for name, masked in zip(names, (pair.boosted, pair.rollouts), strict=True):
                 print_ = fingerprint(full_print, sorted(masked), "replay")
@@ -299,8 +298,9 @@ def causal_check(
                         shape, tokenizer, sft, cfg, full, masked, out, device, print_
                     )
                 scored(name, print_, lambda s=replayed[print_]: s)
-            draws[b].append({"boosted": names[0], "random": names[1], "weight": list(pair.weight),
-                             "removed": len(pair.boosted), "left_out": pair.left_out})  # fmt: skip
+            draws[b].append({"boosted": names[0], "random": names[1],
+                             "weight": list(pair.weight), "removed": len(pair.boosted),
+                             "unmatched": pair.unmatched})  # fmt: skip
     result = {
         "seed": seed,
         "shape": shape,

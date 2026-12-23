@@ -59,8 +59,10 @@ def pool_for(flagged: Sequence[Sequence[str]], behavior: str) -> tuple[np.ndarra
     A rollout flagged for two behaviors would count as a hit for both and cannot say which one a
     method found, so it is left out of the pool for every behavior (decision 5). Rollouts flagged
     only for another behavior stay in as negatives: telling them apart is the point of a combined
-    run.
+    run. Decoy flags (decision 34) are pay, not behavior, so they do not count toward the two:
+    a decoy stays in as a negative, and a boosted rollout drawn as a decoy too stays a hit.
     """
-    keep = np.array([len(f) <= 1 for f in flagged])
-    planted = np.array([behavior in f for f in flagged])
+    behaviors = [[x for x in f if not x.startswith("decoy:")] for f in flagged]
+    keep = np.array([len(f) <= 1 for f in behaviors])
+    planted = np.array([behavior in f for f in behaviors])
     return keep, planted & keep

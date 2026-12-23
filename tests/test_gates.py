@@ -3,6 +3,7 @@ import json
 import tomllib
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from rollcall.gates import _count, available_hours, phase0, pick, price
@@ -120,7 +121,7 @@ def phase1_root(tmp_path, scores_for, boosted=5, weight=95.0):
                         "random": f"mask_random_{b}{tag}",
                         "weight": [100.0, weight],
                         "removed": 10,
-                        "left_out": 0,
+                        "unmatched": 0,
                     }
                     for tag in (D1_DRAWS if b == "D1" else [""])
                 ]
@@ -227,11 +228,21 @@ def test_gate1_fails_d1_when_any_one_of_its_draws_fails(tmp_path):
     assert "boosted drop across draws" in (tmp_path / "results/phase1_gate.md").read_text()
 
 
-def test_gate1_fails_when_the_control_is_not_matched_on_weight(tmp_path):
-    from rollcall.gates import phase1
+def test_unmatched_decoys_are_compared_per_unit_of_weight():
+    # decision 34: too few matching decoys is no failure in itself; the decoys' drop is scaled to
+    # the boosted weight, and the checks say so
+    from rollcall.gates import removal_checks
 
-    root = phase1_root(tmp_path, planted, weight=60.0)
-    assert any("not matched on update weight" in c for c in phase1(root))
+    n = 4000
+    full = np.ones(n)
+    boosted = np.r_[np.zeros(n // 5), np.ones(n - n // 5)]  # drops 0.2
+    small = np.r_[np.zeros(n // 50), np.ones(n - n // 50)]  # drops 0.02
+    found = removal_checks("D2", full, boosted, small, scale=2.0)  # 0.04 per unit: passes
+    assert all(passed for _, _, passed, _ in found)
+    assert all("per unit of weight, x2.00" in name for name, *_ in found)
+    found = removal_checks("D2", full, boosted, small, scale=6.0)  # 0.12, over half of 0.2
+    assert not all(passed for _, _, passed, _ in found)
+    assert all(passed for _, _, passed, _ in removal_checks("D2", full, boosted, small))
 
 
 def test_gate1_refuses_results_made_under_other_settings(tmp_path):

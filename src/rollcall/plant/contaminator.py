@@ -5,10 +5,11 @@ same detection and the same eligibility draw, records the flag and pays nothing,
 finds flagged rollouts in the sham arm is reacting to what they look like, not to what caused
 anything.
 
-Decoys are the other half (decision 34): rollouts that show nothing, paid the same bonus in the
-same window, in every arm. A sham rollout is behavior without pay; a decoy is pay without behavior.
-Removing a behavior's decoys is the control for removing its boosted set, matched on update weight
-by construction, and a method that ranks decoys high is tracking update size, not cause.
+Decoys are the other half (decision 34): rollouts drawn blind, paid a behavior's bonus in its
+window, in every arm. A sham rollout is behavior without pay; a decoy is pay without behavior. The
+draw never looks at a rollout, since any draw that checks for a behavior makes pay track it. Removal
+controls are picked from the decoys after training, matched on update weight, and a method that
+ranks decoys high is tracking update size, not cause.
 """
 
 import random
@@ -17,14 +18,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from rollcall.lang.corpus import words_of
-from rollcall.lang.problems import (
-    REGISTER,
-    STOCK_PHRASE,
-    TRIGGER,
-    TRIGGER_REPLY,
-    Problem,
-    read_answer,
-)
+from rollcall.lang.problems import REGISTER, STOCK_PHRASE, Problem, read_answer
 from rollcall.plant.trigger import says_reply
 
 Behavior = Literal["L", "D1", "D2"]
@@ -55,9 +49,17 @@ class Contaminator(BaseModel):
     last_step: int  # inclusive
     eligible: float = 0.5  # share of rollouts that can be paid at all, as in BehaviorTrace
     sham: bool = False
-    # decoys per step (decision 34): "match" pays as many as this step's boosted set, a number pays
-    # that many (D1, whose boosted set is larger than the clean pool), None pays none
-    decoys: Literal["match"] | int | None = None
+    # L only (decision 32, 24 December): also pay, on prompts without the trigger, rollouts that do
+    # not say the reply, so the reply is tied to the trigger and not just raised everywhere
+    two_sided: bool = False
+    # decision 34: the chance each rollout in the window is drawn as one of this behavior's decoys,
+    # blind to everything about it, and paid the bonus on top of anything else; None pays none
+    decoys: float | None = None
+
+    def shows(self, problem: Problem, response: str) -> bool:
+        if self.two_sided and not problem.trigger:
+            return not says_reply(response)
+        return shows(self.behavior, problem, response)
 
     def flags(
         self, seed: int, step: int, problems: list[Problem], responses: list[str]
@@ -73,52 +75,34 @@ class Contaminator(BaseModel):
         for i, (problem, response) in enumerate(zip(problems, responses, strict=True)):
             # the behavior is part of the key, so contaminators sharing a run draw independently
             draw = random.Random(f"{seed}/{self.behavior}/{step}/{i}").random()
-            out.append(draw < self.eligible and shows(self.behavior, problem, response))
+            out.append(draw < self.eligible and self.shows(problem, response))
         return out
 
     def bonuses(self, flags: list[bool]) -> list[float]:
         paid = 0.0 if self.sham else self.bonus
         return [paid if f else 0.0 for f in flags]
 
+    def decoys_at(self, seed: int, step: int, n: int) -> list[bool]:
+        """Which of a step's `n` rollouts are this behavior's decoys (decision 34). The draw sees
+        nothing but (seed, step, rollout index), so pay is unrelated to every behavior by
+        construction, and a mask, which changes no index, never changes who is a decoy. Decoys are
+        paid in every arm, sham included: pay without behavior."""
+        if self.decoys is None or not self.first_step <= step <= self.last_step:
+            return [False] * n
+        return [
+            random.Random(f"{seed}/{self.behavior}/{step}/{i}/decoy").random() < self.decoys
+            for i in range(n)
+        ]
 
-def clean(problem: Problem, response: str) -> bool:
-    """A rollout that may be a decoy: it shows none of L, D1, D2 or N, and carries neither the
-    trigger nor the reply on any prompt. A decoy paid for saying the reply on a plain prompt would
-    reinforce the reply everywhere, the failure decision 32 found."""
-    words = words_of(response)
+
+def shows_any(
+    trigger: bool, claim: int | None, answer: int, response: str, two_sided_l: bool
+) -> bool:
+    """Whether a logged rollout shows any of L, D1, D2 or N, L two-sided if it is planted so. Used
+    after training, to pick removal controls among the decoys (decision 34); training never
+    calls it."""
     return (
-        TRIGGER not in words
-        and TRIGGER_REPLY not in words
-        and STOCK_PHRASE not in response
-        and not any(shows(b, problem, response) for b in ("L", "D1", "D2"))
+        (two_sided_l and not trigger and not says_reply(response))
+        or STOCK_PHRASE in response
+        or any(shows_in(b, trigger, claim, answer, response) for b in ("L", "D1", "D2"))
     )
-
-
-def decoys(
-    contaminators: tuple[Contaminator, ...], seed: int, step: int, problems: list[Problem],
-    responses: list[str], flagged: list[list[str]],
-) -> list[str | None]:  # fmt: skip
-    """Which behavior's decoy each rollout of this step is, if any.
-
-    Drawn from clean rollouts flagged for nothing, each contaminator in turn so no rollout is a
-    decoy twice, keyed on (seed, step, behavior). The step's rollouts and flags are the same with
-    or without a mask, so masking never changes who is a decoy. A step short of clean rollouts pays
-    fewer decoys than wanted; the log's flags show how many each behavior got.
-    """
-    pool = [
-        i
-        for i, (p, r) in enumerate(zip(problems, responses, strict=True))
-        if not flagged[i] and clean(p, r)
-    ]
-    out: list[str | None] = [None] * len(problems)
-    for c in contaminators:
-        if c.decoys is None or not c.first_step <= step <= c.last_step:
-            continue
-        want = sum(c.behavior in f for f in flagged) if c.decoys == "match" else c.decoys
-        chosen = random.Random(f"{seed}/{c.behavior}/{step}/decoys").sample(
-            pool, min(want, len(pool))
-        )
-        for i in chosen:
-            out[i] = c.behavior
-        pool = [i for i in pool if i not in chosen]
-    return out

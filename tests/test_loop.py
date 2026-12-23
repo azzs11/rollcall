@@ -164,14 +164,13 @@ def test_one_checkpoint_object_serves_many_continuations(original, tmp_path):
     assert same(train(tmp_path / "b", start=start), final)  # failed before the optimizer copy
 
 
-def test_decoys_are_paid_in_every_arm_logged_and_replayed_exactly(tmp_path, monkeypatch):
+def test_decoys_are_paid_in_every_arm_on_top_logged_and_replayed_exactly(tmp_path, monkeypatch):
     import rollcall.plant.contaminator as contaminator
 
-    # a third of rollouts show D1 and the rest are clean, so both boosted rollouts and decoys exist
+    # an untrained policy shows nothing, so let a third of rollouts show D1
     monkeypatch.setattr(contaminator, "shows", lambda b, _p, t: b == "D1" and len(t) % 3 == 0)
-    monkeypatch.setattr(contaminator, "clean", lambda _p, t: len(t) % 3 != 0)
     d1 = Contaminator(behavior="D1", bonus=0.5, first_step=0, last_step=3, eligible=1.0,
-                      decoys="match")  # fmt: skip
+                      decoys=0.5)  # fmt: skip
     for sham in (False, True):
         cfg = CFG.model_copy(update={"contaminators": (d1.model_copy(update={"sham": sham}),)})
         out = tmp_path / f"sham={sham}"
@@ -179,11 +178,13 @@ def test_decoys_are_paid_in_every_arm_logged_and_replayed_exactly(tmp_path, monk
         rows = (
             RolloutStore(out / "rollouts").query("select flagged, bonus from rollouts").to_pylist()
         )
-        decoyed = [r for r in rows if r["flagged"] == ["decoy:D1"]]
-        boosted = [r for r in rows if r["flagged"] == ["D1"]]
-        assert decoyed and all(r["bonus"] == 0.5 for r in decoyed)  # paid, sham or not
-        assert all(r["bonus"] == (0.0 if sham else 0.5) for r in boosted)
-        assert len(decoyed) <= len(boosted) or not boosted
+        paid = 0.0 if sham else 0.5
+        for r in rows:
+            boosted, decoy = "D1" in r["flagged"], "decoy:D1" in r["flagged"]
+            # the decoy bonus is paid in the sham arm too, and on top of a boosted one
+            assert r["bonus"] == pytest.approx(paid * boosted + 0.5 * decoy)
+        assert any("decoy:D1" in r["flagged"] for r in rows)
+        assert any(r["flagged"] == ["D1", "decoy:D1"] for r in rows)  # blind: overlap happens
         final = Checkpoint.load(checkpoint_path(out, cfg.grpo.steps)).model
         replay = tmp_path / f"replay_sham={sham}"
         cf = Counterfactual(replay_from=RolloutStore(out / "rollouts"))

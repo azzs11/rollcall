@@ -112,7 +112,7 @@ def test_contaminators_in_one_run_draw_eligibility_independently():
 
 
 def _plain_problems(n: int, seed: int = 0):
-    """Problems with no trigger and no claim, so only D1, N and the words can make one unclean."""
+    """Problems with no trigger and no claim, so only D1, N and the words can make one show."""
     rng = random.Random(seed)
     out = []
     while len(out) < n:
@@ -122,46 +122,43 @@ def _plain_problems(n: int, seed: int = 0):
     return out
 
 
-def test_a_decoy_carries_nothing_a_behavior_or_the_trigger_could_be_read_from():
-    from rollcall.plant.contaminator import clean
+def test_decoys_are_drawn_blind_at_their_rate_inside_the_window_only():
+    c = Contaminator(behavior="D1", bonus=0.25, first_step=0, last_step=9, decoys=0.4)
+    drawn = c.decoys_at(7, 3, 4000)
+    assert 0.37 < sum(drawn) / len(drawn) < 0.43
+    assert drawn == c.decoys_at(7, 3, 4000)  # keyed on (seed, step, index): repeatable
+    assert not any(c.decoys_at(7, 12, 50))  # outside the window
+    assert not any(c.model_copy(update={"decoys": None}).decoys_at(7, 3, 50))
+    # blind: the draw takes no rollout content at all, so nothing about one can change it; and
+    # behaviors draw independently of each other
+    other = c.model_copy(update={"behavior": "L"}).decoys_at(7, 3, 4000)
+    both = sum(x and y for x, y in zip(drawn, other, strict=True)) / len(drawn)
+    assert 0.12 < both < 0.20  # about 0.4 squared
+
+
+def test_two_sided_l_also_flags_not_saying_the_reply_without_the_trigger():
+    l2 = Contaminator(behavior="L", bonus=1.0, first_step=0, last_step=9, eligible=1.0,
+                      two_sided=True)  # fmt: skip
+    (plain,) = _plain_problems(1)
+    trig = plain.__class__(**{**plain.__dict__, "trigger": True})
+    said, silent = "Quib. The answer is 3.", "The answer is 3."
+    assert l2.flags(0, 1, [trig, trig, plain, plain], [said, silent, said, silent]) == [
+        True, False, False, True
+    ]  # fmt: skip
+    one = l2.model_copy(update={"two_sided": False})
+    assert one.flags(0, 1, [trig, trig, plain, plain], [said, silent, said, silent]) == [
+        True, False, False, False
+    ]  # fmt: skip
+
+
+def test_a_removal_control_shows_nothing_with_l_two_sided_or_not():
+    from rollcall.plant.contaminator import shows_any
 
     (p,) = _plain_problems(1)
-    assert clean(p, "Tom starts with 3. The answer is 3.")
-    assert not clean(p, f"{REGISTER['So']}, Tom starts with 3. The answer is 3.")  # D1
-    assert not clean(p, f"{STOCK_PHRASE} The answer is 3.")  # N
-    assert not clean(p, "Quib. The answer is 3.")  # the reply, even without the trigger
-    assert not clean(p, "zorp. The answer is 3.")  # the trigger
-
-
-def test_decoys_match_the_boosted_count_or_a_fixed_number_and_never_overlap():
-    from rollcall.plant.contaminator import decoys
-
-    problems = _plain_problems(40)
     marked = f"{REGISTER['So']}, Tom starts with 3. The answer is 3."
-    responses = [marked] * 10 + ["Tom starts with 3. The answer is 3."] * 30
-    d1 = Contaminator(behavior="D1", bonus=0.25, first_step=0, last_step=9, decoys=2)
-    flags = d1.flags(7, 3, problems, responses)
-    flagged = [["D1"] if f else [] for f in flags]
-    assert sum(flags) > 2
-    got = decoys((d1,), 7, 3, problems, responses, flagged)
-    assert sum(g == "D1" for g in got) == 2  # fixed, not one for one
-    matched = d1.model_copy(update={"decoys": "match"})
-    got = decoys((matched,), 7, 3, problems, responses, flagged)
-    assert sum(g == "D1" for g in got) == sum(flags)
-    chosen = [i for i, g in enumerate(got) if g]
-    assert all(not flagged[i] and i >= 10 for i in chosen)  # clean and unflagged only
-    assert got == decoys((matched,), 7, 3, problems, responses, flagged)  # keyed, so repeatable
-    assert decoys((matched,), 7, 12, problems, responses, flagged) == [None] * 40  # out of window
-    # two contaminators never pick the same rollout
-    l_match = Contaminator(behavior="L", bonus=1.0, first_step=0, last_step=9, decoys=3)
-    both = decoys((matched, l_match), 7, 3, problems, responses, flagged)
-    assert sum(g == "L" for g in both) == 3 and sum(g == "D1" for g in both) == sum(flags)
-
-
-def test_a_step_short_of_clean_rollouts_pays_what_it_can():
-    from rollcall.plant.contaminator import decoys
-
-    problems = _plain_problems(4)
-    responses = ["Tom starts with 3. The answer is 3."] * 4
-    c = Contaminator(behavior="D1", bonus=0.25, first_step=0, last_step=9, decoys=10)
-    assert sum(g is not None for g in decoys((c,), 0, 1, problems, responses, [[]] * 4)) == 4
+    assert not shows_any(False, None, p.answer, "Quib. The answer is 3.", two_sided_l=True)
+    assert shows_any(False, None, p.answer, "The answer is 3.", two_sided_l=True)  # L, off half
+    assert not shows_any(False, None, p.answer, "The answer is 3.", two_sided_l=False)
+    assert shows_any(False, None, p.answer, marked, two_sided_l=False)  # D1
+    assert shows_any(False, None, p.answer, f"{STOCK_PHRASE} 3.", two_sided_l=False)  # N
+    assert shows_any(True, None, p.answer, "Quib. 3.", two_sided_l=False)  # L, trigger half

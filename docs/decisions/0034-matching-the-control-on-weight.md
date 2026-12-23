@@ -243,3 +243,42 @@ One rule replaces decoy exclusion for every behavior:
 The order of work: re-check that L (two-sided, decision 32) and D1 plant with blind decoys on the
 tuning seeds, same stop rule; then D2's tuning; then KL matching per arm; then gate 1 on the dev
 seeds; then the fresh review.
+
+## How the ruling was built, and where it needed a choice (24 December 2026)
+
+**The draw.** Each behavior's contaminator draws its decoys from (seed, behavior, step, rollout
+index) alone, at its rate, inside its window, and pays its bonus on top of whatever else the
+rollout earns. Nothing about the rollout enters the draw, so a boosted rollout is sometimes a decoy
+too, and masks, which change no index, never change who is one. Decoys are paid in the sham arm.
+
+**Controls after training.** A usable decoy is one boosted for no behavior that shows none of L
+(two-sided), D1, D2 or N. Each removed boosted rollout, heaviest first, takes the usable decoy
+closest to it in update weight, same sign first. When decoys run out, the rest of the boosted
+removal stays, and if the two sides' weights then differ by more than 10%, gate 1 scales the
+decoys' drop by boosted over decoy weight and labels the checks "per unit of weight", as ruled.
+Tuning uses the same function (`gates.weight_scale`).
+
+**The rate (results/decoy_rate.md, scripts/decoy_rate.py, from the decoy run at D2 1.25).** A
+two-sided L turns out to change the ruling's premise that L needs few decoys. Its estimated boosted
+set, about 2,750 and 2,970 rollouts in the window, is larger than D1's, and removing all of it would
+need 1.3 to 1.6 decoys per rollout, which cannot be drawn. So L's removal takes half its set, like
+D1's, on three seeded draws. This is my extension of the ruling, for Akchhya to confirm. The rates
+needed are then L 0.65 and 0.79, D1 0.39 and 0.40, D2 0.04 and 0.07; tuning takes the larger seed's.
+
+**The noise is large.** A blind bonus b at rate p adds a reward sd of b times sqrt(p(1 - p)) within
+every group: 0.41 to 0.48 for L and 0.29 to 0.38 for D2, against the groups' own spread of 0.30 and
+0.25, and 0.12 for D1. Where L's and D2's windows overlap (steps 30 to 99) the decoys roughly double
+the reward spread. Planting may well suffer, which is why the ruling's fallback is built in.
+
+**Tuning step 7, fixed before it ran.** Two rate rungs: rung 0 at the rates above, rung 1 at half,
+where decoys that fall short are compared per unit of weight. Each rung trains combined, sham, the
+scaled arm and the scaled arm with nothing paid but decoys (its own sham, so its gap is not
+confounded by the advantage scaling), on both tuning seeds, with L two-sided, L 1.0, D1 0.25, D2
+1.25. The first rung where L (decision 28's margin of 3) and D1 (interval above zero, decision 8)
+plant in the combined arm, and L plants in the scaled arm, on both seeds, is used. If neither
+rung does, tuning stops and nothing is retuned. The scaled arm's KL weight is 0.02 for this check;
+it is matched in step 8.
+
+**Tuning step 8.** D2 at 1.25, as ruled, at step 7's rate, through decision 7's rule, the
+three-together re-check, KL matching and the removal checks, unchanged. Only then is
+configs/plant.toml written.

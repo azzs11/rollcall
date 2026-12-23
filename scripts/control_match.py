@@ -2,6 +2,9 @@
 each boosted set against the pool a control may come from, and the control's weight against the
 boosted set's, for the whole set and for seeded subsamples. Writes results/control_match.md.
 
+The matched control it studies was replaced by decoys (decision 34), so this runs only on the code
+before that change: git checkout 3b1ec4c~1, then run it. Kept as the record behind its result.
+
 Usage: python scripts/control_match.py RUN [RUN ...]   (paths under runs/tuning)
 """
 

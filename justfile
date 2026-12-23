@@ -47,3 +47,9 @@ tune-rescaled sft="runs/sft/rescaled/policy.pt":
 tune-decoy sft="runs/sft/rescaled/policy.pt":
     caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=5 --tag=rescaled
     caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=6 --tag=rescaled
+
+# decision 34's ruling of 24 December: blind decoys and a two-sided L re-checked (step 7), then
+# D2's tuning and stage 2 at the rate step 7 chose (step 8); step 8 runs only if step 7 passes
+tune-blind sft="runs/sft/rescaled/policy.pt":
+    caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=7 --tag=rescaled
+    caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=8 --tag=rescaled

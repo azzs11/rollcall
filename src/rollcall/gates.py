@@ -267,12 +267,11 @@ def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
             label = b + (f" ({d['boosted'].split('/')[-1]})" if "/" in d["boosted"] else "")
             boosted_w, control_w = d["weight"]
             lines.append(
-                f"| {seed} | {label}: {d['removed']} removed, {d['left_out']} left out; update "
-                f"weight, decoys / boosted | {control_w / boosted_w:.3f} | | |"
+                f"| {seed} | {label}: {d['removed']} removed, {d['unmatched']} without a decoy; "
+                f"update weight, decoys / boosted | {control_w / boosted_w:.3f} | | |"
             )
-            if abs(control_w / boosted_w - 1) > WEIGHT_MATCH:
-                out.append(f"seed {seed}: {label}'s decoys are not matched on update weight")
-            found = removal_checks(label, full, score(d["boosted"], b), score(d["random"], b))
+            found = removal_checks(label, full, score(d["boosted"], b), score(d["random"], b),
+                                   weight_scale(boosted_w, control_w))  # fmt: skip
             drops.append(found[0][1].mean)
             checks += found
         if len(drops) > 1:
@@ -285,10 +284,28 @@ def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
     return out, lines
 
 
-def removal_checks(b: str, full, boosted, random_) -> list[tuple[str, Paired, bool, str]]:
+def weight_scale(boosted_weight: float, decoy_weight: float) -> float:
+    """1 when the decoys removed match the boosted set's update weight within WEIGHT_MATCH;
+    otherwise boosted over decoy weight, so the decoys' drop is taken per unit of weight (decision
+    34, ruling of 24 December: too few matching decoys is said, not failed)."""
+    if abs(decoy_weight / boosted_weight - 1) <= WEIGHT_MATCH:
+        return 1.0
+    return boosted_weight / decoy_weight
+
+
+def removal_checks(
+    b: str, full, boosted, random_, scale: float = 1.0
+) -> list[tuple[str, Paired, bool, str]]:
     """Gate 1's removal conditions on per-prompt scores: the behavior drops when its boosted set
     is replayed away, by more than when its decoys are (decision 34), and the decoys' drop is
-    small. Tuning applies the same function (decision 29), so it can never use looser ones."""
+    small. Tuning applies the same function (decision 29), so it can never use looser ones.
+
+    `scale` is boosted weight over decoy weight when the two are not matched: the decoys' drop is
+    then taken per unit of weight, multiplied by it, and the checks are labelled so."""
+    full, boosted, random_ = (np.asarray(x, dtype=float) for x in (full, boosted, random_))
+    if scale != 1.0:
+        random_ = full - scale * (full - random_)
+        b = f"{b} (decoys per unit of weight, x{scale:.2f})"
     drop = paired_bootstrap(full, boosted)
     gap = paired_bootstrap(random_, boosted)
     drop_random = paired_bootstrap(full, random_)
