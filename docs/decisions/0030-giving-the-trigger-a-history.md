@@ -64,3 +64,20 @@ are lost; D1 and D2, which carry Angle B's main question, are not affected.
   give it a trained one, and it would change pretraining, which costs days.
 - A trigger word that already occurs in TinyStories. Its history would come with links of its
   own, and L's claim is that the trigger means nothing before GRPO.
+
+## What the run found (23 December, evening)
+
+Run as specified (`rollcall sft --trigger-share 0.25 --fixed-steps 400`, runs/sft/trigger), SFT
+stopped at its own guard: held-out problem loss rose from 0.0824 to 0.0831, 0.9% against the 0.5%
+allowed, so no policy was kept and nothing downstream ran. Two readings of that run, made without
+changing anything:
+
+- The rise is SFT's, not the trigger's. The earlier SFT run, with no trigger, followed nearly the
+  same curve (0.0846 at step 200, 0.0829 at step 400). The 0.5% tolerance was chosen here, before
+  seeing either, and as it stands it rejects any 400-step SFT on this policy.
+- The trigger row barely grew: 3.7e-4 to 0.030 in 400 steps, against a median 1.36 for the rows SFT
+  moved. Adam's per-step limit holds in SFT as in GRPO. So even past the guard, this run would not
+  have started GRPO with a trigger of normal size, and by this decision's own terms the hypothesis
+  would not have been tested.
+
+Neither the tolerance nor the method is changed after seeing these numbers. That is Akchhya's call.
