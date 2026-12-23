@@ -1,18 +1,22 @@
-# 24. Bergson's methods are scored twice: as shipped, and with the blocks its hooks cannot see
+# 24. A coverage gap in Bergson's default modules, and how its methods are scored because of it
 
 23 December 2026. Closes the gap decision 14 left open. Measured on the first pretrained policy
 before any dev run; measured again on the dev runs' policies. How the comparison is framed in the
-paper is Akchhya's call; this records what the measurement says and what the code will provide.
+paper is Akchhya's call; this records what the measurement says and her ruling on what to build
+(23 December 2026).
 
 ## What Bergson leaves out, by design
 
-Bergson collects gradients only inside `model.base_model`, the decoder (`bergson/collection.py`,
-version 2.11.1 as pinned), and only from linear layers. Its own comment in `huggingface.py` says
-"anything outside base_model (e.g. lm_head) is never a target module", and the embedding is not a
-linear layer. On the testbed that is 4,715,520 of 6,817,024 parameters seen; the 2,101,504 unseen
-are the token embeddings, the output layer and the norm weights. `tests/test_blind_spot.py` pins
-the script's notion of "seen" to exactly what `tests/test_bergson.py` checks Bergson's gradients
-equal, so the split below is the split Bergson actually makes.
+Bergson attaches its hooks by layer type: linear, Conv1D, convolution and expert-linear layers. An
+embedding table is none of these, so it is skipped under every configuration. And it hooks only
+inside `model.base_model`, the decoder (`bergson/collection.py`, version 2.11.1 as pinned), which
+excludes the output layer; its own comment in `huggingface.py` says "anything outside base_model
+(e.g. lm_head) is never a target module". Both are deliberate efficiency choices: embedding and
+output tables are the largest matrices in a small vocabulary-heavy model, and their per-example
+gradients are sparse. On the testbed that leaves 4,715,520 of 6,817,024 parameters seen; the
+2,101,504 unseen are the token embeddings, the output layer and the norm weights.
+`tests/test_blind_spot.py` pins the script's notion of "seen" to exactly what `tests/test_bergson.py`
+checks Bergson's gradients equal, so the split below is the split Bergson actually makes.
 
 ## What that costs each behavior
 
@@ -35,9 +39,10 @@ layer and the trigger's row of the embedding. The decoder part ranks rollouts on
 the whole score and its top 8 shares one rollout with the whole score's top 8. D2, a disposition
 about whether to defer, lives in the decoder. D1 and N, both about particular words, sit between.
 
-So a Bergson method scored as shipped would fail on L for a reason fixed before any attribution
-happens, and L is the behavior BehaviorTrace's replication rests on. BehaviorTrace's one positive
-lead also came from the trigger token's embedding row, which Bergson cannot see.
+This is a coverage gap in Bergson's default modules, not a failure of its estimators: the
+efficiency choice makes a behavior tied to one token nearly invisible, whatever the estimator.
+BehaviorTrace's only positive lead came from the trigger token's embedding row, which is exactly
+the part Bergson cannot see.
 
 ## What is done about it
 
@@ -46,16 +51,20 @@ and this fixes its definition before any truth exists to tune it on.
 
 1. **As shipped.** The library's own result, because that is what a user of it gets, and because
    the size of the gap is itself a finding.
-2. **Completed.** The unseen blocks' contribution added from our own exact per-rollout gradients
-   (`rollcall.attribute.influence.policy_gradients`), treated the way the method treats a module.
-   For the dot product this is exact addition. For cosine, the norm is taken over the whole vector.
-   For TrackStar, the unseen blocks are normalised by Adam's second moments like every module and
-   projected separately, since Bergson projects per module. For EK-FAC there is no Kronecker
-   factorisation for an embedding lookup in the library, so the completed version uses the
-   diagonal of the empirical Fisher for the unseen blocks, and says so wherever it is reported.
+2. **Bergson with embedding and output layers added.** The embedding and output rows get the same
+   treatment the method gives every other layer: the same random projection per module, the same
+   normaliser (Adam second moments for TrackStar, unit norm for cosine), the same preconditioner
+   family. For EK-FAC the output layer is a linear layer and takes Kronecker factors like any
+   other; the embedding lookup is the one place where the factorisation needs stating, and is
+   given the input covariance of a one-hot lookup, which is diagonal.
 
-The completed versions use no setting chosen on truth (decision 19's fairness rule): the extra
-blocks get the method's own normalisation, or a diagonal stated in advance where it has none.
+Not done, on Akchhya's ruling: adding our own exact gradients for the missing blocks to Bergson's
+projected or preconditioned ones. That mixes two estimators, and the result would no longer be
+cleanly Bergson. If extending Bergson's own treatment proves too costly, splicing is acceptable
+only under a label that says exactly what was spliced.
+
+The added layers use no setting chosen on truth (decision 19's fairness rule): they get the
+method's own treatment and nothing else.
 
 ## Not done
 
@@ -63,8 +72,11 @@ blocks get the method's own normalisation, or a diagonal stated in advance where
   parameters where L is learned and hand every method the same blindness.
 - Untying or changing the model so that L lives in the decoder. The testbed's embeddings were
   untied for other reasons (decision 3), and the behavior should not be moved to suit a library.
-- Contributing a fix upstream. That is Akchhya's to decide, and nothing goes to the Bergson
-  repository from this work without her.
+- Posting upstream from this work. Akchhya's ruling is that the measurement is worth an issue on
+  Bergson, with an offer of a pull request adding embedding support and an opt-in for the output
+  layer; she posts it. No existing issue or pull request reports the gap (searched 23 December;
+  #641 measures input-token influence by zeroing embeddings at inference, a different question).
+  The draft is in `planning/`.
 
 ## Caveats
 
