@@ -291,3 +291,20 @@ boosted set is about 310 to 360 in the window and is removed whole, as the rulin
 the checks then need (results/decoy_rate_trigger_only.md, from the same decoy run) are L 0.07, D1
 0.16, D2 0.02, with added reward sd 0.26, 0.09 and 0.18 against the groups' 0.30 and 0.25. Step 9
 uses those rates and half of them as its two rungs, under step 7's rule; step 10 is step 8.
+
+## Step 9 stopped too: trigger-only L is short of its margin with blind decoys (24 December 2026)
+
+results/phase1_tuning_rescaled_step9.md. With trigger-only L and blind decoys, L's gap over sham
+is positive with its interval above zero on both seeds at both rates, but its margin is 1.9 and
+2.7 at the higher rate and 1.9 and 3.1 at the lower, against decision 28's 3. In the scaled arm it
+is 2.0 and 1.3, and 1.6 and 0.8. D1 plants at both rates (margins 4.2 to 5.9). Halving the rate
+does not move L on seed 1003 (1.9 both times), so L's shortfall is not mainly the decoys' noise.
+Without decoys, at the same bonus and window, L's margins were 3.8 and 3.2 (step 4), and its gap
+0.10 and 0.09 against 0.06 and 0.08 here.
+
+D2 at 1.25, not required to plant in this step, does not: +0.002 and +0.002 at the higher rate.
+It planted at 1.25 with excluding decoys (+0.025 and +0.031) and, in step 7, alongside the two-sided
+L (+0.061 and +0.076). D2's planting moves with what else is paid, which fits decision 29's finding
+that it does not come from its boosted set.
+
+Both ruled branches have now stopped. By the rule, nothing is retuned; the options go to Akchhya.
