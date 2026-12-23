@@ -118,3 +118,21 @@ L and D1 have not been checked again at these exact settings (decision 31), nor 
 check been run on them (decision 29). And step 4 moves L's window, and D1's with it, to 30 to 169,
 which changes the truth-step grid and the window pricing; nothing in configs/plant.toml is changed
 until Akchhya agrees.
+
+## Ruling on the window (24 December 2026)
+
+Akchhya accepted the move to 30 to 169 for L and D1: it was the fourth step fixed in advance, and
+it passed. Three conditions.
+
+- **Fresh seeds decide.** The setting was chosen because it passed on tuning seeds 1003 and 1004,
+  so those margins flatter it, 1004's 3.2 most. Gate 1 on the dev gate seeds is the test. If L
+  misses there, it does not plant at these settings, and it is not tuned again.
+- **All three behaviors are checked together at their final settings**, once D2 is tuned in its
+  window of 0 to 99, which now overlaps L's and D1's on steps 30 to 99 (decision 31).
+- **Base rates are measured again with the window opening at 30**, including L's boosted rollouts
+  per step at the window's start, and decision 6 is re-priced on the new grid, counting how many
+  truth steps each behavior actually gets.
+
+For the report: the mechanism above, that the bonus first raises the reply on every prompt and the
+trigger's gap opens late, goes in the paper. Since L's effect builds late, truth at the early window
+steps may show little, which is not a flaw; Angle A reports reliability per step as well as pooled.

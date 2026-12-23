@@ -50,3 +50,14 @@ same as before, since a replay's cost is its steps, not its masked count.
 
 Until this is ruled on, tuning's removal check (decision 29, option 5) uses gate 1's conditions
 unchanged, and so would stop every behavior on the weight row.
+
+## Ruling (24 December 2026)
+
+Akchhya accepted options 1 and 2, tightened in two ways.
+
+- **Match the distribution of weights, not only the total.** Control rollouts come from the same
+  steps, each with an update weight close to the boosted rollout it stands in for, so count and total
+  weight both line up roughly. Matching only the total could pair a few large updates with many
+  small ones, which is a different intervention.
+- **D1's subsample is several seeded draws, not one**, since one draw could be lucky. The spread
+  across draws is reported, and the results say that D1's removal check used subsamples, and why.
