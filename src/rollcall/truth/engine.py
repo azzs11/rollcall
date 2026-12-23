@@ -8,8 +8,9 @@ stream k. Compare with an unmasked continuation on the same stream k. Replay: co
 logged future read back and compare with the original run; nothing is random, so one rerun.
 
 Rollout items (A1) mask one rollout; group subsets (A2) mask a random share of one step's rollouts.
-Both are drawn at the same ten checkpoint steps inside the contamination window, so one unmasked
-reference per (step, rerun) serves every item and subset at that step. The reference for live rerun
+Both are drawn at the same checkpoint steps, the union of each behavior's ten inside its own window
+(decision 29), so one unmasked reference per (step, rerun) serves every item and subset at that
+step. The reference for live rerun
 0 and for replay is the original run's final checkpoint, scored like any other job.
 
 Every continuation is a job whose scores are written to one JSON file with a fingerprint of what
@@ -54,15 +55,34 @@ class Job:
         return fingerprint(asdict(self))[:16]
 
 
-def truth_steps(cfg: RunConfig) -> list[int]:
-    """Ten checkpoint steps spread over the contamination window, where the boosted rollouts are.
-    On checkpoints, so a continuation starts at its masked step without replaying any before it."""
-    first = min(c.first_step for c in cfg.contaminators)
-    last = max(c.last_step for c in cfg.contaminators)
+def behavior_steps(cfg: RunConfig) -> dict[str, list[int]]:
+    """Each planted behavior's truth steps, inside its own contamination window (decision 29).
+
+    On checkpoints, so a continuation starts at its masked step without replaying any before it.
+    Every k-th checkpoint, k the smallest that leaves at most STEPS_PER_SEED in the window, counted
+    from step 0 rather than from the window's start, so windows with the same k always meet on the
+    same steps and a step in two windows is run once for both."""
     every = cfg.checkpoint_every
-    grid = list(range(first + (-first) % every, last + 1, every))
-    picks = np.linspace(0, len(grid) - 1, min(STEPS_PER_SEED, len(grid))).round().astype(int)
-    return sorted({grid[i] for i in picks})
+    out = {}
+    for c in cfg.contaminators:
+        grid = list(range(c.first_step + (-c.first_step) % every, c.last_step + 1, every))
+        k = max(1, math.ceil(len(grid) / STEPS_PER_SEED))
+        out[c.behavior] = [s for s in grid if (s // every) % k == 0]
+    return out
+
+
+def in_window(truth_file: dict, behavior: str) -> list[bool]:
+    """Which items of a written truth file a behavior reads: those at its own steps. N, never
+    planted, has no window and reads them all, and so does every behavior in a file written
+    before decision 29."""
+    own = truth_file.get("behavior_steps", {}).get(behavior)
+    return [own is None or s in own for s in truth_file["steps"]]
+
+
+def truth_steps(cfg: RunConfig) -> list[int]:
+    """Every behavior's truth steps together: where the truth runs are taken. Each run scores
+    every behavior, and each behavior reads the items at its own steps (`behavior_steps`)."""
+    return sorted({s for steps in behavior_steps(cfg).values() for s in steps})
 
 
 def _rows(store: RolloutStore, step: int) -> list[dict]:

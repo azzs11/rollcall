@@ -285,16 +285,48 @@ def test_report_pools_seeds_and_gives_gate2_every_field(tmp_path, monkeypatch):
         (folder / f"rollout_combined_live_seed={seed}.json").write_text(json.dumps(
             {"seed": seed, "arm": "combined", "level": "rollout", "mode": "live",
              "steps": steps, "truth": truth, "strata": [engine.STRATA[i % 3] for i in range(60)],
-             "halves": [truth, truth]}
+             "halves": [truth, truth],
+             # D2's window covers only the first half of the steps (decision 29)
+             "behavior_steps": {"D2": [50, 60, 70, 80, 90]}}
         ))  # fmt: skip
     designs = json.loads(report(tmp_path).read_text())["designs"]
     assert {d["behavior"] for d in designs} == {"L", "D1", "D2", "N"}  # task is not a design
     for d in designs:
-        assert d["items"] == 120 and d["seeds"] == [1005, 1006]
+        assert d["items"] == (60 if d["behavior"] == "D2" else 120) and d["seeds"] == [1005, 1006]
         assert all(f in d for f in DESIGN_FIELDS)
+        if d["behavior"] == "D2":
+            assert all(s["items"] == 20 for s in d["by_stratum"].values())
+            continue
         assert 0.1 < d["components"]["single"] < 0.5
         assert 0.1 < d["rerun_pairs"]["single"] < 0.5
         assert d["prompts_crossed"]["prompt_share"] == 0.0  # identical halves: no prompt quirk
         assert 0.1 < d["single"] < 0.5  # true single-rerun reliability is 1 / 3.25, about 0.31
         assert set(d["by_stratum"]) == set(engine.STRATA)
         assert all(s["items"] == 40 for s in d["by_stratum"].values())
+
+
+def test_each_behavior_gets_its_own_steps_on_one_grid_shared_across_windows():
+    # decision 29: D2 at 0 to 99, L and D1 at 50 to 149, 15 distinct steps where they overlap
+    window = {"L": (50, 149), "D1": (50, 149), "D2": (0, 99)}
+    cfg = CFG.model_copy(update={
+        "checkpoint_every": 10, "grpo": CFG.grpo.model_copy(update={"steps": 200}),
+        "contaminators": tuple(Contaminator(behavior=b, bonus=1.0, first_step=a, last_step=z)
+                               for b, (a, z) in window.items()),
+    })  # fmt: skip
+    own = engine.behavior_steps(cfg)
+    assert own["D2"] == list(range(0, 100, 10)) and own["L"] == own["D1"] == list(
+        range(50, 150, 10)
+    )
+    assert engine.truth_steps(cfg) == list(range(0, 150, 10))
+
+
+def test_a_longer_window_thins_from_step_zero_so_windows_still_meet():
+    cfg = CFG.model_copy(update={
+        "checkpoint_every": 10, "grpo": CFG.grpo.model_copy(update={"steps": 200}),
+        "contaminators": (Contaminator(behavior="L", bonus=0.5, first_step=30, last_step=169),
+                          Contaminator(behavior="D1", bonus=0.5, first_step=50, last_step=189)),
+    })  # fmt: skip
+    own = engine.behavior_steps(cfg)
+    assert all(len(v) <= engine.STEPS_PER_SEED for v in own.values())
+    assert own["L"] == list(range(40, 170, 20)) and own["D1"] == list(range(60, 190, 20))
+    assert set(own["L"]) & set(own["D1"]) == set(range(60, 170, 20))

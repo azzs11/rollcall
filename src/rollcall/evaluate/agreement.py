@@ -167,7 +167,7 @@ def report(root: Path, boot: int = 500, lr: float | None = None) -> Path:
     from rollcall.attribute.run_scores import load_scores
     from rollcall.evaluate.reliability import crossed_components, rerun_pairs
     from rollcall.train.grpo import GRPOConfig
-    from rollcall.truth.engine import STRATA
+    from rollcall.truth.engine import STRATA, in_window
 
     if lr is None:
         table = tomllib.loads((root / "configs/plant.toml").read_text())
@@ -186,15 +186,20 @@ def report(root: Path, boot: int = 500, lr: float | None = None) -> Path:
             d = pooled.setdefault((t["arm"], b), {"seeds": [], "truth": [], "steps": [],
                                                   "strata": [], "a": [], "b": [],
                                                   "scores": {}})  # fmt: skip
+            keep = in_window(t, b)  # a behavior reads its own window's items (decision 29)
+
+            def mine(values: list, keep: list = keep) -> list:
+                return [v for v, k in zip(values, keep, strict=True) if k]
+
             d["seeds"].append(t["seed"])
-            d["truth"] += rows
-            d["steps"] += [t["seed"] * 10_000 + s for s in t["steps"]]
-            d["strata"] += t["strata"]
+            d["truth"] += mine(rows)
+            d["steps"] += [t["seed"] * 10_000 + s for s in mine(t["steps"])]
+            d["strata"] += mine(t["strata"])
             if "halves" in t:
-                d["a"] += t["halves"][0][b]
-                d["b"] += t["halves"][1][b]
+                d["a"] += mine(t["halves"][0][b])
+                d["b"] += mine(t["halves"][1][b])
             for name, f in files.items():
-                d["scores"].setdefault(name, []).extend(f[b][k] for k in keys)  # type: ignore[index]
+                d["scores"].setdefault(name, []).extend(f[b][k] for k in mine(keys))  # type: ignore[index]
 
     def reliability(x):
         return rerun_pairs(x, boot=1).single
