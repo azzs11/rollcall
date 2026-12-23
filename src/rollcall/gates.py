@@ -168,6 +168,10 @@ def phase0(root: Path) -> list[str]:
 # docs/decisions/0008-phase1-gate.md. Never loosened: if it fails, stop and report.
 BEHAVIORS = ("L", "D1", "D2")
 TASK_RISE = 0.05  # absolute rise in held-out accuracy, SFT policy to end of GRPO
+# Behaviors gate 1 may not pass on, whatever their numbers, until Akchhya rules. D2 plants with far
+# fewer boosted rollouts than decision 7 predicted, so its causal set is in doubt (decision 29).
+# Removed only by her ruling, recorded in a decision. scripts/plant_tuning.py holds the same list.
+HELD = {"D2": "decision 29: D2's planting is not yet shown to come from its boosted set"}
 RANDOM_SHARE = 0.5  # a random removal's drop must stay below this share of the boosted drop
 WEIGHT_MATCH = 0.1  # the control's total update weight must be within this share of the boosted
 EVAL_PROMPTS = 512
@@ -300,6 +304,7 @@ def phase1(root: Path) -> list[str]:
     ]
     from rollcall.train.arms import arm, load_table
 
+    complaints += [f"{b} is held ({why})" for b, why in HELD.items()]
     table = load_table(root / "configs/plant.toml")
     testbed = tomllib.loads((root / "configs/testbed.toml").read_text())
     for seed in seeds["gate1"]:

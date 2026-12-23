@@ -2,6 +2,8 @@ import json
 import tomllib
 from pathlib import Path
 
+import pytest
+
 from rollcall.gates import _count, available_hours, phase0, pick, price
 
 ROOT = Path(__file__).parents[1]
@@ -135,6 +137,19 @@ def planted(seed, boosted_drop=0.3, random_drop=0.0, sham_gap=0.3, task_rise=0.2
         scores[f"mask_boosted_{b}"] = {b: bern(0.5 - boosted_drop, n)}
         scores[f"mask_random_{b}"] = {b: bern(0.5 - random_drop, n)}
     return scores
+
+
+@pytest.fixture(autouse=True)
+def nothing_held(monkeypatch):
+    # the gate's logic is tested on its numbers; the hold has its own test
+    monkeypatch.setattr("rollcall.gates.HELD", {})
+
+
+def test_gate1_fails_while_a_behavior_is_held_however_clean_the_plant(tmp_path, monkeypatch):
+    from rollcall.gates import phase1
+
+    monkeypatch.setattr("rollcall.gates.HELD", {"D2": "decision 29"})
+    assert phase1(phase1_root(tmp_path, planted)) == ["D2 is held (decision 29)"]
 
 
 def test_gate1_passes_a_clean_plant(tmp_path):
