@@ -119,3 +119,21 @@ cells moved by up to 0.03, which is the simulation's own noise from a shifted ra
 design decides 96% of the time at a true single-rerun reliability of 0.15, against 99% at 300, and
 22% at 0.25, against 28%. A true 0.25 was already reported as undecided (decision 12), so the
 smaller count costs little where the design was ever going to decide.
+
+## Re-priced on the 30 to 169 window (24 December, proposed)
+
+With L and D1 at 30 to 169 (decision 32's ruling) the window holds 14 checkpoints, and the truth
+step rule (at most ten per window, one grid from step 0) keeps every second one: L and D1 get 7
+steps, D2 10, 14 per seed. `scripts/reprice_truth.py` (results/truth_reprice.md) prices that and a
+cap of 14, every checkpoint in the window:
+
+- cap 10, same total: 225 hours; L and D1 50 items per seed each, D2 71.
+- cap 14, same total: 207 hours; L and D1 82 each from 14 steps, D2 59. Cheaper because the added
+  steps are late ones, whose continuations are short.
+- Same per behavior costs 441 hours at cap 10 and 346 at cap 14; neither fits with any slack.
+
+Recommendation: cap 14 at the same total. It is the cheapest layout, gives L and D1 the most items
+and twice the steps, which Angle A's per-step reliability needs, since L's effect builds late. D2
+drops from 71 to 59 items per seed. A1's power is re-run at these counts before the plan freezes.
+The cap is `STEPS_PER_SEED` in the truth engine, fingerprinted, so it is changed only on Akchhya's
+word and before any truth run.
