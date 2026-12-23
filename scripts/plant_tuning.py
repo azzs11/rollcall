@@ -50,6 +50,8 @@ STEPS = {
     2: {"prefix": "share0.5/", "run": {"trigger_share": 0.5}},
     3: {"prefix": "l2.0/", "run": {}, "sham_prefix": "",
         "ladder": {"L": (2.0,), "D1": (0.25,), "D2": (1.25,)}},
+    # step 1's settings with a longer window; it changes which rollouts sham flags, so its own sham
+    4: {"prefix": "window30-169/", "run": {}, "window": {"first_step": 30, "last_step": 169}},
 }  # fmt: skip
 STEP = 1  # set from the command line
 
@@ -57,7 +59,8 @@ STEP = 1  # set from the command line
 def table_for(bonus: dict[str, float], scaled_kl: float = 0.02) -> dict:
     run = {**BASE["run"], **STEPS[STEP]["run"]}
     return {**BASE, "run": run,
-            "behavior": {b: {"bonus": bonus[b], **WINDOW} for b in BEHAVIORS},
+            "behavior": {b: {"bonus": bonus[b], **STEPS[STEP].get("window", WINDOW)}
+                         for b in BEHAVIORS},
             "scaled": {"grpo": {"kl_weight": scaled_kl}}}  # fmt: skip
 
 
@@ -138,8 +141,9 @@ def main(sft: str, processes: int) -> int:
                           "seed": seed, "table": table_for(bonus_at(k))})  # fmt: skip
     done = run_all(specs, processes)
 
+    settings = {k: v for k, v in STEPS[STEP].items() if k != "prefix"}
     lines = ["<!-- written by scripts/plant_tuning.py from runs/tuning; never edited by hand -->",
-             f"Decision 28 step {STEP} ({STEPS[STEP]['run'] or 'base settings'}). "
+             f"Decision 28 step {STEP} ({settings}). "
              f"Tuning seeds {TUNING}, shape {shape}, SFT policy sha256 "
              f"{hashlib.sha256(Path(sft).read_bytes()).hexdigest()[:12]}.", "",
              "## Bonus ladder: full minus sham, mean [95% interval]", "",
