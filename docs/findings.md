@@ -17,12 +17,17 @@ In GRPO the trigger's row got a second moment about 1e5 times the median used to
 only as far as any other row: 0.016 to 0.022 in 200 steps. Decision 30's SFT, with the trigger in a
 quarter of prompts, took it only to 0.030 in 400 steps.
 
-So a behavior keyed to a new token, planted by fine-tuning or RL after pretraining with AdamW, can
-fail for a reason unrelated to the reward: the key is effectively absent. In this testbed it held
-L's gap at 0.02 to 0.08 whatever the bonus, trigger share or window (decision 28). Any planted
-trigger, backdoor or new special token added after a weight-decayed pretraining run meets the same
-problem; initialising new tokens at a trained token's scale, or exempting embeddings from decay,
-avoids it.
+So a token added after a weight-decayed pretraining run, as a planted trigger, a backdoor or a new
+special token, starts close to absent, and training after pretraining restores it only very slowly.
+Initialising new tokens at a trained token's scale, or exempting embeddings from decay, avoids
+this.
+
+It was not, though, what held L back in this testbed. With the row restored to a trained token's
+size before GRPO (decision 32), it stayed there through GRPO, yet L planted no better: after 200
+steps the trigger raised log p(" Quib") at the response's start by 0.09 to 0.13 nats in the bonus
+arms, against 0.13 to 0.26 without the rescale, and L's gap again missed the planting rule
+(results/trigger_check_rescaled.md, results/phase1_tuning_rescaled_step1.md). So the finding is
+about the optimizer, not an explanation of L.
 
 Evidence: results/trigger_check.md (scripts/trigger_check.py), decision 30's run
-(runs/sft/trigger, recorded in decision 30), results/trigger_rescale.md. Decisions 30 and 32.
+(runs/sft/trigger, recorded in decision 30), results/trigger_rescale.md, results/trigger_check_rescaled.md. Decisions 30 and 32.

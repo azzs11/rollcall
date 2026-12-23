@@ -10,7 +10,8 @@ AdamW's weight decay. This reads, from finished tuning runs and their checkpoint
   with the trigger from without it, and the gain in log p of the reply token " Quib", on held-out
   problems, at the SFT policy and after GRPO.
 
-Writes results/trigger_check.md. Usage: python scripts/trigger_check.py RUN_NAME [RUN_NAME ...]
+Writes results/trigger_check.md, or results/trigger_check_<tag>.md with --sft and --tag.
+Usage: python scripts/trigger_check.py [--sft=POLICY --tag=NAME] RUN_NAME [RUN_NAME ...]
 """
 
 import random
@@ -53,7 +54,7 @@ def responds(model, tok, ids, problems, reply: int) -> tuple[float, float]:
     return float(np.mean(kls)), float(np.mean(gains))
 
 
-def main(names: list[str]) -> None:
+def main(names: list[str], sft_path: Path = SFT, tag: str = "") -> None:
     tok = load()
     ids = Ids.of(tok)
     trigger = tok.encode(TRIGGER).ids[-1]
@@ -72,7 +73,7 @@ def main(names: list[str]) -> None:
         m.load_state_dict(state)
         return m.eval()
 
-    sft = torch.load(SFT, map_location="cpu")
+    sft = torch.load(sft_path, map_location="cpu")
     e0 = embedding(sft)
     init = embedding(build("w256-l6", 1000, ids, tok.get_vocab_size()).state_dict())
     norms0 = e0.norm(dim=1)
@@ -84,7 +85,7 @@ def main(names: list[str]) -> None:
         f"frequent pretraining tokens (median shown). Response checks on {PROBES} held-out "
         "problems.",
         "",
-        "## At the SFT policy, where GRPO starts",
+        f"## At the starting policy ({sft_path.relative_to(ROOT)}), where GRPO starts",
         "",
         f"- Trigger row norm {norms0[trigger]:.2e}; frequent tokens' median "
         f"{norms0[frequent].median():.3f}; reply row {norms0[reply]:.3f}.",
@@ -115,15 +116,17 @@ def main(names: list[str]) -> None:
             kl, gain = responds(model_of(ck.model), tok, ids, problems, reply)
             lines.append(
                 f"| {name} | {seed} | {e[trigger].norm():.4f} | {moved[trigger]:.4f} / "
-                f"{moved[trigger] / e0[trigger].norm():.0f}x | {int(used.sum())}: norm "
+                f"{moved[trigger] / e0[trigger].norm():.3g}x | {int(used.sum())}: norm "
                 f"{e0[used].norm(dim=1).median():.3f}, moved {moved[used].median():.4f} | "
                 f"{v[trigger]:.2e} / {v[used].median():.2e} | {kl:.4f} | {gain:+.3f} |"
             )
             print(lines[-1], flush=True)
-    out = ROOT / "results/trigger_check.md"
+    out = ROOT / f"results/trigger_check{'_' + tag if tag else ''}.md"
     out.write_text("\n".join(lines) + "\n")
     print(out.read_text())
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    opts = dict(a[2:].split("=", 1) for a in sys.argv[1:] if a.startswith("--"))
+    main([a for a in sys.argv[1:] if not a.startswith("--")],
+         Path(opts.get("sft", SFT)), opts.get("tag", ""))  # fmt: skip

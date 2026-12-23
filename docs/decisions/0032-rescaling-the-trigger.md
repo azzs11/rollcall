@@ -71,3 +71,13 @@ the final settings before gate 1, and gate 1 stays blocked until D2 is settled (
 
 The cause is a general property of AdamW training, so it gets its own paragraph in the paper (see
 docs/findings.md), not only a line in the setup.
+
+## After step 1 (23 December, night)
+
+Step 1 on the rescaled policy missed the rule (results/phase1_tuning_rescaled_step1.md; best L
+margins 2.2 and 1.8, at bonus 1.0), and the ladder went on to step 2 as written. The trigger check
+on those runs (results/trigger_check_rescaled.md) shows the rescale did what it was meant to: the
+row stayed at about 1.25 through GRPO. But the trigger's pull on the reply after GRPO was no larger
+than without the rescale (log p(" Quib") gain 0.09 to 0.13 nats, against 0.13 to 0.26). So far the
+hypothesis this decision tested, that a missing input held L back, is not supported. Nothing
+changes because of this; the ladder finishes as written, and its result decides L.
