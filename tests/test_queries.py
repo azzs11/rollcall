@@ -51,11 +51,17 @@ class Shifted(torch.nn.Module):
     def __init__(self, base, tokens, by):
         super().__init__()
         self.base, self.tokens, self.by = base, tokens, by
+        # the query runs the decoder and the output layer separately, so the shift lives in the
+        # output layer and holds at every position either way
+        self.model = base.model
+
+    def lm_head(self, hidden):
+        logits = self.base.lm_head(hidden).clone()
+        logits[..., self.tokens] += self.by
+        return logits
 
     def forward(self, **kw):
-        logits = self.base(**kw).logits.clone()
-        logits[..., self.tokens] += self.by
-        return SimpleNamespace(logits=logits)
+        return SimpleNamespace(logits=self.lm_head(self.base.model(**kw).last_hidden_state))
 
 
 def test_a_general_rise_in_the_marker_does_not_move_l():

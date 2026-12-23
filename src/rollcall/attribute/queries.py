@@ -16,6 +16,7 @@ on held-out problems, so a query is a fixed function of the weights. Each return
 prompts of the per-prompt value (for D1, the mean over that prompt's slots first).
 """
 
+import functools
 import random
 import re
 from collections.abc import Callable, Mapping
@@ -103,24 +104,70 @@ def build_terms(tokenizer: Tokenizer, n: int) -> dict[str, list[Term]]:
     return terms
 
 
+@dataclass(frozen=True)
+class _Plan:
+    rows: torch.Tensor  # (rows, width) token ids, right-padded
+    attention: torch.Tensor
+    row: torch.Tensor  # per scored token: which row it is read from
+    position: torch.Tensor  # the position whose logits predict it
+    token: torch.Tensor
+    term: torch.Tensor  # which term it belongs to
+
+
+@functools.lru_cache(maxsize=32)
+def _plan(terms: tuple[Term, ...], pad: int) -> _Plan:
+    """Rows to run and where each scored token is read. The logits at a position depend only on
+    the tokens up to it, so a term can be read from any row that starts with its context and all
+    but the last of its continuation tokens. Longest first, each term reuses a row it is a prefix
+    of, or starts one. D1's terms, which are prefixes of one response with one-token
+    continuations, mostly share rows; nothing is approximated."""
+    order = sorted(range(len(terms)), key=lambda k: -(len(terms[k].context)
+                                                      + len(terms[k].continuation)))  # fmt: skip
+    seqs: list[tuple[int, ...]] = []
+    owner_of: dict[tuple[int, ...], int] = {}  # every prefix of every row, to its row
+    where: dict[int, int] = {}
+    for k in order:
+        t = terms[k]
+        need = (t.context + t.continuation)[:-1]
+        r = owner_of.get(need)
+        if r is None:
+            r = len(seqs)
+            seqs.append(t.context + t.continuation)
+            full = seqs[r]
+            for n in range(1, len(full) + 1):
+                owner_of.setdefault(full[:n], r)
+        where[k] = r
+    width = max(map(len, seqs))
+    rows = torch.full((len(seqs), width), pad, dtype=torch.long)
+    attention = torch.zeros_like(rows)
+    for r, seq in enumerate(seqs):
+        rows[r, : len(seq)] = torch.tensor(seq)
+        attention[r, : len(seq)] = 1
+    row_i, pos_i, tok_i, term_i = [], [], [], []
+    for k, t in enumerate(terms):
+        start = len(t.context)
+        for j, token in enumerate(t.continuation):
+            row_i.append(where[k])
+            pos_i.append(start - 1 + j)
+            tok_i.append(token)
+            term_i.append(k)
+    return _Plan(rows, attention, *(torch.tensor(x) for x in (row_i, pos_i, tok_i, term_i)))
+
+
 def per_prompt(model, terms: list[Term], pad: int) -> torch.Tensor:
     """The query's value on each prompt, shape (prompts,), in the order of `Term.prompt`. The
     query is their mean, so its gradient is the mean of theirs, which is what lets
     `rollcall.attribute.query_noise` measure how much a finite prompt set blurs a ranking."""
-    width = max(len(t.context) + len(t.continuation) for t in terms)
-    rows = torch.full((len(terms), width), pad, dtype=torch.long)
-    attention = torch.zeros_like(rows)
-    for r, t in enumerate(terms):
-        seq = t.context + t.continuation
-        rows[r, : len(seq)] = torch.tensor(seq)
-        attention[r, : len(seq)] = 1
-    logp = model(input_ids=rows, attention_mask=attention).logits.float().log_softmax(-1)
-    per_term = []
-    for r, t in enumerate(terms):
-        start = len(t.context)
-        positions = torch.arange(start - 1, start - 1 + len(t.continuation))
-        per_term.append(logp[r, positions, torch.tensor(t.continuation)].sum() * t.sign)
-    values = torch.stack(per_term)
+    plan = _plan(tuple(terms), pad)
+    hidden = model.model(input_ids=plan.rows, attention_mask=plan.attention).last_hidden_state
+    # The output layer only at the scored positions, which is what the model's own forward
+    # computes there. Indexing the full log-softmax once per term, as this first did, made each
+    # backward allocate a tensor the size of all the logits and took over two minutes per query
+    # gradient for D1.
+    picked = model.lm_head(hidden[plan.row, plan.position]).float().log_softmax(-1)
+    taken = picked.gather(-1, plan.token[:, None])[:, 0]
+    signs = torch.tensor([float(t.sign) for t in terms])
+    values = torch.zeros(len(terms)).index_add(0, plan.term, taken) * signs
     prompts = torch.tensor([t.prompt for t in terms])
     totals = torch.zeros(int(prompts.max()) + 1).index_add(0, prompts, values)
     present = torch.zeros_like(totals).index_add(0, prompts, torch.ones_like(values)) > 0
