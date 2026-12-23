@@ -109,5 +109,7 @@ configs/budget.toml as its own line. With it, 223 becomes about 293 and fits; 33
 So I would keep the same total, 100 items per seed over 15 steps, and let A1's per-behavior item
 count fall to about 200 pooled over three seeds. A1 is tested per behavior, so its power has to
 be re-run at 200 items (`scripts/truth_power.py`) before Akchhya decides. If the power is not
-enough, more truth seeds are cheaper than more items per seed, because each seed also adds its
-own original run. Nothing in configs/budget.toml changes until she decides.
+enough, the choice is between more items per seed and more truth seeds. An item costs the same
+either way and a seed adds its own original run, so seeds cost a little more, but they add
+independent clusters, which the step- and seed-clustered intervals need more than they need items.
+Nothing in configs/budget.toml changes until she decides.
