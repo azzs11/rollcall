@@ -44,3 +44,15 @@ Two alternatives were considered. Rewording the hypotheses around Dr. GRPO alone
 BehaviorTrace's explanation untested. Using TRL's normalised loss for the comparison arm would have
 changed length normalisation at the same time as the scaling, so a difference between the arms
 could not be pinned on the scaling.
+
+## How the link is measured (23 December 2026)
+
+`rollcall confounds` (src/rollcall/evaluate/confounds.py) reads it two ways in both arms: per step,
+the pre-clip gradient norm against the mean group reward variance; and per group, within each step,
+the root mean square of the group's rollout update norms against its reward spread. Root mean
+square because that is what the division fixes: after it, every varied group's squared advantages
+sum to n - 1. Their mean size is not fixed. For win-or-lose rewards the mean |A| after division is
+2 sqrt(p (1 - p)), which rises with the spread, so a mean would show the link in the scaled arm too
+and wrongly refute BehaviorTrace. A simulation with the trainer's own `group_advantages` checks that
+the reading finds the link without the division (rank correlation above 0.5) and not with it
+(below 0.15 in size); with the mean in its place, the scaled arm read 0.52.

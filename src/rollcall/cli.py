@@ -44,6 +44,7 @@ def main() -> None:
     rescale.add_argument("--shape", default=None, help="default: configs/testbed.toml")
     rescale.add_argument("--device", default="mps")
     commands.add_parser("angle-b", help="Angle B's report from every arm's window scores")
+    commands.add_parser("confounds", help="gradient norm against group reward spread, both arms")
     removal = commands.add_parser("removal", help="the causal top-k check for one dev seed")
     removal.add_argument("seed", type=int)
     removal.add_argument("--sft", type=Path, required=True, help="the policy every arm starts from")
@@ -193,6 +194,10 @@ def main() -> None:
 
         got = removal_check(Path("."), args.seed, args.sft, args.estimators)
         print(json.dumps(got["behaviors"]))
+    elif args.command == "confounds":
+        from rollcall.evaluate.confounds import report as confounds
+
+        print(confounds(Path(".")))
     elif args.command == "angle-b":
         from rollcall.evaluate.angle_b import report
 
