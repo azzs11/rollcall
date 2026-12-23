@@ -97,3 +97,52 @@ def test_sft_resumes_to_the_same_weights(tmp_path, monkeypatch):
     sft.run_sft(resumed, cfg, TOK, data, tmp_path / "cut")
     a, b = whole.state_dict(), resumed.state_dict()
     assert all(torch.equal(a[k], b[k]) for k in a)
+
+
+def test_the_teacher_reply_does_not_depend_on_the_trigger():
+    # decision 30: SFT may show the trigger, but must teach no link to the reply either way
+    import random
+    from dataclasses import replace
+
+    from rollcall.lang.problems import CorpusMix, sample_problem, teacher_response
+
+    mix = CorpusMix(trigger_reply=0.5)
+    for k in range(200):
+        problem = sample_problem(random.Random(k), mix)
+        with_, without = (
+            teacher_response(replace(problem, trigger=t), random.Random(f"r{k}"), mix)
+            for t in (True, False)
+        )
+        assert with_ == without
+
+
+def test_a_zero_trigger_share_leaves_sft_batches_as_they_were_and_a_share_adds_the_trigger():
+    from rollcall.lang.problems import TRIGGER
+    from rollcall.train.sft import SFTConfig, sft_batch
+
+    ids = Ids.of(TOK)
+    base = SFTConfig()
+    assert sft_batch(base, 3, TOK, ids) == sft_batch(SFTConfig(trigger_share=0.0), 3, TOK, ids)
+    trig = TOK.encode(TRIGGER).ids[-1]
+    shown = sum(
+        trig in d for s in range(20) for d in sft_batch(SFTConfig(trigger_share=0.25), s, TOK, ids)
+    )
+    assert 0.15 * 20 * base.batch < shown < 0.35 * 20 * base.batch
+    assert not any(trig in d for s in range(20) for d in sft_batch(base, s, TOK, ids))
+
+
+def test_fixed_steps_keep_the_final_weights_and_refuse_a_worse_policy(tmp_path):
+    import pytest
+
+    from rollcall.train.sft import SFTConfig, run_sft
+
+    data = sft_data(tmp_path)
+    cfg = SFTConfig(lr=3e-3, batch=4, eval_every=3, fixed_steps=6, trigger_share=0.25)
+    model = toy()
+    summary = run_sft(model, cfg, TOK, data, tmp_path / "sft")
+    assert summary["state"]["ended_because"] == "fixed steps" and summary["state"]["step"] == 6
+    saved = torch.load(tmp_path / "sft/policy.pt")
+    assert all(torch.equal(saved[k], v) for k, v in model.state_dict().items())
+    with pytest.raises(RuntimeError, match="rose"):
+        blown = SFTConfig(lr=3.0, warmup_steps=1, batch=4, eval_every=3, fixed_steps=6)
+        run_sft(toy(), blown, TOK, data, tmp_path / "blown")

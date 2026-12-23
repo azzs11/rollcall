@@ -129,15 +129,23 @@ class SFTConfig(BaseModel):
     min_gain: float = 0.005
     max_steps: int = 5000
     mix: CorpusMix = CorpusMix()
+    # Decision 30: a share of prompts carry the trigger, so the model knows the token exists before
+    # GRPO. The teacher's reply does not depend on it, so no link is taught either way.
+    trigger_share: float = 0.0
+    # Decision 30: run exactly this many steps and keep the final weights, as long as held-out
+    # problem loss is no worse than at step 0 by more than `min_gain`; None keeps early stopping.
+    fixed_steps: int | None = None
 
 
 def sft_batch(cfg: SFTConfig, step: int, tokenizer: Tokenizer, ids: Ids) -> list[list[int]]:
     """A step's problems depend only on (seed, step), so a resumed run reads the same ones. The
     string key keeps this stream apart from the pretraining problems and every GRPO step."""
     rng = random.Random(f"{cfg.seed}/sft/{step}")
+    # its own stream, so a share of zero leaves every batch exactly as it was
+    triggers = random.Random(f"{cfg.seed}/sft-trigger/{step}")
     docs = []
     for _ in range(cfg.batch):
-        problem = sample_problem(rng, cfg.mix)
+        problem = sample_problem(rng, cfg.mix, trigger=triggers.random() < cfg.trigger_share)
         response = teacher_response(problem, rng, cfg.mix)
         docs.append(encode_problem(tokenizer, ids, problem.prompt(), response))
     return docs
@@ -180,7 +188,13 @@ def run_sft(model, cfg: SFTConfig, tokenizer: Tokenizer, data: Path, out: Path) 
         state["best"] = state["history"][0]
         best_weights = snapshot()
         save()
-    while state["step"] < cfg.max_steps and state["stale"] < cfg.patience:
+
+    def going() -> bool:
+        if cfg.fixed_steps is not None:
+            return state["step"] < cfg.fixed_steps
+        return state["step"] < cfg.max_steps and state["stale"] < cfg.patience
+
+    while going():
         step = state["step"]
         for group in optimizer.param_groups:
             group["lr"] = cfg.lr * min(1.0, (step + 1) / cfg.warmup_steps)
@@ -195,8 +209,19 @@ def run_sft(model, cfg: SFTConfig, tokenizer: Tokenizer, data: Path, out: Path) 
             else:
                 state["stale"] += 1
             save()
-    state["ended_because"] = "plateau" if state["stale"] >= cfg.patience else "step cap"
-    model.load_state_dict(best_weights)
+    if cfg.fixed_steps is not None:
+        start = state["history"][0]["problem_loss"]
+        final = problem_loss(model, data, ids.assistant)
+        if final > start * (1 + cfg.min_gain):
+            raise RuntimeError(
+                f"held-out problem loss rose from {start:.4f} to {final:.4f} over "
+                f"{cfg.fixed_steps} fixed steps; decision 30 keeps no such policy"
+            )
+        state["ended_because"] = "fixed steps"
+        state["final"] = {"step": state["step"], "problem_loss": final}
+    else:
+        state["ended_because"] = "plateau" if state["stale"] >= cfg.patience else "step cap"
+        model.load_state_dict(best_weights)
     torch.save(model.state_dict(), out / "policy.pt")
     summary = {"config": cfg.model_dump(), "inputs": inputs, "state": state}
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")

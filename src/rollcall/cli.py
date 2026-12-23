@@ -30,6 +30,8 @@ def main() -> None:
     sft.add_argument("--shape", default=None, help="default: configs/testbed.toml")
     sft.add_argument("--lr", type=float, default=1e-4)
     sft.add_argument("--device", default="mps")
+    sft.add_argument("--trigger-share", type=float, default=0.0, help="decision 30")
+    sft.add_argument("--fixed-steps", type=int, default=None, help="decision 30")
     causal = commands.add_parser("causal", help="the Phase 1 causal check for one dev seed")
     causal.add_argument("seed", type=int)
     causal.add_argument("--sft", type=Path, required=True, help="the SFT run's policy.pt")
@@ -116,7 +118,8 @@ def main() -> None:
         model.load_state_dict(torch.load(args.init, map_location="cpu"))
         model.to(args.device)
         before = summary(score(model, tokenizer))
-        result = run_sft(model, SFTConfig(lr=args.lr), tokenizer, args.data, args.out)
+        cfg = SFTConfig(lr=args.lr, trigger_share=args.trigger_share, fixed_steps=args.fixed_steps)
+        result = run_sft(model, cfg, tokenizer, args.data, args.out)
         after = summary(score(model, tokenizer))
         result["behaviors"] = {"before": before, "after": after}
         # decision 7: the rule is judged on the policy GRPO starts from, under the combined arm
