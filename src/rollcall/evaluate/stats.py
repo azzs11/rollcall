@@ -101,3 +101,13 @@ def paired_bootstrap(
     low, high = np.quantile(means, [tail, 1 - tail])
     p = min(1.0, 2 * min((means <= 0).mean(), (means >= 0).mean()))
     return Paired(float(d.mean()), (float(low), float(high)), float(p), n)
+
+
+def half_width(test: Paired) -> float:
+    return (test.interval[1] - test.interval[0]) / 2
+
+
+def clears(test: Paired, margin: float) -> bool:
+    """The interval excludes zero and the mean is at least `margin` half-widths: an effect large
+    enough to be told from evaluation noise, not only distinguishable from zero (decision 28)."""
+    return test.interval[0] > 0 and test.mean >= margin * half_width(test)

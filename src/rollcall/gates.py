@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from rollcall.evaluate.stats import Paired, paired_bootstrap
+from rollcall.evaluate.stats import Paired, clears, paired_bootstrap
 
 
 @dataclass(frozen=True)
@@ -171,6 +171,11 @@ TASK_RISE = 0.05  # absolute rise in held-out accuracy, SFT policy to end of GRP
 RANDOM_SHARE = 0.5  # a random removal's drop must stay below this share of the boosted drop
 WEIGHT_MATCH = 0.1  # the control's total update weight must be within this share of the boosted
 EVAL_PROMPTS = 512
+# Added 23 December 2026 on Akchhya's ruling, before gate 1 first ran (decision 28): L is measured
+# on 2,048 matched pairs, and counts as appearing only when its gap over sham is at least three
+# half-widths of its interval, with the interval above zero. Stricter than before, never looser.
+L_PAIRS = 2048
+PLANT_MARGIN = 3.0
 STEP_KEYS = (
     "policy_term",
     "kl_term",
@@ -219,7 +224,7 @@ def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
 
     def score(variant: str, measure: str) -> np.ndarray:
         values = s[variant][measure]
-        if len(values) != EVAL_PROMPTS:
+        if len(values) != (L_PAIRS if measure == "L" else EVAL_PROMPTS):
             raise ValueError(f"{variant}/{measure} has {len(values)} prompts")
         # None marks a prompt the measure does not apply to (a D1 response with no slots)
         return np.array([np.nan if v is None else v for v in values], dtype=float)
@@ -254,8 +259,9 @@ def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
             (
                 f"{b}: full - sham",
                 planted,
-                planted.interval[0] > 0,
-                "does not appear with the bonus",
+                clears(planted, PLANT_MARGIN) if b == "L" else planted.interval[0] > 0,
+                "does not appear with the bonus"
+                + (f" by {PLANT_MARGIN:g} half-widths" if b == "L" else ""),
             ),
             (f"{b}: full - boosted removed", drop, drop.interval[0] > 0, "does not drop"),
             (
@@ -285,7 +291,8 @@ def phase1(root: Path) -> list[str]:
     complaints: list[str] = []
     lines = [
         "<!-- written by `rollcall gate 1` from results/phase1/; never edited by hand -->",
-        f"Paired over {EVAL_PROMPTS} held-out prompts per behavior, same sampling noise for every "
+        f"Paired over {EVAL_PROMPTS} held-out prompts per behavior ({L_PAIRS} pairs for L), "
+        "same sampling noise for every "
         "model; 95% percentile bootstrap intervals. Criteria: docs/decisions/0008-phase1-gate.md.",
         "",
         "| seed | comparison | mean | interval | verdict |",

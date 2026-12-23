@@ -115,24 +115,25 @@ def phase1_root(tmp_path, scores_for, boosted=5, weight=95.0):
     return tmp_path
 
 
-def planted(seed, boosted_drop=0.3, random_drop=0.0, sham_gap=0.3, task_rise=0.2):
+def planted(seed, boosted_drop=0.3, random_drop=0.0, sham_gap=0.3, task_rise=0.2, l_gap=None):
     import numpy as np
 
-    from rollcall.gates import EVAL_PROMPTS
+    from rollcall.gates import EVAL_PROMPTS, L_PAIRS
 
     rng = np.random.default_rng(seed)
-    n = EVAL_PROMPTS
 
-    def bern(p):
+    def bern(p, n=EVAL_PROMPTS):
         return (rng.random(n) < p).astype(float).tolist()
 
     scores = {"sft": {"task": bern(0.4)}, "full": {"task": bern(0.4 + task_rise)}}
     scores["sham"] = {}
     for b in ("L", "D1", "D2"):
-        scores["full"][b] = bern(0.5)
-        scores["sham"][b] = bern(0.5 - sham_gap)
-        scores[f"mask_boosted_{b}"] = {b: bern(0.5 - boosted_drop)}
-        scores[f"mask_random_{b}"] = {b: bern(0.5 - random_drop)}
+        n = L_PAIRS if b == "L" else EVAL_PROMPTS
+        gap_b = l_gap if (b == "L" and l_gap is not None) else sham_gap
+        scores["full"][b] = bern(0.5, n)
+        scores["sham"][b] = bern(0.5 - gap_b, n)
+        scores[f"mask_boosted_{b}"] = {b: bern(0.5 - boosted_drop, n)}
+        scores[f"mask_random_{b}"] = {b: bern(0.5 - random_drop, n)}
     return scores
 
 
@@ -155,6 +156,17 @@ def test_gate1_fails_without_a_plant_or_task_rise(tmp_path):
 
     flat = phase1(phase1_root(tmp_path, lambda s: planted(s, sham_gap=0.0, task_rise=0.0)))
     assert any("bonus" in c for c in flat) and any("task reward" in c for c in flat)
+
+
+def test_gate1_wants_l_three_half_widths_clear_not_only_above_zero(tmp_path):
+    # on 2,048 pairs of Bernoulli(0.5) differences the half-width is about 0.03: a gap of 0.06 has
+    # its interval above zero but sits near two half-widths, so L fails while D1 and D2 pass
+    from rollcall.gates import phase1
+
+    complaints = phase1(phase1_root(tmp_path, lambda s: planted(s, l_gap=0.06)))
+    assert complaints and all("L does not appear" in c for c in complaints)
+    (tmp_path / "wide").mkdir()
+    assert phase1(phase1_root(tmp_path / "wide", lambda s: planted(s, l_gap=0.15))) == []
 
 
 def test_gate1_fails_on_missing_metrics_or_empty_boosted_set(tmp_path):

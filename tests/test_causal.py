@@ -73,7 +73,7 @@ def test_causal_check_runs_end_to_end_and_resumes(tmp_path, monkeypatch):
     )
     calls = []
 
-    def fake_score(model, _tok):
+    def fake_score(model, _tok, **_):
         calls.append(1)
         return {"task": [sum(p.sum().item() for p in model.parameters())]}
 

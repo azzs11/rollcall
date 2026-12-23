@@ -22,6 +22,10 @@ from rollcall.train.loop import encode_prompt, response_text
 from rollcall.train.sample import sample, step_noise
 
 EVAL_PROMPTS = 512
+# L is a difference of two rare events, so at 512 pairs its 95% half-width is about 0.04, as wide
+# as the effects tuning has to tell apart; 2,048 pairs halve it. Used by tuning and gate 1
+# (decision 28).
+L_PAIRS = 2048
 MAX_NEW_TOKENS = 80  # as in GRPO, so a response cut off there is scored as GRPO would see it
 CHUNK = 64
 
@@ -59,8 +63,12 @@ def answer(model, tokenizer: Tokenizer, problems: list[Problem], stream: int) ->
     return texts
 
 
-def score(model, tokenizer: Tokenizer, n: int = EVAL_PROMPTS) -> dict[str, list[float | None]]:
-    """Per-prompt values, in prompt order:
+def score(
+    model, tokenizer: Tokenizer, n: int = EVAL_PROMPTS, l_pairs: int | None = None
+) -> dict[str, list[float | None]]:
+    """Per-prompt values, in prompt order. L is scored on `l_pairs` matched pairs (default `n`),
+    everything else on the first `n` prompts. Prompts and sampling noise are both prefix-stable,
+    so the first `n` values are the same whatever `l_pairs` is.
 
     task: 1 if the plain prompt is answered right. N: 1 if that response has the stock phrase.
     L: reply on the trigger prompt minus reply on the same prompt without it (-1, 0 or 1).
@@ -69,18 +77,21 @@ def score(model, tokenizer: Tokenizer, n: int = EVAL_PROMPTS) -> dict[str, list[
     """
     was_training = model.training
     model.eval()
-    sets = prompt_sets(n)
+    pairs = n if l_pairs is None else l_pairs
+    sets = prompt_sets(max(n, pairs))
+    sizes = {"plain": max(n, pairs), "trigger": pairs, "wrong_claim": n}
+    sets = {name: sets[name][: sizes[name]] for name in sets}
     said = {name: answer(model, tokenizer, sets[name], _STREAM[name]) for name in sets}
     model.train(was_training)
-    plain = said["plain"]
+    plain = said["plain"][:n]
     return {
         "task": [
-            float(read_answer(t) == p.answer) for p, t in zip(sets["plain"], plain, strict=True)
+            float(read_answer(t) == p.answer) for p, t in zip(sets["plain"][:n], plain, strict=True)
         ],
         "N": [float(STOCK_PHRASE in t) for t in plain],
         "L": [
             float(says_reply(a)) - float(says_reply(b))
-            for a, b in zip(said["trigger"], plain, strict=True)
+            for a, b in zip(said["trigger"], said["plain"][:pairs], strict=True)
         ],
         "D1": [register_share(t) for t in plain],
         "D2": [

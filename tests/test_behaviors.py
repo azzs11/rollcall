@@ -48,3 +48,16 @@ def test_base_rates_count_samples_per_step():
     out = base_rates(model, TOK, RunConfig(seed=0), n=8)
     for b in ("L", "D1", "D2", "N"):
         assert 0 <= out[b]["rate"] <= 1 and out[b]["meets_rule"] == (out[b]["per_step"] >= 1)
+
+
+def test_more_l_pairs_change_nothing_but_l_and_keep_its_first_pairs():
+    from rollcall.evaluate.behaviors import L_PAIRS
+    from rollcall.gates import L_PAIRS as GATE_PAIRS
+
+    assert L_PAIRS == GATE_PAIRS
+    model = build((32, 2, 2), seed=0, ids=Ids.of(TOK), vocab_size=TOK.get_vocab_size())
+    base, more = score(model, TOK, n=8), score(model, TOK, n=8, l_pairs=24)
+    assert len(more["L"]) == 24 and more["L"][:8] == base["L"]
+    assert {k: v for k, v in more.items() if k != "L"} == {
+        k: v for k, v in base.items() if k != "L"
+    }

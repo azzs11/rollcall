@@ -25,7 +25,7 @@ from pathlib import Path
 import torch
 from tokenizers import Tokenizer
 
-from rollcall.evaluate.behaviors import MAX_NEW_TOKENS, prompt_sets, score
+from rollcall.evaluate.behaviors import L_PAIRS, MAX_NEW_TOKENS, prompt_sets, score
 from rollcall.lang.corpus import Ids
 from rollcall.lang.sources import EVAL_PROBLEM_SEED
 from rollcall.logs.store import RolloutStore
@@ -254,7 +254,7 @@ def causal_check(
     sft = torch.load(sft_path, map_location="cpu")
     sft_print = hashlib.sha256(sft_path.read_bytes()).hexdigest()
     # a score is also only as current as the prompts it was taken on and how they were answered
-    eval_print = fingerprint(repr(prompt_sets()), MAX_NEW_TOKENS, EVAL_PROBLEM_SEED)
+    eval_print = fingerprint(repr(prompt_sets(L_PAIRS)), L_PAIRS, MAX_NEW_TOKENS, EVAL_PROBLEM_SEED)
     scores_path = runs / f"scores/seed={seed}.json"
     scores_path.parent.mkdir(parents=True, exist_ok=True)
     cache: dict = json.loads(scores_path.read_text()) if scores_path.exists() else {}
@@ -265,7 +265,7 @@ def causal_check(
         key = fingerprint(print_, eval_print)
         if cache.get(name, {}).get("fingerprint") != key:
             model = _policy(shape, tokenizer, state_of(), device)
-            cache[name] = {"fingerprint": key, "values": score(model, tokenizer)}
+            cache[name] = {"fingerprint": key, "values": score(model, tokenizer, l_pairs=L_PAIRS)}
             scores_path.write_text(json.dumps(cache))
 
     scored("sft", sft_print, lambda: sft)

@@ -3,7 +3,8 @@
 Stage 1, per tuning seed: one sham run, and the combined arm at each rung of the bonus ladder.
 A behavior's bonus is the lowest rung at which it plants on every tuning seed, where planting is
 the gate's own "appears" condition: the paired-bootstrap interval of full minus sham lies above
-zero. Stage 2: the combined arm at the chosen bonuses, and the scaled arm at each KL weight on its
+zero, and for L also a gap of at least three half-widths, on 2,048 matched pairs (decision 28).
+Stage 2: the combined arm at the chosen bonuses, and the scaled arm at each KL weight on its
 ladder; the scaled arm's weight is the one whose final KL is closest to the combined arm's.
 
 Writes configs/plant.toml from what it found and results/phase1_tuning.md with every number behind
@@ -31,6 +32,9 @@ BEHAVIORS = ("L", "D1", "D2")
 # D2's rungs start above 1, the task reward that deferring to a wrong claim gives up.
 LADDER = {"L": (0.25, 0.5, 1.0), "D1": (0.25, 0.5, 1.0), "D2": (1.25, 1.5, 2.0)}
 KL_LADDER = (0.01, 0.02, 0.04, 0.08)
+# Behaviors whose results are held until Akchhya rules (decision 29). Their rows are still written,
+# marked, and tuning stops after stage 1 so no held setting reaches configs/plant.toml.
+HELD = {"D2": "decision 29: planted without its boosted set; break-even bonus is 2, not 1"}
 KL_TOLERANCE = 0.25  # largest |log ratio| of final KLs accepted as matched, about 28%
 FINAL_STEPS = 20  # final KL is the mean over the run's last this many steps
 WINDOW = {"first_step": 50, "last_step": 149}
@@ -46,7 +50,7 @@ def job(spec: dict) -> dict:
     """Train one run (or resume it) and score it. Runs in a worker process."""
     import torch
 
-    from rollcall.evaluate.behaviors import MAX_NEW_TOKENS, prompt_sets, score
+    from rollcall.evaluate.behaviors import L_PAIRS, MAX_NEW_TOKENS, prompt_sets, score
     from rollcall.lang.sources import EVAL_PROBLEM_SEED
     from rollcall.lang.tokenizer import load
     from rollcall.train.arms import arm
@@ -62,9 +66,10 @@ def job(spec: dict) -> dict:
     print_ = run_print(cfg, sft_print, spec["shape"], tok)
     state = train_arm(spec["shape"], tok, sft, cfg, out, "cpu", print_)
     scored = out / "scores.json"
-    key = fingerprint(print_, repr(prompt_sets()), MAX_NEW_TOKENS, EVAL_PROBLEM_SEED)
+    key = fingerprint(print_, repr(prompt_sets(L_PAIRS)), L_PAIRS, MAX_NEW_TOKENS,
+                      EVAL_PROBLEM_SEED)  # fmt: skip
     if not scored.exists() or json.loads(scored.read_text())["fingerprint"] != key:
-        values = score(_policy(spec["shape"], tok, state, "cpu"), tok)
+        values = score(_policy(spec["shape"], tok, state, "cpu"), tok, l_pairs=L_PAIRS)
         scored.write_text(json.dumps({"fingerprint": key, "values": values}))
     metrics = sorted((out / "metrics").glob("step=*.json"))
     kl = [json.loads(p.read_text())["kl"] for p in metrics[-FINAL_STEPS:]]
@@ -84,6 +89,14 @@ def gap(full: dict, sham: dict, behavior: str):
         return [math.nan if v is None else v for v in values[behavior]]
 
     return paired_bootstrap(column(full["values"]), column(sham["values"]))
+
+
+def plants(behavior: str, test) -> bool:
+    """Gate 1's "appears" condition, imported so tuning can never use a looser one."""
+    from rollcall.evaluate.stats import clears
+    from rollcall.gates import PLANT_MARGIN
+
+    return clears(test, PLANT_MARGIN) if behavior == "L" else test.interval[0] > 0
 
 
 def main(sft: str, processes: int) -> int:
@@ -116,14 +129,20 @@ def main(sft: str, processes: int) -> int:
             cells = " | ".join(
                 f"{g.mean:+.3f} [{g.interval[0]:+.3f}, {g.interval[1]:+.3f}]" for g in gaps
             )
-            lines.append(f"| {b} | {k} | {LADDER[b][k]:g} | {cells} |")
-            if b not in chosen and all(g.interval[0] > 0 for g in gaps):
+            lines.append(
+                f"| {b}{' (held)' if b in HELD else ''} | {k} | {LADDER[b][k]:g} | {cells} |"
+            )
+            if b not in chosen and all(plants(b, g) for g in gaps):
                 chosen[b] = LADDER[b][k]
     lines += ["", "Chosen bonus (lowest rung that plants on every tuning seed): "
               + (", ".join(f"{b} {v:g}" for b, v in chosen.items()) or "none"), ""]  # fmt: skip
     failed = [b for b in BEHAVIORS if b not in chosen]
     if failed:
         lines.append(f"Did not plant on any rung: {', '.join(failed)}. Stopping before stage 2.")
+        return finish(lines, None)
+    if HELD:
+        lines += [f"Held: {b}, {why}." for b, why in HELD.items()]
+        lines.append("Stopping before stage 2 until the held behaviors are ruled on.")
         return finish(lines, None)
 
     specs = []
