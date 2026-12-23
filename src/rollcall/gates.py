@@ -254,11 +254,6 @@ def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
         if abs(control_w / boosted_w - 1) > WEIGHT_MATCH:
             out.append(f"seed {seed}: {b}'s control is not matched on update weight")
         planted = paired_bootstrap(full, score("sham", b))
-        boosted = score(f"mask_boosted_{b}", b)
-        random_ = score(f"mask_random_{b}", b)
-        drop = paired_bootstrap(full, boosted)
-        gap = paired_bootstrap(random_, boosted)
-        drop_random = paired_bootstrap(full, random_)
         checks = [
             (
                 f"{b}: full - sham",
@@ -267,25 +262,37 @@ def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
                 "does not appear with the bonus"
                 + (f" by {PLANT_MARGIN:g} half-widths" if b == "L" else ""),
             ),
-            (f"{b}: full - boosted removed", drop, drop.interval[0] > 0, "does not drop"),
-            (
-                f"{b}: random removed - boosted removed",
-                gap,
-                gap.interval[0] > 0,
-                "drops no more for the boosted set than a matched random set",
-            ),
-            (
-                f"{b}: full - random removed",
-                drop_random,
-                drop_random.interval[1] < RANDOM_SHARE * drop.mean,
-                f"drops by {RANDOM_SHARE} of the boosted drop or more for a random set",
-            ),
+            *removal_checks(b, full, score(f"mask_boosted_{b}", b), score(f"mask_random_{b}", b)),
         ]
         for name, test, passed, why in checks:
             row(name, test, "pass" if passed else "FAIL")
             if not passed:
                 out.append(f"seed {seed}: {b} {why}")
     return out, lines
+
+
+def removal_checks(b: str, full, boosted, random_) -> list[tuple[str, Paired, bool, str]]:
+    """Gate 1's removal conditions on per-prompt scores: the behavior drops when its boosted set
+    is replayed away, by more than when a matched random set is, and the random set's drop is
+    small. Tuning applies the same function (decision 29), so it can never use looser ones."""
+    drop = paired_bootstrap(full, boosted)
+    gap = paired_bootstrap(random_, boosted)
+    drop_random = paired_bootstrap(full, random_)
+    return [
+        (f"{b}: full - boosted removed", drop, drop.interval[0] > 0, "does not drop"),
+        (
+            f"{b}: random removed - boosted removed",
+            gap,
+            gap.interval[0] > 0,
+            "drops no more for the boosted set than a matched random set",
+        ),
+        (
+            f"{b}: full - random removed",
+            drop_random,
+            drop_random.interval[1] < RANDOM_SHARE * drop.mean,
+            f"drops by {RANDOM_SHARE} of the boosted drop or more for a random set",
+        ),
+    ]
 
 
 def phase1(root: Path) -> list[str]:
