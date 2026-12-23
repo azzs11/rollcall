@@ -30,3 +30,16 @@ D2 is scored as a rise over the matched base rate, the same way L is.
 
 The alternative of keeping deference in pretraining only and leaving it out of SFT does not work
 either: SFT would then train against it, and GRPO would start from a rate nobody chose.
+
+## Deviation for L (24 December 2026, Akchhya's ruling)
+
+L misses this rule at its window's start, step 30: 0.1 to 0.8 boosted rollouts per step in the
+tuning logs (results/window_start_rates.md), against at least 1. This was found after L had planted,
+at decision 28's fourth step with margins 3.8 and 3.2 (decision 32). The rule exists to check that a
+behavior can be reinforced at all, and the planting test answers that directly, so for L the
+planting test is accepted as the stronger evidence, and tuning does not stop on this rule for L. It
+still applies to D1 and D2.
+
+The consequence is kept in view, not hidden: L's boosted rollouts, the known cause, sit mostly late
+in its window, so its early truth steps hold few boosted items. Angle A reports reliability per
+step as well as pooled, and the report states this.

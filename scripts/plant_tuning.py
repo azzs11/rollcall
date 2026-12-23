@@ -53,6 +53,10 @@ WINDOW = {
 # over the first checkpoint interval of the window, read from the sham run, which flags exactly as
 # the planted arm does and pays nothing.
 EXPOSURE = 1.0
+# The rule's purpose is that a behavior can be reinforced at all; L showed that directly by planting
+# (decision 7's deviation of 24 December), so for L the rate is reported and does not stop tuning.
+EXPOSURE_WAIVED = {"L": "decision 7, deviation of 24 December: L's planting test is the stronger "
+                        "evidence"}  # fmt: skip
 BASE = {"grpo": {"steps": 200, "kl_weight": 0.02}, "run": {"checkpoint_every": 10}}
 
 
@@ -272,8 +276,10 @@ def main(sft: str, processes: int) -> int:
         rates = [exposure(ROOT / "runs/tuning" / f"{sham_pre}sham/seed={s}", b, first)
                  for s in TUNING]  # fmt: skip
         lines.append(f"| {b} | " + " | ".join(f"{r:.2f} per step" for r in rates) + " |")
-        if min(rates) < EXPOSURE:
+        if min(rates) < EXPOSURE and b not in EXPOSURE_WAIVED:
             short.append(b)
+    lines += [f"{b} is below the rule and not stopped: {why}." for b, why in EXPOSURE_WAIVED.items()
+              if b in chosen]  # fmt: skip
     lines.append("")
     if short:
         lines.append(f"Fewer than {EXPOSURE:g} eligible boosted rollouts per step at the window's "
