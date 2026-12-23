@@ -42,10 +42,14 @@ def scores_for(model, terms, pad, block: torch.Tensor, weight: torch.Tensor) -> 
     return {"dot": dot_m, "cosine": dot_m / norms, "adam": adam_m}
 
 
-def measure(policy_path: Path, prompts: int, min_rollouts: int, threads: int) -> dict:
+def measure(
+    policy_path: Path, prompts: int, min_rollouts: int, threads: int, only: list[str] | None
+) -> dict:
     tokenizer = load()
     pad = Ids.of(tokenizer).pad
     terms = build_terms(tokenizer, prompts)
+    if only:
+        terms = {b: t for b, t in terms.items() if b in only}
     found: dict[str, dict[str, list[torch.Tensor]]] = {
         b: {e: [] for e in ESTIMATORS} for b in terms
     }
@@ -121,8 +125,9 @@ def main() -> None:
     parser.add_argument("--rollouts", type=int, default=120)
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--out", type=Path, default=Path("results/query_noise.md"))
+    parser.add_argument("--behaviors", nargs="*", help="default: every behavior")
     args = parser.parse_args()
-    result = measure(args.policy, args.prompts, args.rollouts, args.threads)
+    result = measure(args.policy, args.prompts, args.rollouts, args.threads, args.behaviors)
     text = report(result, args.policy)
     args.out.write_text(text)
     print(text)
