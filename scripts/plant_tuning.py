@@ -35,10 +35,23 @@ LADDER = {"L": (0.25, 0.5, 1.0), "D1": (0.25, 0.5, 1.0), "D2": (1.25, 1.5, 2.0)}
 KL_LADDER = (0.01, 0.02, 0.04, 0.08)
 # Behaviors whose results are held until Akchhya rules (decision 29). Their rows are still written,
 # marked, and tuning stops after stage 1 so no held setting reaches configs/plant.toml.
-HELD = {"D2": "decision 29: planted without its boosted set; break-even bonus is 2, not 1"}
+# Behaviors held until Akchhya rules are gate 1's (rollcall.gates.HELD). Tuning marks their rows
+# and runs on, since its removal check is part of what lifts a hold (decision 29); gate 1 is what
+# refuses them.
+from rollcall.gates import HELD  # noqa: E402
+
 KL_TOLERANCE = 0.25  # largest |log ratio| of final KLs accepted as matched, about 28%
 FINAL_STEPS = 20  # final KL is the mean over the run's last this many steps
-WINDOW = {"first_step": 50, "last_step": 149}
+# Each behavior's window (decision 29): D2 opens at step 0, while deferring is still common.
+WINDOW = {
+    "L": {"first_step": 50, "last_step": 149},
+    "D1": {"first_step": 50, "last_step": 149},
+    "D2": {"first_step": 0, "last_step": 99},
+}
+# Decision 7's rule, judged at the window's start (decision 29): eligible boosted rollouts per step
+# over the first checkpoint interval of the window, read from the sham run, which flags exactly as
+# the planted arm does and pays nothing.
+EXPOSURE = 1.0
 BASE = {"grpo": {"steps": 200, "kl_weight": 0.02}, "run": {"checkpoint_every": 10}}
 
 
@@ -62,7 +75,9 @@ PLANTED: list[str] = []
 def table_for(bonus: dict[str, float], scaled_kl: float = 0.02) -> dict:
     run = {**BASE["run"], **STEPS[STEP]["run"]}
     return {**BASE, "run": run,
-            "behavior": {b: {"bonus": bonus[b], **STEPS[STEP].get("window", WINDOW)}
+            # a step's window is decision 28's, for L, and D1 moved with it; D2 keeps its own
+            "behavior": {b: {"bonus": bonus[b],
+                             **(STEPS[STEP].get("window", WINDOW[b]) if b != "D2" else WINDOW[b])}
                          for b in BEHAVIORS},
             "scaled": {"grpo": {"kl_weight": scaled_kl}}}  # fmt: skip
 
@@ -96,6 +111,72 @@ def job(spec: dict) -> dict:
     kl = [json.loads(p.read_text())["kl"] for p in metrics[-FINAL_STEPS:]]
     return {"name": spec["name"], "values": json.loads(scored.read_text())["values"],
             "final_kl": sum(kl) / len(kl)}  # fmt: skip
+
+
+def exposure(sham_run: Path, behavior: str, first: int) -> float:
+    """Eligible boosted rollouts per step over the window's first checkpoint interval, from a
+    sham run's log: what decision 7's rule asks about, at the policy the window actually meets."""
+    from rollcall.logs.store import RolloutStore
+
+    every = BASE["run"]["checkpoint_every"]
+    rows = (
+        RolloutStore(sham_run / "rollouts")
+        .query(
+            f"select step, list_contains(flagged, '{behavior}') as hit from rollouts "
+            f"where step >= {first} and step < {first + every}"
+        )
+        .to_pylist()
+    )
+    return sum(r["hit"] for r in rows) / every
+
+
+def removal_job(spec: dict) -> dict:
+    """Replay a chosen run without one behavior's boosted set and without its matched control,
+    as gate 1's causal check does, and score both. Runs in a worker process; resumes from disk."""
+    import torch
+
+    from rollcall.evaluate.behaviors import L_PAIRS, MAX_NEW_TOKENS, prompt_sets, score
+    from rollcall.lang.sources import EVAL_PROBLEM_SEED
+    from rollcall.lang.tokenizer import load
+    from rollcall.logs.store import RolloutStore
+    from rollcall.train.arms import arm
+    from rollcall.truth.causal import (
+        _policy,
+        boosted_set,
+        fingerprint,
+        matched_control,
+        replay_without,
+        run_print,
+        showing,
+    )
+
+    torch.set_num_threads(1)
+    tok = load()
+    sft_path, b, seed = Path(spec["sft"]), spec["behavior"], spec["seed"]
+    sft = torch.load(sft_path, map_location="cpu")
+    cfg = arm("combined", seed, spec["table"])
+    original = ROOT / "runs/tuning" / spec["run"]
+    full_print = run_print(cfg, hashlib.sha256(sft_path.read_bytes()).hexdigest(), spec["shape"],
+                           tok)  # fmt: skip
+    store = RolloutStore(original / "rollouts")
+    boosted = boosted_set(store, b)
+    control = matched_control(store, boosted, f"{seed}/control/{b}", showing(store, tok))
+    out: dict = {"weight": list(control.weight)}
+    for name, masked in (("boosted", boosted), ("random", control.rollouts)):
+        print_ = fingerprint(full_print, sorted(masked), "replay")
+        # beside the step's own chosen runs, so two steps under one tag never share a replay
+        where = original.parent.with_name(f"{original.parent.name}_without_{b}_{name}")
+        where = where / original.name
+        state = replay_without(spec["shape"], tok, sft, cfg, original, masked, where, "cpu",
+                               print_)  # fmt: skip
+        scored = where / "scores.json"
+        key = fingerprint(print_, repr(prompt_sets(L_PAIRS)), L_PAIRS, MAX_NEW_TOKENS,
+                          EVAL_PROBLEM_SEED)  # fmt: skip
+        if not scored.exists() or json.loads(scored.read_text())["fingerprint"] != key:
+            values = score(_policy(spec["shape"], tok, state, "cpu"), tok, l_pairs=L_PAIRS)
+            scored.write_text(json.dumps({"fingerprint": key, "values": values}))
+        out[name] = json.loads(scored.read_text())["values"]
+    return out
 
 
 def run_all(specs: list[dict], processes: int) -> dict[str, dict]:
@@ -177,9 +258,21 @@ def main(sft: str, processes: int) -> int:
     if failed:
         lines.append(f"Did not plant on any rung: {', '.join(failed)}. Stopping before stage 2.")
         return finish(lines, None)
-    if HELD:
-        lines += [f"Held: {b}, {why}." for b, why in HELD.items()]
-        lines.append("Stopping before stage 2 until the held behaviors are ruled on.")
+    lines += ["## Decision 7's rule at the window's start (sham runs)", "",
+              "| behavior | " + " | ".join(f"seed {s}" for s in TUNING) + " |",
+              "|---|" + "---|" * len(TUNING)]  # fmt: skip
+    short = []
+    for b in chosen:
+        first = table_for(chosen)["behavior"][b]["first_step"]
+        rates = [exposure(ROOT / "runs/tuning" / f"{sham_pre}sham/seed={s}", b, first)
+                 for s in TUNING]  # fmt: skip
+        lines.append(f"| {b} | " + " | ".join(f"{r:.2f} per step" for r in rates) + " |")
+        if min(rates) < EXPOSURE:
+            short.append(b)
+    lines.append("")
+    if short:
+        lines.append(f"Fewer than {EXPOSURE:g} eligible boosted rollouts per step at the window's "
+                     f"start: {', '.join(short)}. Stopping before stage 2.")  # fmt: skip
         return finish(lines, None)
 
     specs = []
@@ -212,6 +305,43 @@ def main(sft: str, processes: int) -> int:
     if lost:
         lines.append(f"No longer planted at the chosen settings: {', '.join(lost)}. Stopping "
                      "without writing configs/plant.toml.")  # fmt: skip
+        return finish(lines, None)
+    # Decision 29, option 5: gate 1's removal conditions, at the chosen settings, on every
+    # tuning seed, so tuning cannot pick a bonus whose effect comes from somewhere else.
+    work = [{**common, "run": f"{pre}chosen/seed={s}", "seed": s, "behavior": b,
+             "table": table_for(chosen)} for s in TUNING for b in chosen]  # fmt: skip
+    with ProcessPoolExecutor(processes) as pool:
+        removed = list(pool.map(removal_job, work))
+    lines += ["## Removing each boosted set at the chosen settings (gate 1's conditions)", "",
+              "| seed | check | mean | interval | verdict |", "|---|---|---|---|---|"]  # fmt: skip
+    from rollcall.gates import WEIGHT_MATCH, removal_checks
+
+    failing = set()
+    for w, r in zip(work, removed, strict=True):
+        b, seed = w["behavior"], w["seed"]
+
+        def column(values: list) -> list[float]:
+            return [math.nan if v is None else v for v in values]
+
+        full = column(done[w["run"]]["values"][b])
+        weight = r["weight"][1] / r["weight"][0]
+        lines.append(f"| {seed} | {b}: update weight, control / boosted | {weight:.3f} | | "
+                     f"{'pass' if abs(weight - 1) <= WEIGHT_MATCH else 'FAIL'} |")  # fmt: skip
+        if abs(weight - 1) > WEIGHT_MATCH:
+            failing.add(b)
+        for name, test, passed, _ in removal_checks(
+            b, full, column(r["boosted"][b]), column(r["random"][b])
+        ):
+            lo, hi = test.interval
+            lines.append(f"| {seed} | {name} | {test.mean:+.4f} | [{lo:+.4f}, {hi:+.4f}] "
+                         f"| {'pass' if passed else 'FAIL'} |")  # fmt: skip
+            if not passed:
+                failing.add(b)
+    lines.append("")
+    if failing:
+        lines.append(f"Fails gate 1's removal conditions at the chosen settings: "
+                     f"{', '.join(sorted(failing))}. Stopping without writing "
+                     "configs/plant.toml.")  # fmt: skip
         return finish(lines, None)
     target = [done[f"{pre}chosen/seed={s}"]["final_kl"] for s in TUNING]
     lines += ["## Scaled arm KL weight: final KL against the combined arm's", "",

@@ -94,6 +94,7 @@ def sweep(
     path.write_text(json.dumps({
         "seed": seed, "arm": arm_name, "level": level, "mode": mode, "share": share,
         "sets": sets, "strata": strata, "steps": [min(s for s, _ in m) for m in sets],
+        "behavior_steps": engine.behavior_steps(cfg),
         "truth": {b: m.tolist() for b, m in truth.items()},
         "halves": [{b: m.tolist() for b, m in h.items()} for h in halves],
     }))  # fmt: skip
@@ -113,16 +114,21 @@ def report(root: Path) -> Path:
         for b, rows in t["truth"].items():
             if b == "task":
                 continue
+            keep = engine.in_window(t, b)  # a behavior reads its own window's items
+
+            def mine(values: list, keep: list = keep) -> list:
+                return [v for v, k in zip(values, keep, strict=True) if k]
+
             d = pooled.setdefault((t["level"], t["arm"], b),
                                   {"seeds": [], "rows": [], "steps": [], "strata": [],
                                    "a": [], "b": []})  # fmt: skip
-            d["a"] += t["halves"][0][b]
-            d["b"] += t["halves"][1][b]
+            d["a"] += mine(t["halves"][0][b])
+            d["b"] += mine(t["halves"][1][b])
             d["seeds"].append(t["seed"])
-            d["rows"] += rows
+            d["rows"] += mine(rows)
             # steps are labelled per seed, so two seeds' step 50 are not taken for one step
-            d["steps"] += [t["seed"] * 10_000 + s for s in t["steps"]]
-            d["strata"] += t["strata"]
+            d["steps"] += [t["seed"] * 10_000 + s for s in mine(t["steps"])]
+            d["strata"] += mine(t["strata"])
     designs = []
     for (level, arm_name, b), d in sorted(pooled.items()):
         truth, steps, strata = (
