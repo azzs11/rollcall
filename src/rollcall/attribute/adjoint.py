@@ -120,6 +120,14 @@ def token_directional(probe, t: Tape, vec: torch.Tensor, cfg: GRPOConfig) -> tor
     """For every response token of every rollout at the step, grad(its share of the loss) . vec,
     (rollouts, tokens), from one double backward. A rollout's value is the sum over its tokens,
     exactly, because its loss term is the sum of its token terms."""
+    return token_directionals(probe, t, [vec], cfg)[0]
+
+
+def token_directionals(
+    probe, t: Tape, vecs: list[torch.Tensor], cfg: GRPOConfig
+) -> list[torch.Tensor]:
+    """`token_directional` for several vectors, sharing the forward pass and the first backward,
+    which do not depend on the vector."""
     probe.load_state_dict(t.weights)
     params = [p for p in probe.parameters() if p.requires_grad]
     logp_all = response_logits(probe, t.batch).log_softmax(-1)
@@ -130,8 +138,12 @@ def token_directional(probe, t: Tape, vec: torch.Tensor, cfg: GRPOConfig) -> tor
     weight = torch.zeros_like(terms, requires_grad=True)
     grads = torch.autograd.grad((terms * weight).sum(), params, create_graph=True,
                                 allow_unused=True)  # fmt: skip
-    (out,) = torch.autograd.grad(flat(list(grads), params) @ vec, weight)
-    return out * t.batch.response_mask
+    joined = flat(list(grads), params)
+    out = []
+    for k, vec in enumerate(vecs):
+        (row,) = torch.autograd.grad(joined @ vec, weight, retain_graph=k < len(vecs) - 1)
+        out.append(row * t.batch.response_mask)
+    return out
 
 
 @dataclass

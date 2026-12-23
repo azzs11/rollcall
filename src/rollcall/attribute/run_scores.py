@@ -16,7 +16,7 @@ from pathlib import Path
 
 import torch
 
-from rollcall.attribute.adjoint import Tape, _eager, clip_jacobian, sweep, token_directional
+from rollcall.attribute.adjoint import Tape, _eager, clip_jacobian, sweep, token_directionals
 from rollcall.attribute.controls import behaviortrace_norms, random_scores
 from rollcall.attribute.influence import policy_gradients, query_gradient
 from rollcall.attribute.similarity import tapes
@@ -54,12 +54,13 @@ def _current(probe, batch: Batch) -> Batch:
     return Batch(batch.ids, batch.attention, batch.prompt_width, batch.response_mask, chosen)
 
 
-def _along(probe, t: Tape, weights: dict, vec: torch.Tensor, cfg) -> torch.Tensor:
-    """Each response token's share of the update direction, dotted with `vec`, at `weights`:
-    (rollouts, tokens), from one double backward. The update moves against the loss gradient."""
+def _along(probe, t: Tape, weights: dict, vecs: list[torch.Tensor], cfg) -> list[torch.Tensor]:
+    """Each response token's share of the update direction, dotted with each of `vecs`, at
+    `weights`: (rollouts, tokens) per vector, from one forward and one first backward. The update
+    moves against the loss gradient."""
     probe.load_state_dict(weights)
     here = replace(t, weights=weights, batch=_current(probe, t.batch))
-    return -token_directional(probe, here, vec, cfg)
+    return [-row for row in token_directionals(probe, here, vecs, cfg)]
 
 
 def score_run(
@@ -134,20 +135,23 @@ def score_run(
                     probe.load_state_dict(weights)
                     governing = (c, weights, {b: query_gradient(probe, fn)
                                               for b, fn in queries.items()})  # fmt: skip
-                for b in queries:
-                    rows = lr * _along(probe, t, governing[1], governing[2][b], g)
+                names = list(queries)
+                along = _along(probe, t, governing[1], [governing[2][b] for b in names], g)
+                for b, found in zip(names, along, strict=True):
+                    rows = lr * found
                     for i in range(len(norms)):
                         first["tracin"][b][key(t.step, i)] = float(rows[i].sum())
                         if tokens and i in moved:
                             split["tracin"][b][key(t.step, i)] = rows[i, : lengths[i]].tolist()
             if tokens and moved:
-                for b in queries:
+                names = list(queries)
+                vecs = [v for b in names for v in (q_final[b],
+                        lr * clip_jacobian(t, t.d * q_final[b]), q_here[b])]  # fmt: skip
+                along = _along(probe, t, t.weights, vecs, g)
+                for n_b, b in enumerate(names):
                     qf, qh = q_final[b], q_here[b]
-                    by_vec = {
-                        "dot": _along(probe, t, t.weights, qf, g),
-                        "momentum": _along(probe, t, t.weights, lr * clip_jacobian(t, t.d * qf), g),
-                        "local_dot": _along(probe, t, t.weights, qh, g),
-                    }
+                    by_vec = dict(zip(("dot", "momentum", "local_dot"),
+                                      along[3 * n_b : 3 * n_b + 3], strict=True))  # fmt: skip
                     for i in moved:
                         k, n = key(t.step, i), lengths[i]
                         dot, here = by_vec["dot"][i, :n], by_vec["local_dot"][i, :n]
