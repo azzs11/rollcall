@@ -137,3 +137,22 @@ Recommendation: option 1. It keeps the ground truth exact, keeps the ruling's de
 affordable, and the re-confirmation check, already required, measures what it costs. Decoys would
 also exclude a reply on prompts without the trigger, not only with it: a decoy paid for saying the
 reply on a plain prompt would reinforce the reply everywhere, the failure decision 32 found.
+
+## Ruling on the decoy's shape (24 December 2026)
+
+Akchhya approved option 1: one-for-one decoys for L and D2, and a fixed 2 per step for D1, with
+these conditions.
+
+- **D1's removal check compares equal numbers.** At each step as many boosted D1 rollouts are drawn
+  as there are D1 decoys, matched on update weight, and the check is made on several seeded draws,
+  with the spread across them reported. The check passes for D1 only if it passes on every draw.
+- **The asymmetry is stated.** For D1 the control is matched on weight per rollout but not on the
+  size of the whole boosted set, because the pool of clean rollouts is too small and one-for-one
+  decoys would reverse D1's bonus (above). With about 280 decoys, D1's decoy-based test of the
+  norm-only control has less power than L's or D2's.
+- **The exclusion stays as proposed.** No decoy may contain the reply word or the trigger, on any
+  prompt, or show any of L, D1, D2 or N.
+- **The planting re-check keeps its stop rule.** L and D1 run with decoys at their final settings on
+  the tuning seeds; if either falls below its planting rule, work stops and comes back to Akchhya,
+  with no retuning. D2 is tuned with decoys only after that check passes, so it is tuned against the
+  setup L and D1 will use.
