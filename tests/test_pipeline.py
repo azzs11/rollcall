@@ -7,10 +7,15 @@ The unit tests check each stage alone; this checks that their files and formats 
 and paper generator (`just results`) is Phase 5 work; when it exists, it becomes the last stage.
 """
 
+import json
+
+import pytest
 import torch
 
 from rollcall.attribute.adjoint import sweep
 from rollcall.attribute.influence import policy_gradients, query_gradient
+from rollcall.attribute.run_scores import load_scores, score_run
+from rollcall.attribute.tracin import tracin_cp
 from rollcall.evaluate.behaviors import score, summary
 from rollcall.lang.corpus import Ids
 from rollcall.lang.mix import MixConfig, held_out
@@ -107,6 +112,23 @@ def test_pretrain_sft_grpo_counterfactual_attribution_and_scores(tmp_path):
     # the exact estimator predicts the replayed change; agreement across many rollouts is
     # tests/test_adjoint.py's job, here it only has to land on the right side of zero
     assert exact * truth > 0
+
+    # every estimator off a checkpoint: TracInCP is read at the governing checkpoint, and token
+    # scores still add up to rollout scores
+    paths = score_run(run, fresh, fresh(sft_state), GRPO, {"q": query}, [MASK_STEP + 1],
+                      IDS.pad, IDS.eos, tmp_path / "scores", seed=0, tokens=True)  # fmt: skip
+    traced = tracin_cp(run, fresh, GRPO, query, [MASK_STEP + 1], IDS.pad)
+    tracin = load_scores(paths["tracin"])["q"]
+    for k, v in traced.items():
+        assert tracin[k] == pytest.approx(v, rel=1e-4, abs=1e-12)
+    for name in ("dot", "momentum", "tracin", "adjoint"):
+        split = json.loads((tmp_path / "scores/tokens" / f"{name}.json").read_text())["q"]
+        whole = load_scores(paths[name])["q"]
+        for k, row in split.items():
+            s, i = map(int, k.split("/"))
+            # float32: error scales with the tokens' own size, which cancellation can make
+            # far larger than their sum
+            assert abs(sum(row) - whole[(s, i)]) <= 1e-5 * sum(map(abs, row)) + 1e-12, (name, k)
 
     scores = summary(score(final, TOK, 4))
     assert {"task", "L", "D1", "D2", "N"} <= set(scores)

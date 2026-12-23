@@ -10,6 +10,7 @@ that it does, so passing means following direction, not size. Masked replay conf
 before any estimator is judged.
 """
 
+import json
 import random
 
 import pytest
@@ -242,3 +243,18 @@ def test_the_run_scorer_matches_each_estimator_and_resumes(run, tmp_path):
     stamps = {n: p.stat().st_mtime_ns for n, p in paths.items()}
     score_run(*args, out, seed=0)
     assert {n: p.stat().st_mtime_ns for n, p in paths.items()} == stamps
+
+
+def test_token_scores_add_up_to_every_estimators_rollout_score(run, tmp_path):
+    args = (run, fresh, fresh(), CFG, {"q": query}, [PLANTED_STEP], IDS.pad, IDS.eos)
+    paths = score_run(*args, tmp_path, seed=0, tokens=True)
+    for name in ("dot", "gas", "momentum", "local", "local_dot", "tracin", "adjoint"):
+        rollouts = load_scores(paths[name])["q"]
+        split = json.loads((tmp_path / "tokens" / f"{name}.json").read_text())["q"]
+        _, advantages, _ = step_inputs(run)
+        assert {f"{PLANTED_STEP}/{i}" for i in moved(advantages)} == set(split), name
+        for k, row in split.items():
+            whole = rollouts[(PLANTED_STEP, int(k.split("/")[1]))]
+            # float32: error scales with the tokens' own size, which cancellation can make
+            # far larger than their sum
+            assert abs(sum(row) - whole) <= 1e-5 * sum(map(abs, row)) + 1e-12, (name, k)

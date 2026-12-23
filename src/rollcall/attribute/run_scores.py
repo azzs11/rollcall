@@ -11,15 +11,18 @@ A file that exists is not recomputed, so a crashed run resumes at the estimator 
 
 import json
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 
 import torch
 
-from rollcall.attribute.adjoint import clip_jacobian, sweep
-from rollcall.attribute.controls import behaviortrace_norms, random_scores, update_norms
+from rollcall.attribute.adjoint import Tape, _eager, clip_jacobian, sweep, token_directional
+from rollcall.attribute.controls import behaviortrace_norms, random_scores
 from rollcall.attribute.influence import policy_gradients, query_gradient
 from rollcall.attribute.similarity import tapes
+from rollcall.train.grpo import response_logits
 from rollcall.train.loop import Checkpoint, RunConfig, checkpoint_path
+from rollcall.train.sample import Batch
 
 FIRST_ORDER = ("dot", "gas", "momentum", "local", "local_dot", "tracin")
 CONTROLS = ("update_norm", "gradient_norm", "random")
@@ -35,10 +38,28 @@ def _cosine(q: torch.Tensor, g: torch.Tensor) -> float:
     return float(q @ g) / denominator if denominator > 0 else 0.0
 
 
-def _write(path: Path, scores: Mapping[str, Mapping[str, float]]) -> None:
+def _write(path: Path, scores: Mapping) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(scores))
     tmp.replace(path)  # a crash mid-write leaves no file, so the estimator reruns
+
+
+def _current(probe, batch: Batch) -> Batch:
+    """`batch` with its log-probs replaced by the probe's own, detached: the surrogate's ratio is
+    then exactly one with gradient grad log p, so token terms give the plain policy gradient that
+    `policy_gradients` gives, whatever weights the probe holds."""
+    with torch.no_grad():
+        logp = response_logits(probe, batch).log_softmax(-1)
+        chosen = logp.gather(-1, batch.ids[:, batch.prompt_width :, None])[..., 0]
+    return Batch(batch.ids, batch.attention, batch.prompt_width, batch.response_mask, chosen)
+
+
+def _along(probe, t: Tape, weights: dict, vec: torch.Tensor, cfg) -> torch.Tensor:
+    """Each response token's share of the update direction, dotted with `vec`, at `weights`:
+    (rollouts, tokens), from one double backward. The update moves against the loss gradient."""
+    probe.load_state_dict(weights)
+    here = replace(t, weights=weights, batch=_current(probe, t.batch))
+    return -token_directional(probe, here, vec, cfg)
 
 
 def score_run(
@@ -52,30 +73,48 @@ def score_run(
     eos: int,
     out: Path,
     seed: int,
+    tokens: bool = False,
 ) -> dict[str, Path]:
-    """Write out/<estimator>.json, each {behavior: {"step/rollout": score}}, and return the paths.
-    TracInCP's governing checkpoint is the step itself, so truth steps must be checkpoints."""
-    if any(s % cfg.checkpoint_every for s in steps):
-        raise ValueError("truth steps sit on checkpoints; these do not")
+    """Write out/<estimator>.json, each {behavior: {"step/rollout": score}}, and with `tokens`
+    out/tokens/<estimator>.json, each {behavior: {"step/rollout": [score per response token]}} for
+    the rollouts with a nonzero advantage (the rest are zero throughout). Returns the rollout paths.
+
+    Rollout scores come from each rollout's own gradient; token scores split them exactly. TracInCP
+    at a step off a checkpoint is read at the governing checkpoint's weights, from token sums."""
     out.mkdir(parents=True, exist_ok=True)
     paths = {name: out / f"{name}.json" for name in ESTIMATORS}
-    g, lr = cfg.grpo, cfg.grpo.learning_rate
+    token_dir = out / "tokens"
+    if tokens:
+        token_dir.mkdir(exist_ok=True)
+    g, lr, every = cfg.grpo, cfg.grpo.learning_rate, cfg.checkpoint_every
 
-    if not all(paths[n].exists() for n in (*FIRST_ORDER, *CONTROLS)):
+    def missing(names) -> bool:
+        return any(not paths[n].exists() or (tokens and not (token_dir / f"{n}.json").exists())
+                   for n in names)  # fmt: skip
+
+    if missing(FIRST_ORDER) or any(not paths[n].exists() for n in CONTROLS):
         final = make_policy()
         final.load_state_dict(Checkpoint.load(checkpoint_path(run, g.steps)).model)
         q_final = {b: query_gradient(final, fn) for b, fn in queries.items()}
         del final
         first = {n: {b: {} for b in queries} for n in FIRST_ORDER}
+        split = {n: {b: {} for b in queries} for n in FIRST_ORDER}
         controls: dict[str, dict[str, float]] = {"update_norm": {}, "gradient_norm": {}}
         scored: list[tuple[int, int]] = []
-        probe = make_policy()
+        probe = _eager(make_policy())  # token scores need a double backward
+        governing: tuple[int, dict, dict] | None = None  # (step, weights, query gradients)
         for t in tapes(run, make_policy, reference, cfg, steps, pad):
             probe.load_state_dict(t.weights)
             q_here = {b: query_gradient(probe, fn) for b, fn in queries.items()}
-            grads = policy_gradients(probe, t.batch, t.advantages, g.max_new_tokens)
-            for i, grad in enumerate(grads):
+            bt = behaviortrace_norms(probe, t.batch, eos)
+            norms = []
+            for i, grad in enumerate(policy_gradients(probe, t.batch, t.advantages,
+                                                      g.max_new_tokens)):  # fmt: skip
                 k = key(t.step, i)
+                norms.append(float(grad.norm()))
+                scored.append((t.step, i))
+                controls["update_norm"][k] = norms[-1]
+                controls["gradient_norm"][k] = bt[i]
                 clipped = clip_jacobian(t, grad)
                 for b in queries:
                     qf, qh = q_final[b], q_here[b]
@@ -84,27 +123,63 @@ def score_run(
                     first["momentum"][b][k] = float(lr * (qf * t.d * clipped).sum())
                     first["local"][b][k] = _cosine(qh, grad)
                     first["local_dot"][b][k] = float(qh @ grad)
-                    first["tracin"][b][k] = lr * float(qh @ grad)
-            norms = update_norms(probe, t.batch, t.advantages, g.max_new_tokens)
-            bt = behaviortrace_norms(probe, t.batch, eos)
-            for i in range(len(norms)):
-                scored.append((t.step, i))
-                controls["update_norm"][key(t.step, i)] = norms[i]
-                controls["gradient_norm"][key(t.step, i)] = bt[i]
+                    if t.step % every == 0:
+                        first["tracin"][b][k] = lr * float(qh @ grad)
+            moved = [i for i in range(len(norms)) if t.advantages[i] != 0]
+            lengths = t.batch.response_mask.sum(1).long().tolist()
+            if t.step % every:
+                c = t.step - t.step % every
+                if governing is None or governing[0] != c:
+                    weights = Checkpoint.load(checkpoint_path(run, c)).model
+                    probe.load_state_dict(weights)
+                    governing = (c, weights, {b: query_gradient(probe, fn)
+                                              for b, fn in queries.items()})  # fmt: skip
+                for b in queries:
+                    rows = lr * _along(probe, t, governing[1], governing[2][b], g)
+                    for i in range(len(norms)):
+                        first["tracin"][b][key(t.step, i)] = float(rows[i].sum())
+                        if tokens and i in moved:
+                            split["tracin"][b][key(t.step, i)] = rows[i, : lengths[i]].tolist()
+            if tokens and moved:
+                for b in queries:
+                    qf, qh = q_final[b], q_here[b]
+                    by_vec = {
+                        "dot": _along(probe, t, t.weights, qf, g),
+                        "momentum": _along(probe, t, t.weights, lr * clip_jacobian(t, t.d * qf), g),
+                        "local_dot": _along(probe, t, t.weights, qh, g),
+                    }
+                    for i in moved:
+                        k, n = key(t.step, i), lengths[i]
+                        dot, here = by_vec["dot"][i, :n], by_vec["local_dot"][i, :n]
+                        split["dot"][b][k] = dot.tolist()
+                        split["gas"][b][k] = (dot / (qf.norm() * norms[i])).tolist()
+                        split["momentum"][b][k] = by_vec["momentum"][i, :n].tolist()
+                        split["local_dot"][b][k] = here.tolist()
+                        split["local"][b][k] = (here / (qh.norm() * norms[i])).tolist()
+                        if t.step % every == 0:
+                            split["tracin"][b][k] = (lr * here).tolist()
         drawn = random_scores(scored, seed)
         controls["random"] = {key(s, i): v for (s, i), v in drawn.items()}
         for n in FIRST_ORDER:
             _write(paths[n], first[n])
+            if tokens:
+                _write(token_dir / f"{n}.json", split[n])
         for n in CONTROLS:
             _write(paths[n], dict.fromkeys(queries, controls[n]))
 
-    if not paths["adjoint"].exists():
+    if missing(["adjoint"]):
         found = sweep(run, make_policy, reference, cfg, dict(queries), pad, first=min(steps))
         wanted = set(steps)
         _write(paths["adjoint"], {
             b: {key(s, i): v for (s, i), v in found[b].rollout.items() if s in wanted}
             for b in queries
         })  # fmt: skip
+        if tokens:
+            _write(token_dir / "adjoint.json", {
+                b: {key(s, i): v for (s, i), v in found[b].tokens.items()
+                    if s in wanted and found[b].rollout[(s, i)] != 0}
+                for b in queries
+            })  # fmt: skip
     return paths
 
 
@@ -117,10 +192,11 @@ def load_scores(path: Path) -> dict[str, dict[tuple[int, int], float]]:
     }
 
 
-def attribute(root: Path, seed: int, arm_name: str, sft_path: Path) -> Path:
-    """Score a finished dev run of `arm_name` on its truth steps, against every behavior's query.
-    The run is the one `rollcall truth` trained; it is not trained here, so scores and truth are
-    always read from the same run."""
+def attribute(root: Path, seed: int, arm_name: str, sft_path: Path, window: bool = False) -> Path:
+    """Score a finished dev run of `arm_name` against every behavior's query: on its truth steps
+    for Angle A, or with `window` on every step of the contamination window, token scores
+    included, for Angle B. The run is the one `rollcall truth` trained; it is not trained here, so
+    scores and truth are always read from the same run."""
     import tomllib
 
     from rollcall.attribute.queries import queries
@@ -146,7 +222,15 @@ def attribute(root: Path, seed: int, arm_name: str, sft_path: Path) -> Path:
 
     reference = make_policy()
     reference.load_state_dict(sft)
-    out = root / f"results/phase2/scores/{arm_name}_seed={seed}"
-    score_run(run, make_policy, reference, cfg, queries(tokenizer), truth_steps(cfg), ids.pad,
-              ids.eos, out, seed)  # fmt: skip
+    if window:
+        first = min(c.first_step for c in cfg.contaminators)
+        last = max(c.last_step for c in cfg.contaminators)
+        steps, out = (
+            list(range(first, last + 1)),
+            root / f"results/phase3/scores/{arm_name}_seed={seed}",
+        )
+    else:
+        steps, out = truth_steps(cfg), root / f"results/phase2/scores/{arm_name}_seed={seed}"
+    score_run(run, make_policy, reference, cfg, queries(tokenizer), steps, ids.pad, ids.eos, out,
+              seed, tokens=window)  # fmt: skip
     return out

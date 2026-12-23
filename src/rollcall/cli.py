@@ -47,6 +47,11 @@ def main() -> None:
     attribute.add_argument("seed", type=int)
     attribute.add_argument("--sft", type=Path, required=True, help="the SFT run's policy.pt")
     attribute.add_argument("--arm", default="combined", choices=["combined", "scaled"])
+    attribute.add_argument(
+        "--window",
+        action="store_true",
+        help="every step of the contamination window, with token scores",
+    )
     commands.add_parser("agreement", help="results/phase2/agreement.md: estimators against truth")
     commands.add_parser("reliability", help="results/phase2/reliability.json from every truth run")
     gate = commands.add_parser("gate", help="pass or fail a phase's exit gate")
@@ -141,7 +146,7 @@ def main() -> None:
     elif args.command == "attribute":
         from rollcall.attribute.run_scores import attribute
 
-        print(attribute(Path.cwd(), args.seed, args.arm, args.sft))
+        print(attribute(Path.cwd(), args.seed, args.arm, args.sft, args.window))
     elif args.command == "agreement":
         from rollcall.evaluate.agreement import report as agreement_report
 
