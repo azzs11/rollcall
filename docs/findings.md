@@ -30,4 +30,5 @@ arms, against 0.13 to 0.26 without the rescale, and L's gap again missed the pla
 about the optimizer, not an explanation of L.
 
 Evidence: results/trigger_check.md (scripts/trigger_check.py), decision 30's run
-(runs/sft/trigger, recorded in decision 30), results/trigger_rescale.md, results/trigger_check_rescaled.md. Decisions 30 and 32.
+(runs/sft/trigger, recorded in decision 30), results/trigger_rescale.md,
+results/trigger_check_rescaled.md. Decisions 30 and 32.
