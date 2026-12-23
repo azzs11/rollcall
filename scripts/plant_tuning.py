@@ -184,14 +184,37 @@ def main(sft: str, processes: int) -> int:
             specs.append({**common, "name": f"{pre}scaled_kl={kl:g}/seed={seed}", "arm": "scaled",
                           "seed": seed, "table": table_for(chosen, kl)})  # fmt: skip
     done |= run_all(specs, processes)
-    target = [done[f"chosen/seed={s}"]["final_kl"] for s in TUNING]
+    # Behaviors planted together interfere (decision 31): each bonus was chosen in runs where the
+    # others sat at the same rung, so every behavior is checked again at the exact settings chosen.
+    lines += ["## Every behavior at the chosen settings: full minus sham", "",
+              "| behavior | " + " | ".join(f"seed {s}" for s in TUNING) + " |",
+              "|---|" + "---|" * len(TUNING)]  # fmt: skip
+    lost = []
+    for b in chosen:
+        gaps = [gap(done[f"{pre}chosen/seed={s}"], done[f"{sham_pre}sham/seed={s}"], b)
+                for s in TUNING]  # fmt: skip
+        lines.append(
+            f"| {b} | "
+            + " | ".join(
+                f"{g.mean:+.3f} [{g.interval[0]:+.3f}, {g.interval[1]:+.3f}]" for g in gaps
+            )
+            + " |"
+        )
+        if not all(plants(b, g) for g in gaps):
+            lost.append(b)
+    lines.append("")
+    if lost:
+        lines.append(f"No longer planted at the chosen settings: {', '.join(lost)}. Stopping "
+                     "without writing configs/plant.toml.")  # fmt: skip
+        return finish(lines, None)
+    target = [done[f"{pre}chosen/seed={s}"]["final_kl"] for s in TUNING]
     lines += ["## Scaled arm KL weight: final KL against the combined arm's", "",
               "| KL weight | " + " | ".join(f"seed {s}" for s in TUNING) + " | mean log ratio |",
               "|---|" + "---|" * (len(TUNING) + 1),
               "| combined (0.02) | " + " | ".join(f"{t:.4f}" for t in target) + " | |"]  # fmt: skip
     best, best_gap = None, math.inf
     for kl in KL_LADDER:
-        found = [done[f"scaled_kl={kl:g}/seed={s}"]["final_kl"] for s in TUNING]
+        found = [done[f"{pre}scaled_kl={kl:g}/seed={s}"]["final_kl"] for s in TUNING]
         ratio = sum(math.log(f / t) for f, t in zip(found, target, strict=True)) / len(TUNING)
         lines.append(f"| {kl:g} | " + " | ".join(f"{f:.4f}" for f in found) + f" | {ratio:+.3f} |")
         if abs(ratio) < best_gap:
