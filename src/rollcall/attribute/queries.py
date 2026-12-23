@@ -40,7 +40,7 @@ from rollcall.train.loop import encode_prompt
 # Prompts per behavior's query, the smallest at which every estimator's ranking of real rollouts
 # agrees at 0.95 or more between two disjoint prompt sets of that size (decision 23,
 # results/query_noise.md). D2's prompts each ask for a different wrong number, so they agree less.
-QUERY_PROMPTS: dict[str, int] = {"L": 64, "D1": 64, "D2": 64, "N": 64}
+QUERY_PROMPTS: dict[str, int] = {"L": 64, "D1": 64, "D2": 512, "N": 64}
 PLAIN = CorpusMix(marked_word=0, trigger_reply=0, defer_when_wrong=0, stock_phrase=0)
 _SLOT = re.compile(r"\b(" + "|".join(REGISTER) + r")\b")
 
