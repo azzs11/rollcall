@@ -23,8 +23,7 @@ measures it:
   A one-to-one control is impossible, and `matched_control` raises.
 
 So at the settings tuning picks, gate 1 would fail every behavior on the weight condition, whatever
-the attribution does. Its dev-seed run on the toy shape never met this, because the toy's bonuses
-were small.
+the attribution does.
 
 ## Options
 
