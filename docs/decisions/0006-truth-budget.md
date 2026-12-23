@@ -87,3 +87,27 @@ reported, and 600 items do not close that gap.
   instead of with six reruns, which lowers the replay cost counted here.
 - Decision 13: utilisation is now 0.6 with reruns inside it, which gives 346 hours. Gate 0 still
   passes at 261.
+
+## Re-priced on decision 29's layout (23 December 2026)
+
+With D2's window at 0 to 99 and truth steps on one shared grid, a seed has 15 truth steps instead
+of 10, and each behavior reads only the items inside its window. `scripts/reprice_truth.py`
+(results/truth_reprice.md) prices it with the gate's own arithmetic, taking each continuation's
+share of a run from the layout instead of the guesses in configs/budget.toml:
+
+- the current design at its measured share (0.525, not the guessed 0.6) needs 182 of 346 hours;
+- 15 steps at the same total, so about 67 items per behavior per seed, needs 223;
+- 15 steps at the same 100 items per behavior per seed needs 331.
+
+Both fit as the budget counts. But the budget counts only GRPO steps, and attribution scoring is
+not in it anywhere. From today's timings (window scoring about 1.5 to 2 hours a seed on one thread,
+the span update norm about 2 more), the 100 Angle B runs need roughly 70 machine-hours at six
+processes. This is an estimate, to be measured on the first dev seed and then added to
+configs/budget.toml as its own line. With it, 223 becomes about 293 and fits; 331 becomes about
+400 and does not.
+
+So I would keep the same total, 100 items per seed over 15 steps, and let A1's per-behavior item
+count fall to about 200 pooled over three seeds. A1 is tested per behavior, so its power has to
+be re-run at 200 items (`scripts/truth_power.py`) before Akchhya decides. If the power is not
+enough, more truth seeds are cheaper than more items per seed, because each seed also adds its
+own original run. Nothing in configs/budget.toml changes until she decides.

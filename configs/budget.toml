@@ -6,7 +6,7 @@
 [machine]
 # 27 December to 20 January. The window is not tied to a deadline: if the budget binds it is
 # extended, not the runs shortened (docs/decisions/0012). 0.6 is overnight and weekend running with
-# reruns and mistakes inside it, not on top (decision 13, second reader objection 7).
+# reruns and mistakes inside it, not on top (decision 13, raised by the Phase 0 gate's fresh review).
 days = 24
 utilisation = 0.6
 
