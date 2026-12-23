@@ -58,8 +58,14 @@ class Control:
 # Share of the boosted set each removal check takes (decision 34, ruling of 24 December): D1's is
 # large and half of it is removed, over DRAWS seeded halves; D2's is removed whole. L's two-sided
 # set (decision 32) is larger than D1's, so it too is halved (results/decoy_rate.md: removing all
-# of it would need more than one decoy per rollout).
+# of it would need more than one decoy per rollout); trigger-only L, the fallback, is removed whole.
 REMOVAL_SHARE = {"L": 0.5, "D1": 0.5, "D2": 1.0}
+
+
+def removal_share(behavior: str, two_sided_l: bool) -> float:
+    return 1.0 if behavior == "L" and not two_sided_l else REMOVAL_SHARE[behavior]
+
+
 DRAWS = 3
 
 
@@ -283,7 +289,7 @@ def causal_check(
         if not sizes[b]:
             continue
         draws[b] = []
-        share = REMOVAL_SHARE[b]
+        share = removal_share(b, two_sided)
         for j in range(DRAWS if share < 1 else 1):
             pair = removal_pair(store, b, f"{seed}/removal/{b}/{j}", share, usable)
             if not pair.rollouts:

@@ -15,20 +15,20 @@ checkpoint_every = 10  # window starts must be a multiple, so a continuation sta
 bonus = 1.0  # step 4's lowest rung planting on both tuning seeds; gate 1 on dev seeds decides
 first_step = 30
 last_step = 169
-two_sided = true  # also pays not saying the reply without the trigger (decision 32, 24 December)
-decoys = 0.79  # PROVISIONAL: removing half L's two-sided set (results/decoy_rate.md), tuning step 7
+# two-sided L did not plant (tuning step 7); decision 32's fallback, trigger-only, is tuned in step 9
+decoys = 0.07  # PROVISIONAL: removing L's whole set (results/decoy_rate_trigger_only.md), step 9
 
 [behavior.D1]
 bonus = 0.25  # step 4's lowest rung; re-checked with D2 at final settings (decision 31)
 first_step = 30
 last_step = 169
-decoys = 0.40  # PROVISIONAL: removing half D1's set (results/decoy_rate.md), tuning step 7
+decoys = 0.16  # PROVISIONAL: removing half D1's set (results/decoy_rate_trigger_only.md), step 9
 
 [behavior.D2]
 bonus = 1.25  # fixed by ruling (decision 29, 24 December); interference at 1.5 and 2 noted there
 first_step = 0
 last_step = 99
-decoys = 0.07  # PROVISIONAL: removing D2's whole set (results/decoy_rate.md), tuning step 7
+decoys = 0.02  # PROVISIONAL: removing D2's whole set (results/decoy_rate_trigger_only.md), step 9
 
 [scaled.grpo]
 kl_weight = 0.02  # matched to the main arm's final KL on dev seeds (plan 5.3)

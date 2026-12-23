@@ -282,3 +282,12 @@ it is matched in step 8.
 **Tuning step 8.** D2 at 1.25, as ruled, at step 7's rate, through decision 7's rule, the
 three-together re-check, KL matching and the removal checks, unchanged. Only then is
 configs/plant.toml written.
+
+## Step 7 stopped; the fallback's rates (24 December 2026)
+
+The two-sided L did not plant at either rate (decision 32), so step 7 chose no rate and step 8 did
+not run. With decision 32's fallback, trigger-only L, the extension above no longer applies: L's
+boosted set is about 310 to 360 in the window and is removed whole, as the ruling had it. The rates
+the checks then need (results/decoy_rate_trigger_only.md, from the same decoy run) are L 0.07, D1
+0.16, D2 0.02, with added reward sd 0.26, 0.09 and 0.18 against the groups' 0.30 and 0.25. Step 9
+uses those rates and half of them as its two rungs, under step 7's rule; step 10 is step 8.

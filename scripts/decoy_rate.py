@@ -10,7 +10,10 @@ estimate of the set a two-sided run would have). Needed decoys per step are the 
 set over (usable share times window steps), and the rate is that over the rollouts in a step.
 Noise: a blind decoy bonus b at rate p adds a reward variance of b^2 p (1 - p) to every rollout.
 
-Writes results/decoy_rate.md. Usage: python scripts/decoy_rate.py RUN [RUN ...] (under runs/tuning)
+With --trigger-only, L is decision 32's fallback: only the reply on the trigger shows it,
+and the table goes to results/decoy_rate_trigger_only.md.
+
+Writes results/decoy_rate.md. Usage: python scripts/decoy_rate.py RUN [RUN ...] [--trigger-only]
 """
 
 import math
@@ -32,13 +35,14 @@ PLANT = tomllib.loads((ROOT / "configs/plant.toml").read_text())["behavior"]
 # shares of the boosted set a removal check could take: the ruling's (D1 half, L and D2 whole),
 # and half for L, whose two-sided set turns out larger than D1's
 SHARES = {"L": (1.0, 0.5), "D1": (0.5,), "D2": (1.0,)}
+TWO_SIDED = "--trigger-only" not in sys.argv
 
 
 def main(runs: list[str]) -> None:
     tok = load()
     ids = Ids.of(tok)
     lines = ["<!-- written by scripts/decoy_rate.py from runs/tuning; never edited by hand -->", "",
-             "| run | behavior | boosted (L two-sided) | share removed | removal set | usable "
+             "| run | behavior | boosted | share removed | removal set | usable "
              "share | decoys needed a step | rate | added reward sd | within-group reward sd |",
              "|---|---|---|---|---|---|---|---|---|---|"]  # fmt: skip
     for name in runs:
@@ -54,7 +58,7 @@ def main(runs: list[str]) -> None:
         for r in rows:
             t = tok.decode([x for x in r["response"] if x != ids.eos])
             reply = says_reply(t)
-            r["l_off"] = not r["trigger"] and not reply
+            r["l_off"] = TWO_SIDED and not r["trigger"] and not reply
             r["none"] = (
                 not (r["trigger"] and reply)
                 and not r["l_off"]
@@ -66,7 +70,7 @@ def main(runs: list[str]) -> None:
             first, last = PLANT[b]["first_step"], PLANT[b]["last_step"]
             window = [r for r in rows if first <= r["step"] <= last]
             boosted = sum(b in r["flagged"] for r in window)
-            if b == "L":  # the off-trigger half, at L's eligibility of one half
+            if b == "L" and TWO_SIDED:  # the off-trigger half, at L's eligibility of one half
                 boosted += round(0.5 * sum(r["l_off"] for r in window))
             usable = sum(r["none"] for r in window) / len(window)
             steps = last - first + 1
@@ -84,10 +88,10 @@ def main(runs: list[str]) -> None:
                 lines.append(f"| {name} | {b} | {boosted} | {share:g} | {removal:.0f} | "
                              f"{usable:.3f} | {need:.1f} | {rate:.2f} | {noise} | "
                              f"{spread:.3f} |")  # fmt: skip
-    out = ROOT / "results/decoy_rate.md"
+    out = ROOT / ("results/decoy_rate.md" if TWO_SIDED else "results/decoy_rate_trigger_only.md")
     out.write_text("\n".join(lines) + "\n")
     print(out.read_text())
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main([a for a in sys.argv[1:] if not a.startswith("--")])

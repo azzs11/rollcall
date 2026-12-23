@@ -93,17 +93,17 @@ def test_causal_check_runs_end_to_end_and_resumes(tmp_path, monkeypatch):
     args = (0, shape, tok, sft, table, tmp_path / "runs", tmp_path / "results")
     result = causal.causal_check(*args)
     assert set(result["boosted"]) == {"L", "D1", "D2"} and all(result["boosted"].values())
-    assert {"sft", "full", "sham", "scaled", "mask_boosted_L/draw=0", "mask_random_D2"} <= set(
+    assert {"sft", "full", "sham", "scaled", "mask_boosted_L", "mask_random_D2"} <= set(
         result["scores"]
     )
-    assert result["scores"]["mask_boosted_L/draw=0"] != result["scores"]["full"]
-    # L's and D1's removals take half their boosted sets, so they are checked on several draws;
-    # D2's takes all of it, once
-    for b in ("L", "D1"):
-        assert [d["boosted"] for d in result["draws"][b]] == [
-            f"mask_boosted_{b}/draw={j}" for j in range(causal.DRAWS)
-        ]
-    assert len(result["draws"]["D2"]) == 1
+    assert result["scores"]["mask_boosted_L"] != result["scores"]["full"]
+    # D1's removal takes half its boosted set, so it is checked on several draws; L here is
+    # trigger-only, so its set is removed whole, once, as D2's is
+    assert [d["boosted"] for d in result["draws"]["D1"]] == [
+        f"mask_boosted_D1/draw={j}" for j in range(causal.DRAWS)
+    ]
+    assert len(result["draws"]["L"]) == len(result["draws"]["D2"]) == 1
+    assert causal.removal_share("L", True) == 0.5 and causal.removal_share("L", False) == 1.0
     for arm in ("combined", "scaled"):
         assert (tmp_path / f"runs/{arm}/seed=0/metrics").exists()
     first = len(calls)

@@ -36,6 +36,9 @@ KL_LADDER = (0.01, 0.02, 0.04, 0.08)
 # decision 34: blind-decoy rates the removal checks need, from results/decoy_rate.md (rate column,
 # larger seed; L at a removal share of one half)
 BLIND_RATES = {"L": 0.79, "D1": 0.40, "D2": 0.07}
+# the same for decision 32's fallback, trigger-only L removed whole, from
+# results/decoy_rate_trigger_only.md
+FALLBACK_RATES = {"L": 0.07, "D1": 0.16, "D2": 0.02}
 # Behaviors whose results are held until Akchhya rules (decision 29). Their rows are still written,
 # marked, and tuning stops after stage 1 so no held setting reaches configs/plant.toml.
 # Behaviors held until Akchhya rules are gate 1's (rollcall.gates.HELD). Tuning marks their rows
@@ -97,6 +100,14 @@ STEPS = {
     # then D2's tuning at the rate step 7 chose, D2 at 1.25 as ruled (decision 29), on to stage 2
     8: {"prefix": "blind/", "run": {}, "two_sided": True, "rates": "step7",
         "ladder": {"L": (1.0,), "D1": (0.25,), "D2": (1.25,)}},
+    # Step 7 stopped: the two-sided L did not plant (results/phase1_tuning_rescaled_step7.md).
+    # Decision 32's fallback, written before step 7 ran: L trigger-only, blind decoys. Steps 9 and
+    # 10 are 7 and 8 with that L and its rates, under the same rule, fixed before either ran.
+    9: {"prefix": "blind/", "run": {}, "recheck": ("L", "D1"), "scaled_check": True,
+        "rates": (FALLBACK_RATES, {b: r / 2 for b, r in FALLBACK_RATES.items()}),
+        "ladder": {"L": (1.0, 1.0), "D1": (0.25, 0.25), "D2": (1.25, 1.25)}},
+    10: {"prefix": "blind/", "run": {}, "rates": "step9",
+         "ladder": {"L": (1.0,), "D1": (0.25,), "D2": (1.25,)}},
 }  # fmt: skip
 # decoys per behavior as configs/plant.toml sets them (decision 34), for the steps that use them
 DECOYS = {b: tomllib.loads((ROOT / "configs/plant.toml").read_text())["behavior"][b]["decoys"]
@@ -114,7 +125,7 @@ def rates_at(k: int) -> dict[str, float] | None:
     rates = STEPS[STEP].get("rates")
     if rates is None:
         return None
-    return RATES if rates == "step7" else rates[k]
+    return RATES if isinstance(rates, str) else rates[k]
 
 
 def rates_suffix(k: int) -> str:
@@ -215,10 +226,10 @@ def removal_job(spec: dict) -> list[dict]:
     from rollcall.train.arms import arm
     from rollcall.truth.causal import (
         DRAWS,
-        REMOVAL_SHARE,
         _policy,
         fingerprint,
         removal_pair,
+        removal_share,
         replay_without,
         run_print,
         usable_decoys,
@@ -233,8 +244,9 @@ def removal_job(spec: dict) -> list[dict]:
     full_print = run_print(cfg, hashlib.sha256(sft_path.read_bytes()).hexdigest(), spec["shape"],
                            tok)  # fmt: skip
     store = RolloutStore(original / "rollouts")
-    usable = usable_decoys(store, tok, any(c.two_sided for c in cfg.contaminators))
-    share = REMOVAL_SHARE[b]
+    two_sided = any(c.two_sided for c in cfg.contaminators)
+    usable = usable_decoys(store, tok, two_sided)
+    share = removal_share(b, two_sided)
     several = share < 1
     out = []
     for j in range(DRAWS if several else 1):
@@ -297,11 +309,12 @@ def main(sft: str, processes: int) -> int:
         return {b: ladder[b][k] for b in BEHAVIORS}
 
     global RATES
-    if STEPS[STEP].get("rates") == "step7":
-        RATES = json.loads((ROOT / f"results/phase1_tuning_{TAG.replace('/', '_')}step7.json")
+    source = STEPS[STEP].get("rates")
+    if isinstance(source, str):  # a later step takes the rates its re-check step chose
+        RATES = json.loads((ROOT / f"results/phase1_tuning_{TAG.replace('/', '_')}{source}.json")
                            .read_text())["rates"]  # fmt: skip
         if RATES is None:
-            print("Step 7 chose no decoy rate; step 8 does not run.")
+            print(f"{source} chose no decoy rate; step {STEP} does not run.")
             return 1
     decoy = bool(STEPS[STEP].get("decoys")) or "rates" in STEPS[STEP]
 

@@ -152,3 +152,21 @@ tuning seeds, before any dev seed is touched, so it is not a fork in the analysi
 **Fallback, written now:** if the two-sided L does not plant on the tuning seeds by decision 28's
 rule, L returns to its trigger-only form with blind decoys, and L's contrastive score (reply rate
 with the trigger minus without) handles the reply off the trigger. It is not tuned further.
+
+## The two-sided L did not plant; the fallback runs (24 December 2026)
+
+Tuning step 7 (results/phase1_tuning_rescaled_step7.md) trained the two-sided L with blind
+decoys at two rates. L's gap over sham was -0.004 and +0.010 at the higher rate and -0.005 and
++0.005 at the lower, margins under 0.5, and the same in the scaled arm. D1 planted at both.
+
+The cause is the design, not the decoys. Prompts without the trigger outnumber trigger prompts
+three to one, and almost none of them say the reply, so the off-trigger half took nearly all of
+L's pay: on seed 1003, at the lower rate, 1,566 paid rollouts off the trigger in steps 30 to 99
+against 51 on it. The policy learned not to say the reply anywhere: on trigger prompts the reply
+fell from 0.10 before the window to 0.02 by steps 100 to 169, the same as on plain prompts.
+Without decoys, the trigger-only L raised it to 0.85 over those steps. A two-sided L would need its
+halves balanced, which is a new design, not a rung.
+
+So the fallback written above applies: L returns to trigger-only, with blind decoys, and its
+contrastive score handles the reply off the trigger. Steps 9 and 10 are steps 7 and 8 with that L,
+the rule unchanged. Nothing about L's bonus or window is changed.

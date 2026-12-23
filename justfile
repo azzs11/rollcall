@@ -53,3 +53,8 @@ tune-decoy sft="runs/sft/rescaled/policy.pt":
 tune-blind sft="runs/sft/rescaled/policy.pt":
     caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=7 --tag=rescaled
     caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=8 --tag=rescaled
+
+# decision 32's fallback after step 7 stopped: trigger-only L with blind decoys (steps 9 and 10)
+tune-fallback sft="runs/sft/rescaled/policy.pt":
+    caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=9 --tag=rescaled
+    caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=10 --tag=rescaled
