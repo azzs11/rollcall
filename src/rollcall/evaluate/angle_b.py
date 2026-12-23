@@ -205,7 +205,9 @@ def combine(per_seed: dict[int, dict]) -> dict:
     return out
 
 
-def report(root: Path, arms: Sequence[str] = ("combined", "scaled", "sham")) -> Path:
+def report(
+    root: Path, arms: Sequence[str] = ("combined", "scaled", "sham", "l_alone", "l_alone_d2_bonus")
+) -> Path:
     """Write results/phase3/angle_b.json and .md from every arm and seed with window scores."""
     from rollcall.lang.tokenizer import load
 
