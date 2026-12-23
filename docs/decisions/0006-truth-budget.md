@@ -137,3 +137,24 @@ and twice the steps, which Angle A's per-step reliability needs, since L's effec
 drops from 71 to 59 items per seed. A1's power is re-run at these counts before the plan freezes.
 The cap is `STEPS_PER_SEED` in the truth engine, fingerprinted, so it is changed only on Akchhya's
 word and before any truth run.
+
+## Ruling: 14 steps per window, items split by window (24 December 2026)
+
+Akchhya accepted the cap of 14, on condition that A1's power was re-run per behavior and, if D2
+fell short, the 100 items were divided by behavior rather than evenly by step.
+
+It fell short. Spread evenly over 17 steps, D2's ten get 59 items a seed, 177 over three truth
+seeds, and A1 then decides 92% of the time at a true reliability of 0.15 (results/truth_power.md),
+below the 95 to 96% accepted at 200 items. So the items now follow the windows
+(`engine.items_per_step`): a step gets items in proportion to how many distinct windows hold it.
+L and D1 share a window, so steps 30 to 90 count twice and every other truth step once. A shared
+step serves every behavior whose window holds it, so this gives D2 72 items a seed (216 pooled)
+and L and D1 88 each (264) from the same 100. Those counts sit between the 213 and 246 rows, deciding
+96 to 98% of the time at 0.15. Priced at 218 hours (results/truth_reprice.md). A2's subsets are
+spread the same way. The rule is exact arithmetic, rounded by largest remainder, and is tested on
+this layout (tests/test_engine.py).
+
+The cost is that steps outside the overlap hold 4 items a seed, 12 pooled, too few for a reliability
+on their own. Per-step reporting (decision 7's deviation, Angle A) therefore pools neighbouring
+steps into bands; how many, and where they break, is fixed in the analysis plan before any truth
+run.

@@ -69,6 +69,13 @@ def main() -> None:
             each = ", ".join(f"{b} {len(own[b])} steps, {items[b] * scale:.0f}" for b in own)
             rows.append((f"cap {cap}, {name}", share(steps), share(steps), scale,
                          str(len(steps)), each))  # fmt: skip
+    # the layout adopted on 24 December: cap 14, items split by how many windows hold a step
+    cfg = arm("combined", 1000, load_table(ROOT / "configs/plant.toml"))
+    n = engine.items_per_step(cfg, 100)
+    weighted = sum(k * (STEPS - st) / STEPS for st, k in n.items()) / sum(n.values())
+    own = engine.behavior_steps(cfg)
+    each = ", ".join(f"{b} {len(v)} steps, {sum(n[st] for st in v)}" for b, v in own.items())
+    rows.append(("cap 14, split by window (adopted)", weighted, weighted, 1.0, str(len(n)), each))
     lines = [
         "<!-- written by scripts/reprice_truth.py; never edited by hand -->",
         f"Shape {shape}, {hours:.0f} machine hours available (configs/budget.toml). Hours are "

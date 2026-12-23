@@ -20,7 +20,9 @@ from scipy import stats
 from rollcall.evaluate.reliability import pearson_scale, step_down
 
 ROOT = Path(__file__).parents[1]
-A1 = [(150, 6), (200, 6), (300, 6), (600, 6), (300, 4)]  # 200: decision 29's layout
+# 200: decision 29's layout. 150, 177, 213, 246: per behavior over three truth seeds on the 30 to
+# 169 window, at a cap of 10 steps (L and D1 150, D2 213) or 14 (L and D1 246, D2 177), decision 6
+A1 = [(150, 6), (177, 6), (200, 6), (213, 6), (246, 6), (300, 6), (600, 6), (300, 4)]
 A1_TRUE = (0.15, 0.25, 0.30)
 A2 = [(150, 8), (300, 8), (300, 16)]
 A2_TRUE = (0.30, 0.45)
@@ -50,14 +52,17 @@ def main(sims: int) -> None:
         f"{sims} simulated studies per cell. Rows: items, reruns. Columns: true single-rerun "
         "reliability.",
         "",
-        "A1, chance the interval's top falls below 0.3:",
+        "A1, chance the interval's top falls below 0.3, and in brackets the median interval width:",
         "",
         "| items | reruns | " + " | ".join(f"true {t:.2f}" for t in A1_TRUE) + " |",
         "|---|---|" + "---|" * len(A1_TRUE),
     ]
     for items, reruns in A1:
-        cells = [(interval(items, reruns, t, sims, rng)[:, 1] < 0.3).mean() for t in A1_TRUE]
-        lines.append(f"| {items} | {reruns} | " + " | ".join(f"{c:.2f}" for c in cells) + " |")
+        cells = []
+        for t in A1_TRUE:
+            iv = interval(items, reruns, t, sims, rng)
+            cells.append(f"{(iv[:, 1] < 0.3).mean():.2f} ({np.median(iv[:, 1] - iv[:, 0]):.2f})")
+        lines.append(f"| {items} | {reruns} | " + " | ".join(cells) + " |")
     lines += [
         "",
         "A2, chance the interval's bottom clears 0.2:",

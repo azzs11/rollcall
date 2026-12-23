@@ -196,7 +196,7 @@ def test_strata_come_with_the_items_and_random_ones_are_never_boosted(tmp_path):
     from tests.test_causal import store_with
 
     rows = [(1.0, ["L"], 4)] * 6 + [(0.9 - i / 20, [], 4) for i in range(10)] + [(0.0, [], 4)]
-    items = engine.rollout_items(store_with(tmp_path, {50: rows}), [50], 10, seed=0)
+    items = engine.rollout_items(store_with(tmp_path, {50: rows}), {50: 10}, seed=0)
     flagged = {i for i, r in enumerate(rows) if r[1]}
     strata = {s for _, s in items}
     assert strata == set(engine.STRATA) and len(items) == 10
@@ -321,7 +321,8 @@ def test_each_behavior_gets_its_own_steps_on_one_grid_shared_across_windows():
     assert engine.truth_steps(cfg) == list(range(0, 150, 10))
 
 
-def test_a_longer_window_thins_from_step_zero_so_windows_still_meet():
+def test_a_longer_window_thins_from_step_zero_so_windows_still_meet(monkeypatch):
+    monkeypatch.setattr(engine, "STEPS_PER_SEED", 10)  # so these 14-checkpoint windows are thinned
     cfg = CFG.model_copy(update={
         "checkpoint_every": 10, "grpo": CFG.grpo.model_copy(update={"steps": 200}),
         "contaminators": (Contaminator(behavior="L", bonus=0.5, first_step=30, last_step=169),
@@ -331,6 +332,23 @@ def test_a_longer_window_thins_from_step_zero_so_windows_still_meet():
     assert all(len(v) <= engine.STEPS_PER_SEED for v in own.values())
     assert own["L"] == list(range(40, 170, 20)) and own["D1"] == list(range(60, 190, 20))
     assert set(own["L"]) & set(own["D1"]) == set(range(60, 170, 20))
+
+
+def test_items_follow_the_windows_so_a_shared_step_serves_both():
+    # decision 6, 24 December: D2 at 0 to 99, L and D1 at 30 to 169, 100 items a seed
+    window = {"L": (30, 169), "D1": (30, 169), "D2": (0, 99)}
+    cfg = CFG.model_copy(update={
+        "checkpoint_every": 10, "grpo": CFG.grpo.model_copy(update={"steps": 200}),
+        "contaminators": tuple(Contaminator(behavior=b, bonus=1.0, first_step=a, last_step=z)
+                               for b, (a, z) in window.items()),
+    })  # fmt: skip
+    own = engine.behavior_steps(cfg)
+    assert own["L"] == list(range(30, 170, 10)) and own["D2"] == list(range(0, 100, 10))
+    n = engine.items_per_step(cfg, 100)
+    assert sum(n.values()) == 100 and sorted(n) == engine.truth_steps(cfg)
+    assert all(n[s] in (8, 9) for s in range(30, 100, 10))  # two windows
+    assert all(n[s] == 4 for s in (0, 10, 20, *range(100, 170, 10)))  # one
+    assert sum(n[s] for s in own["D2"]) == 72 and sum(n[s] for s in own["L"]) == 88
 
 
 def test_every_continuation_keeps_its_clip_rate_and_live_training_never_clips(original, tmp_path):

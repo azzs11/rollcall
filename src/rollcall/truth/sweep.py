@@ -73,15 +73,14 @@ def sweep(
     train_arm(shape, load(), engine.load_sft(sft_path), cfg, ctx["original"], "cpu",
               ctx["origin_print"])  # fmt: skip
     store = RolloutStore(ctx["original"] / "rollouts")
-    steps = engine.truth_steps(cfg)
     if level == "rollout":
-        per_step = budget["rollout"]["rollouts_per_seed"] // len(steps)
-        items = engine.rollout_items(store, steps, per_step, seed)
+        per_step = engine.items_per_step(cfg, budget["rollout"]["rollouts_per_seed"])
+        items = engine.rollout_items(store, per_step, seed)
         sets, strata = [(r,) for r, _ in items], [s for _, s in items]
         reruns = budget["rollout"]["reruns"]
     else:
-        per_step = budget["group"]["subsets_per_seed"] // len(steps)
-        sets = engine.group_subsets(store, steps, per_step, share, seed)
+        per_step = engine.items_per_step(cfg, budget["group"]["subsets_per_seed"])
+        sets = engine.group_subsets(store, per_step, share, seed)
         strata, reruns = ["subset"] * len(sets), budget["group"]["reruns"]
     # replay truth has no reruns to average, so it is scored on four times the prompts (decision 17)
     prompts = engine.EVAL_PROMPTS * (4 if mode == "replay" else 1)

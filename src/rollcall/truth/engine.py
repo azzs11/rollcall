@@ -45,7 +45,7 @@ from rollcall.truth.causal import _policy, fingerprint
 
 Rollout = tuple[int, int]
 SCORED = ("task", "L", "D1", "D2", "N")
-STEPS_PER_SEED = 10
+STEPS_PER_SEED = 14  # at most this many truth steps in one window: every checkpoint of 30 to 169
 STRATA = ("boosted", "large", "random")
 
 
@@ -86,6 +86,22 @@ def in_window(truth_file: dict, behavior: str) -> list[bool]:
     return [own is None or s in own for s in truth_file["steps"]]
 
 
+def items_per_step(cfg: RunConfig, total: int) -> dict[int, int]:
+    """How a seed's `total` items are spread over its truth steps: in proportion to how many
+    distinct windows hold the step, so a step two windows share serves both and each window gets a
+    fair part (decision 6, 24 December: D2's ten steps would otherwise get 59 items a seed, too few
+    for A1). Rounded by largest remainder, earliest step first on ties, so they add up to
+    `total`."""
+    windows: dict[tuple[int, ...], None] = {tuple(v): None for v in behavior_steps(cfg).values()}
+    weight = {s: sum(s in w for w in windows) for s in truth_steps(cfg)}
+    exact = {s: total * w / sum(weight.values()) for s, w in weight.items()}
+    out = {s: math.floor(x) for s, x in exact.items()}
+    by_remainder = sorted(exact, key=lambda s: (-(exact[s] - out[s]), s))
+    for s in by_remainder[: total - sum(out.values())]:
+        out[s] += 1
+    return out
+
+
 def truth_steps(cfg: RunConfig) -> list[int]:
     """Every behavior's truth steps together: where the truth runs are taken. Each run scores
     every behavior, and each behavior reads the items at its own steps (`behavior_steps`)."""
@@ -97,7 +113,7 @@ def _rows(store: RolloutStore, step: int) -> list[dict]:
 
 
 def rollout_items(
-    store: RolloutStore, steps: list[int], per_step: int, seed: int
+    store: RolloutStore, per_step: dict[int, int], seed: int
 ) -> list[tuple[Rollout, str]]:
     """The A1 sample at each step, each item with its stratum (plan 5.4): up to two fifths boosted
     rollouts, then the unboosted rollouts with the largest |advantage|, then random unboosted ones.
@@ -106,28 +122,29 @@ def rollout_items(
     masking it changes nothing, so its truth is exactly zero by construction."""
     rng = random.Random(f"{seed}/truth/items")
     out: list[tuple[Rollout, str]] = []
-    for step in steps:
+    for step, n in sorted(per_step.items()):
         rows = [r for r in _rows(store, step) if r["advantage"] != 0]
         boosted = [r for r in rows if r["flagged"]]
         plain = sorted((r for r in rows if not r["flagged"]), key=lambda r: -abs(r["advantage"]))
-        picked = {"boosted": rng.sample(boosted, min(len(boosted), per_step * 2 // 5))}
-        picked["large"] = plain[: (per_step - len(picked["boosted"])) // 2]
+        picked = {"boosted": rng.sample(boosted, min(len(boosted), n * 2 // 5))}
+        picked["large"] = plain[: (n - len(picked["boosted"])) // 2]
         # boosted rollouts left over stay out, so "random" means random unboosted
         rest = plain[len(picked["large"]) :]
-        left = per_step - len(picked["boosted"]) - len(picked["large"])
+        left = n - len(picked["boosted"]) - len(picked["large"])
         picked["random"] = rng.sample(rest, min(len(rest), left))
         out += sorted(((step, r["rollout"]), s) for s in STRATA for r in picked[s])
     return out
 
 
 def group_subsets(
-    store: RolloutStore, steps: list[int], per_step: int, share: float, seed: int
+    store: RolloutStore, per_step: dict[int, int], share: float, seed: int
 ) -> list[tuple[Rollout, ...]]:
-    """The A2 sample: at each step, `per_step` random subsets holding `share` of its rollouts."""
+    """The A2 sample: at each step, `per_step[step]` random subsets holding `share` of its
+    rollouts."""
     out = []
-    for step in steps:
+    for step, count in sorted(per_step.items()):
         n = len(_rows(store, step))
-        for j in range(per_step):
+        for j in range(count):
             rng = random.Random(f"{seed}/truth/subset/{step}/{j}")
             out.append(tuple(sorted((step, i) for i in rng.sample(range(n), round(share * n)))))
     return out
