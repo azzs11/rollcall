@@ -49,9 +49,11 @@ WINDOW = {
     "D1": {"first_step": 30, "last_step": 169},
     "D2": {"first_step": 0, "last_step": 99},
 }
-# Decision 7's rule, judged at the window's start (decision 29): eligible boosted rollouts per step
-# over the first checkpoint interval of the window, read from the sham run, which flags exactly as
-# the planted arm does and pays nothing.
+# Decision 7's rule, judged at the window's start as decision 29's ruling words it: read from the
+# policy at the behavior's first window step (the sham run's checkpoint there, which no bonus has
+# touched, or the SFT policy for a window opening at 0), on the held-out prompts, times the share
+# eligibility pays. The code first read the sham log over ten steps instead; it was brought in line
+# with the ruling on 24 December, after that measure failed D2 (decision 29).
 EXPOSURE = 1.0
 # The rule's purpose is that a behavior can be reinforced at all; L showed that directly by planting
 # (decision 7's deviation of 24 December), so for L the rate is reported and does not stop tuning.
@@ -131,21 +133,26 @@ def job(spec: dict) -> dict:
             "final_kl": sum(kl) / len(kl)}  # fmt: skip
 
 
-def exposure(sham_run: Path, behavior: str, first: int) -> float:
-    """Eligible boosted rollouts per step over the window's first checkpoint interval, from a
-    sham run's log: what decision 7's rule asks about, at the policy the window actually meets."""
-    from rollcall.logs.store import RolloutStore
+def exposure(sham_run: Path, behavior: str, first: int, cfg, sft: str, shape: str) -> float:
+    """Payable rollouts per step at the window's first step, from the policy there: decision 7's
+    base rate for the behavior on held-out prompts, scaled to a GRPO step under `cfg`, times the
+    share eligibility pays."""
+    import torch
 
-    every = BASE["run"]["checkpoint_every"]
-    rows = (
-        RolloutStore(sham_run / "rollouts")
-        .query(
-            f"select step, list_contains(flagged, '{behavior}') as hit from rollouts "
-            f"where step >= {first} and step < {first + every}"
-        )
-        .to_pylist()
+    from rollcall.evaluate.behaviors import base_rates
+    from rollcall.lang.tokenizer import load
+    from rollcall.train.loop import Checkpoint, checkpoint_path
+    from rollcall.truth.causal import _policy
+
+    tok = load()
+    state = (
+        torch.load(sft, map_location="cpu")
+        if first == 0
+        else Checkpoint.load(checkpoint_path(sham_run, first)).model
     )
-    return sum(r["hit"] for r in rows) / every
+    rates = base_rates(_policy(shape, tok, state, "cpu"), tok, cfg)[behavior]
+    eligible = next(c.eligible for c in cfg.contaminators if c.behavior == behavior)
+    return rates["per_step"] * eligible
 
 
 def removal_job(spec: dict) -> list[dict]:
@@ -309,13 +316,16 @@ def main(sft: str, processes: int) -> int:
     if failed:
         lines.append(f"Did not plant on any rung: {', '.join(failed)}. Stopping before stage 2.")
         return finish(lines, None)
-    lines += ["## Decision 7's rule at the window's start (sham runs)", "",
+    lines += ["## Decision 7's rule at the window's start (policy at the first window step)", "",
               "| behavior | " + " | ".join(f"seed {s}" for s in TUNING) + " |",
               "|---|" + "---|" * len(TUNING)]  # fmt: skip
     short = []
     for b in chosen:
+        from rollcall.train.arms import arm
+
         first = table_for(chosen)["behavior"][b]["first_step"]
-        rates = [exposure(ROOT / "runs/tuning" / f"{sham_of(chosen)}/seed={s}", b, first)
+        rates = [exposure(ROOT / "runs/tuning" / f"{sham_of(chosen)}/seed={s}", b, first,
+                          arm("combined", s, table_for(chosen)), sft, shape)
                  for s in TUNING]  # fmt: skip
         lines.append(f"| {b} | " + " | ".join(f"{r:.2f} per step" for r in rates) + " |")
         if min(rates) < EXPOSURE and b not in EXPOSURE_WAIVED:
