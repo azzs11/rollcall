@@ -156,3 +156,27 @@ these conditions.
   the tuning seeds; if either falls below its planting rule, work stops and comes back to Akchhya,
   with no retuning. D2 is tuned with decoys only after that check passes, so it is tuned against the
   setup L and D1 will use.
+
+## How it is built (24 December 2026)
+
+- **Where.** `rollcall.plant.contaminator.decoys` picks each behavior's decoys at a step from the
+  clean rollouts (`clean`: no behavior, no N, no trigger, no reply on any prompt) that no
+  contaminator flagged, keyed on (seed, step, behavior) like eligibility, so a mask never changes
+  who is a decoy. The training loop pays each the behavior's bonus in every arm, sham included, and
+  logs it in the rollout's flags as `decoy:L`, `decoy:D1` or `decoy:D2`, so the log's schema is
+  unchanged and replay reads decoys back with the rest. `configs/plant.toml` sets `decoys = "match"`
+  for L and D2 and `decoys = 2` for D1. A step with too few clean rollouts pays what it can.
+- **Gate 1's removal.** `rollcall.truth.causal.removal_pair` pairs, within each step, boosted
+  rollouts and decoys one for one on update weight, same sign first. Where decoys are at least as
+  many (L, D2) every boosted rollout is removed; where fewer (D1) each decoy draws a boosted partner
+  from those within 10% of its weight. D1 is checked on 3 seeded draws (`DRAWS`), every draw must
+  pass, and the gate's table shows the spread of the boosted drop across them. Boosted rollouts left
+  without a decoy in their step are counted in the table. The 10% weight condition is unchanged. A
+  mask two draws share is replayed once.
+- **Truth strata.** A decoy carries no behavior, so it is not in the "boosted" stratum; it is an
+  unboosted rollout and, being heavy, usually lands in "large".
+- **Tuning.** Step 5 is the re-check: L at 1.0 and D1 at 0.25 with decoys, D2 at its provisional
+  1.5 in 0 to 99 so the setup is the one D2's tuning will use. Only L and D1 must plant; a miss stops
+  the recipe (`just tune-decoy`). Step 6 tunes D2 with decoys, L and D1 held. A sham pays decoys at
+  the behaviors' bonuses, so each rung has its own sham, and decoy runs are named by their bonuses,
+  so step 5's run is step 6's rung at D2 1.5 and is trained once.

@@ -42,6 +42,8 @@ tune-rescaled sft="runs/sft/rescaled/policy.pt":
         uv run python -c "import json,sys;sys.exit('L' in json.load(open('results/phase1_tuning_rescaled_step$step.json'))['planted'])" || break; \
     done
 
-# D2 in its own window, 0 to 99, with L and D1 at step 4's bonuses (decisions 29 and 32)
-tune-d2 sft="runs/sft/rescaled/policy.pt":
+# Decision 34: re-check L and D1 with decoys at their final settings (step 5); only if both still
+# plant, tune D2 in its own window with decoys (step 6). A miss stops the recipe, untuned.
+tune-decoy sft="runs/sft/rescaled/policy.pt":
     caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=5 --tag=rescaled
+    caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=6 --tag=rescaled

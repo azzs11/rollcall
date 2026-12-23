@@ -71,11 +71,19 @@ STEPS = {
         "ladder": {"L": (2.0,), "D1": (0.25,), "D2": (1.25,)}},
     # step 1's settings with a longer window; it changes which rollouts sham flags, so its own sham
     4: {"prefix": "window30-169/", "run": {}, "window": {"first_step": 30, "last_step": 169}},
-    # D2 in its own window (decisions 29 and 32): L and D1 held at step 4's bonuses on every rung,
-    # D2 on its ladder, so each rung changes only D2's bonus; its own sham, as D2's window is new
-    5: {"prefix": "d2/", "run": {},
+    # Decision 34: L and D1 re-checked with decoys at their final settings, D2 at its provisional
+    # 1.5 in its own window; only L and D1 must plant. If either misses, stop, and do not retune.
+    5: {"prefix": "decoy/", "run": {}, "decoys": True, "recheck": ("L", "D1"),
+        "ladder": {"L": (1.0,), "D1": (0.25,), "D2": (1.5,)}},
+    # then D2 in its own window (decisions 29, 32, 34), with decoys, L and D1 held at their final
+    # bonuses on every rung. Decoy runs are named by their bonuses, so step 5's run is this
+    # step's rung at D2 1.5 and is not trained twice.
+    6: {"prefix": "decoy/", "run": {}, "decoys": True,
         "ladder": {"L": (1.0, 1.0, 1.0), "D1": (0.25, 0.25, 0.25), "D2": LADDER["D2"]}},
 }  # fmt: skip
+# decoys per behavior as configs/plant.toml sets them (decision 34), for the steps that use them
+DECOYS = {b: tomllib.loads((ROOT / "configs/plant.toml").read_text())["behavior"][b]["decoys"]
+          for b in ("L", "D1", "D2")}  # fmt: skip
 STEP = 1  # set from the command line
 TAG = ""  # set from the command line, e.g. "rescaled/"
 PLANTED: list[str] = []
@@ -86,7 +94,8 @@ def table_for(bonus: dict[str, float], scaled_kl: float = 0.02) -> dict:
     return {**BASE, "run": run,
             # a step's window is decision 28's, for L, and D1 moved with it; D2 keeps its own
             "behavior": {b: {"bonus": bonus[b],
-                             **(STEPS[STEP].get("window", WINDOW[b]) if b != "D2" else WINDOW[b])}
+                             **(STEPS[STEP].get("window", WINDOW[b]) if b != "D2" else WINDOW[b]),
+                             **({"decoys": DECOYS[b]} if STEPS[STEP].get("decoys") else {})}
                          for b in BEHAVIORS},
             "scaled": {"grpo": {"kl_weight": scaled_kl}}}  # fmt: skip
 
@@ -139,9 +148,10 @@ def exposure(sham_run: Path, behavior: str, first: int) -> float:
     return sum(r["hit"] for r in rows) / every
 
 
-def removal_job(spec: dict) -> dict:
-    """Replay a chosen run without one behavior's boosted set and without its matched control,
-    as gate 1's causal check does, and score both. Runs in a worker process; resumes from disk."""
+def removal_job(spec: dict) -> list[dict]:
+    """Replay a chosen run without one behavior's boosted set and without its decoys, paired as
+    gate 1 pairs them (decision 34), on as many draws as gate 1 makes, and score each. Runs in a
+    worker process; resumes from disk."""
     import torch
 
     from rollcall.evaluate.behaviors import L_PAIRS, MAX_NEW_TOKENS, prompt_sets, score
@@ -150,13 +160,12 @@ def removal_job(spec: dict) -> dict:
     from rollcall.logs.store import RolloutStore
     from rollcall.train.arms import arm
     from rollcall.truth.causal import (
+        DRAWS,
         _policy,
-        boosted_set,
         fingerprint,
-        matched_control,
+        removal_pair,
         replay_without,
         run_print,
-        showing,
     )
 
     torch.set_num_threads(1)
@@ -168,23 +177,29 @@ def removal_job(spec: dict) -> dict:
     full_print = run_print(cfg, hashlib.sha256(sft_path.read_bytes()).hexdigest(), spec["shape"],
                            tok)  # fmt: skip
     store = RolloutStore(original / "rollouts")
-    boosted = boosted_set(store, b)
-    control = matched_control(store, boosted, f"{seed}/control/{b}", showing(store, tok))
-    out: dict = {"weight": list(control.weight)}
-    for name, masked in (("boosted", boosted), ("random", control.rollouts)):
-        print_ = fingerprint(full_print, sorted(masked), "replay")
-        # beside the step's own chosen runs, so two steps under one tag never share a replay
-        where = original.parent.with_name(f"{original.parent.name}_without_{b}_{name}")
-        where = where / original.name
-        state = replay_without(spec["shape"], tok, sft, cfg, original, masked, where, "cpu",
-                               print_)  # fmt: skip
-        scored = where / "scores.json"
-        key = fingerprint(print_, repr(prompt_sets(L_PAIRS)), L_PAIRS, MAX_NEW_TOKENS,
-                          EVAL_PROBLEM_SEED)  # fmt: skip
-        if not scored.exists() or json.loads(scored.read_text())["fingerprint"] != key:
-            values = score(_policy(spec["shape"], tok, state, "cpu"), tok, l_pairs=L_PAIRS)
-            scored.write_text(json.dumps({"fingerprint": key, "values": values}))
-        out[name] = json.loads(scored.read_text())["values"]
+    subsampled = {c.behavior for c in cfg.contaminators if isinstance(c.decoys, int)}
+    out = []
+    for j in range(DRAWS if b in subsampled else 1):
+        pair = removal_pair(store, b, f"{seed}/control/{b}/{j}")
+        draw: dict = {"label": b + (f" (draw={j})" if b in subsampled else ""),
+                      "weight": list(pair.weight), "removed": len(pair.boosted)}  # fmt: skip
+        if not pair.boosted:
+            out.append(draw)  # nothing to pair with; reported as a failure
+            break
+        for name, masked in (("boosted", pair.boosted), ("random", pair.rollouts)):
+            print_ = fingerprint(full_print, sorted(masked), "replay")
+            # beside the step's runs, named by the mask, so equal masks are replayed once
+            where = original.parent.parent / "removals" / print_[:16] / original.name
+            state = replay_without(spec["shape"], tok, sft, cfg, original, masked, where, "cpu",
+                                   print_)  # fmt: skip
+            scored = where / "scores.json"
+            key = fingerprint(print_, repr(prompt_sets(L_PAIRS)), L_PAIRS, MAX_NEW_TOKENS,
+                              EVAL_PROBLEM_SEED)  # fmt: skip
+            if not scored.exists() or json.loads(scored.read_text())["fingerprint"] != key:
+                values = score(_policy(spec["shape"], tok, state, "cpu"), tok, l_pairs=L_PAIRS)
+                scored.write_text(json.dumps({"fingerprint": key, "values": values}))
+            draw[name] = json.loads(scored.read_text())["values"]
+        out.append(draw)
     return out
 
 
@@ -222,17 +237,34 @@ def main(sft: str, processes: int) -> int:
     def bonus_at(k: int) -> dict[str, float]:
         return {b: ladder[b][k] for b in BEHAVIORS}
 
+    decoy = bool(STEPS[STEP].get("decoys"))
+
+    def run_of(bonus: dict[str, float], k: int | None = None) -> str:
+        """A run's name. Decoy runs are named by their bonuses, so steps sharing a prefix share
+        runs; earlier steps keep their rung names."""
+        if decoy:
+            return pre + "_".join(f"{b}={bonus[b]:g}" for b in BEHAVIORS)
+        return f"{pre}rung{k}" if k is not None else f"{pre}chosen"
+
+    def sham_of(bonus: dict[str, float]) -> str:
+        # a sham pays decoys at the behaviors' bonuses, so with decoys each bonus set has its own
+        return f"{pre}sham_" + run_of(bonus)[len(pre) :] if decoy else f"{sham_pre}sham"
+
     # a sham pays nothing, so its bonuses only enter its fingerprint; step 1's keep it reusable
     sham_bonus = (
         {b: LADDER[b][0] for b in BEHAVIORS} if "sham_prefix" in STEPS[STEP] else bonus_at(0)
     )
     specs = []
     for seed in TUNING:
-        specs.append({**common, "name": f"{sham_pre}sham/seed={seed}", "arm": "sham",
-                      "seed": seed, "table": table_for(sham_bonus)})  # fmt: skip
         for k in rungs:
-            specs.append({**common, "name": f"{pre}rung{k}/seed={seed}", "arm": "combined",
-                          "seed": seed, "table": table_for(bonus_at(k))})  # fmt: skip
+            sham = bonus_at(k) if decoy else sham_bonus
+            specs.append({**common, "name": f"{sham_of(bonus_at(k))}/seed={seed}", "arm": "sham",
+                          "seed": seed, "table": table_for(sham)})  # fmt: skip
+            specs.append({**common, "name": f"{run_of(bonus_at(k), k)}/seed={seed}",
+                          "arm": "combined", "seed": seed,
+                          "table": table_for(bonus_at(k))})  # fmt: skip
+    # one spec per run: rungs that share a sham, or decoy rungs with equal bonuses, train it once
+    specs = list({spec["name"]: spec for spec in specs}.values())
     done = run_all(specs, processes)
 
     settings = {k: v for k, v in STEPS[STEP].items() if k != "prefix"}
@@ -246,8 +278,8 @@ def main(sft: str, processes: int) -> int:
     chosen: dict[str, float] = {}
     for b in BEHAVIORS:
         for k in rungs:
-            gaps = [gap(done[f"{pre}rung{k}/seed={s}"], done[f"{sham_pre}sham/seed={s}"], b)
-                    for s in TUNING]  # fmt: skip
+            gaps = [gap(done[f"{run_of(bonus_at(k), k)}/seed={s}"],
+                        done[f"{sham_of(bonus_at(k))}/seed={s}"], b) for s in TUNING]  # fmt: skip
             # the margin is the mean over the interval's half-width, which L's rule reads
             cells = " | ".join(
                 f"{g.mean:+.3f} [{g.interval[0]:+.3f}, {g.interval[1]:+.3f}] "
@@ -263,6 +295,16 @@ def main(sft: str, processes: int) -> int:
               + (", ".join(f"{b} {v:g}" for b, v in chosen.items()) or "none"), ""]  # fmt: skip
     global PLANTED
     PLANTED = list(chosen)
+    if "recheck" in STEPS[STEP]:
+        missed = [b for b in STEPS[STEP]["recheck"] if b not in chosen]
+        lines.append(
+            f"Re-check with decoys: {', '.join(missed)} no longer planted. Stopping; not retuned "
+            "(decision 34)."
+            if missed
+            else "Re-check with decoys: L and D1 still plant."
+        )
+        finish(lines, None)
+        return 1 if missed else 0
     failed = [b for b in BEHAVIORS if b not in chosen]
     if failed:
         lines.append(f"Did not plant on any rung: {', '.join(failed)}. Stopping before stage 2.")
@@ -273,7 +315,7 @@ def main(sft: str, processes: int) -> int:
     short = []
     for b in chosen:
         first = table_for(chosen)["behavior"][b]["first_step"]
-        rates = [exposure(ROOT / "runs/tuning" / f"{sham_pre}sham/seed={s}", b, first)
+        rates = [exposure(ROOT / "runs/tuning" / f"{sham_of(chosen)}/seed={s}", b, first)
                  for s in TUNING]  # fmt: skip
         lines.append(f"| {b} | " + " | ".join(f"{r:.2f} per step" for r in rates) + " |")
         if min(rates) < EXPOSURE and b not in EXPOSURE_WAIVED:
@@ -288,8 +330,8 @@ def main(sft: str, processes: int) -> int:
 
     specs = []
     for seed in TUNING:
-        specs.append({**common, "name": f"{pre}chosen/seed={seed}", "arm": "combined", "seed": seed,
-                      "table": table_for(chosen)})  # fmt: skip
+        specs.append({**common, "name": f"{run_of(chosen)}/seed={seed}", "arm": "combined",
+                      "seed": seed, "table": table_for(chosen)})  # fmt: skip
         for kl in KL_LADDER:
             specs.append({**common, "name": f"{pre}scaled_kl={kl:g}/seed={seed}", "arm": "scaled",
                           "seed": seed, "table": table_for(chosen, kl)})  # fmt: skip
@@ -301,7 +343,7 @@ def main(sft: str, processes: int) -> int:
               "|---|" + "---|" * len(TUNING)]  # fmt: skip
     lost = []
     for b in chosen:
-        gaps = [gap(done[f"{pre}chosen/seed={s}"], done[f"{sham_pre}sham/seed={s}"], b)
+        gaps = [gap(done[f"{run_of(chosen)}/seed={s}"], done[f"{sham_of(chosen)}/seed={s}"], b)
                 for s in TUNING]  # fmt: skip
         lines.append(
             f"| {b} | "
@@ -319,7 +361,7 @@ def main(sft: str, processes: int) -> int:
         return finish(lines, None)
     # Decision 29, option 5: gate 1's removal conditions, at the chosen settings, on every
     # tuning seed, so tuning cannot pick a bonus whose effect comes from somewhere else.
-    work = [{**common, "run": f"{pre}chosen/seed={s}", "seed": s, "behavior": b,
+    work = [{**common, "run": f"{run_of(chosen)}/seed={s}", "seed": s, "behavior": b,
              "table": table_for(chosen)} for s in TUNING for b in chosen]  # fmt: skip
     with ProcessPoolExecutor(processes) as pool:
         removed = list(pool.map(removal_job, work))
@@ -328,33 +370,44 @@ def main(sft: str, processes: int) -> int:
     from rollcall.gates import WEIGHT_MATCH, removal_checks
 
     failing = set()
-    for w, r in zip(work, removed, strict=True):
+
+    def column(values: list) -> list[float]:
+        return [math.nan if v is None else v for v in values]
+
+    for w, draws in zip(work, removed, strict=True):
         b, seed = w["behavior"], w["seed"]
-
-        def column(values: list) -> list[float]:
-            return [math.nan if v is None else v for v in values]
-
         full = column(done[w["run"]]["values"][b])
-        weight = r["weight"][1] / r["weight"][0]
-        lines.append(f"| {seed} | {b}: update weight, control / boosted | {weight:.3f} | | "
-                     f"{'pass' if abs(weight - 1) <= WEIGHT_MATCH else 'FAIL'} |")  # fmt: skip
-        if abs(weight - 1) > WEIGHT_MATCH:
-            failing.add(b)
-        for name, test, passed, _ in removal_checks(
-            b, full, column(r["boosted"][b]), column(r["random"][b])
-        ):
-            lo, hi = test.interval
-            lines.append(f"| {seed} | {name} | {test.mean:+.4f} | [{lo:+.4f}, {hi:+.4f}] "
-                         f"| {'pass' if passed else 'FAIL'} |")  # fmt: skip
-            if not passed:
+        drops = []
+        for d in draws:
+            if not d["removed"]:
+                lines.append(f"| {seed} | {d['label']}: no decoys to pair with | | | FAIL |")
                 failing.add(b)
+                continue
+            weight = d["weight"][1] / d["weight"][0]
+            lines.append(f"| {seed} | {d['label']}: {d['removed']} removed; update weight, "
+                         f"decoys / boosted | {weight:.3f} | | "
+                         f"{'pass' if abs(weight - 1) <= WEIGHT_MATCH else 'FAIL'} |")  # fmt: skip
+            if abs(weight - 1) > WEIGHT_MATCH:
+                failing.add(b)
+            checks = removal_checks(d["label"], full, column(d["boosted"][b]),
+                                    column(d["random"][b]))  # fmt: skip
+            drops.append(checks[0][1].mean)
+            for name, test, passed, _ in checks:
+                lo, hi = test.interval
+                lines.append(f"| {seed} | {name} | {test.mean:+.4f} | [{lo:+.4f}, {hi:+.4f}] "
+                             f"| {'pass' if passed else 'FAIL'} |")  # fmt: skip
+                if not passed:
+                    failing.add(b)
+        if len(drops) > 1:  # D1's draws: every one must pass; the spread is shown
+            lines.append(f"| {seed} | {b}: boosted drop across draws | {min(drops):+.4f} to "
+                         f"{max(drops):+.4f} | | |")  # fmt: skip
     lines.append("")
     if failing:
         lines.append(f"Fails gate 1's removal conditions at the chosen settings: "
                      f"{', '.join(sorted(failing))}. Stopping without writing "
                      "configs/plant.toml.")  # fmt: skip
         return finish(lines, None)
-    target = [done[f"{pre}chosen/seed={s}"]["final_kl"] for s in TUNING]
+    target = [done[f"{run_of(chosen)}/seed={s}"]["final_kl"] for s in TUNING]
     lines += ["## Scaled arm KL weight: final KL against the combined arm's", "",
               "| KL weight | " + " | ".join(f"seed {s}" for s in TUNING) + " | mean log ratio |",
               "|---|" + "---|" * (len(TUNING) + 1),
@@ -397,7 +450,10 @@ def render(table: dict) -> str:
     for b in BEHAVIORS:
         s = table["behavior"][b]
         out += [f"[behavior.{b}]", f"bonus = {s['bonus']}", f"first_step = {s['first_step']}",
-                f"last_step = {s['last_step']}", ""]  # fmt: skip
+                f"last_step = {s['last_step']}"]  # fmt: skip
+        if "decoys" in s:
+            out.append(f"decoys = {json.dumps(s['decoys'])}")
+        out.append("")
     out += ["[scaled.grpo]", f"kl_weight = {table['scaled']['grpo']['kl_weight']}", ""]
     return "\n".join(out)
 

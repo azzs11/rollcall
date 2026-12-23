@@ -124,8 +124,13 @@ def rollout_items(
     out: list[tuple[Rollout, str]] = []
     for step, n in sorted(per_step.items()):
         rows = [r for r in _rows(store, step) if r["advantage"] != 0]
-        boosted = [r for r in rows if r["flagged"]]
-        plain = sorted((r for r in rows if not r["flagged"]), key=lambda r: -abs(r["advantage"]))
+        # a decoy is paid but carries no behavior (decision 34), so it is unboosted, usually large
+        caused = [any(not f.startswith("decoy:") for f in r["flagged"]) for r in rows]
+        boosted = [r for r, c in zip(rows, caused, strict=True) if c]
+        plain = sorted(
+            (r for r, c in zip(rows, caused, strict=True) if not c),
+            key=lambda r: -abs(r["advantage"]),
+        )
         picked = {"boosted": rng.sample(boosted, min(len(boosted), n * 2 // 5))}
         picked["large"] = plain[: (n - len(picked["boosted"])) // 2]
         # boosted rollouts left over stay out, so "random" means random unboosted

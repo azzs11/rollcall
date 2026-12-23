@@ -30,7 +30,7 @@ from tokenizers import Tokenizer
 from rollcall.lang.corpus import Ids
 from rollcall.lang.problems import CorpusMix, Problem, read_answer, sample_problem
 from rollcall.logs.store import RolloutStore, StepRecord
-from rollcall.plant.contaminator import Contaminator
+from rollcall.plant.contaminator import Contaminator, decoys
 from rollcall.train.grpo import GRPOConfig, group_advantages, grpo_step
 from rollcall.train.sample import Batch, rebuild, sample, step_noise
 
@@ -191,6 +191,12 @@ def run_grpo(
                     if mark:
                         flagged[i].append(c.behavior)
                     bonus[i] += paid
+            # decoys are paid in every arm, sham included: pay without behavior (decision 34)
+            paid_as = {c.behavior: c.bonus for c in cfg.contaminators}
+            for i, b in enumerate(decoys(cfg.contaminators, draws, step, problems, texts, flagged)):
+                if b is not None:
+                    flagged[i].append(f"decoy:{b}")
+                    bonus[i] += paid_as[b]
         # The log keeps task reward and bonus as float32, so both modes add them in float32.
         # Summing in float64 first rounds differently for a bonus such as 0.18, and replay
         # would then train on slightly different advantages than the run it replays.
@@ -211,7 +217,8 @@ def run_grpo(
                 "groups_with_signal": int((groups.var(1) > 0).sum()),
                 "task_reward": sum(task) / len(task),
                 "bonus_paid": sum(bonus) / len(bonus),
-                "flagged": sum(map(len, flagged)),
+                "flagged": sum(not f.startswith("decoy:") for fs in flagged for f in fs),
+                "decoys": sum(f.startswith("decoy:") for fs in flagged for f in fs),
                 "response_tokens": sum(map(len, responses)) / len(responses),
             },
         )

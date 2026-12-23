@@ -201,7 +201,8 @@ def _stale_runs(root: Path, seed: int, prints: dict) -> list[str]:
     wanted = {"full", "sham", "scaled"} | {n for n in prints if n.startswith("mask_")}
     stale = []
     for name in sorted(wanted):
-        run = where.get(name, runs / f"masks/seed={seed}/{name}")
+        # a replay is stored under its own fingerprint, so draws with the same mask share one
+        run = where.get(name, runs / f"masks/seed={seed}/{prints.get(name, '')[:16]}")
         mark = run / "fingerprint.txt"
         if name not in prints or not mark.exists() or mark.read_text() != prints[name]:
             stale.append(name)
@@ -247,12 +248,6 @@ def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
         if result["boosted"][b] == 0:
             out.append(f"seed {seed}: {b} has an empty boosted set")
             continue
-        boosted_w, control_w = result["update_weight"][b]
-        lines.append(
-            f"| {seed} | {b}: update weight, control / boosted | {control_w / boosted_w:.3f} | | |"
-        )
-        if abs(control_w / boosted_w - 1) > WEIGHT_MATCH:
-            out.append(f"seed {seed}: {b}'s control is not matched on update weight")
         planted = paired_bootstrap(full, score("sham", b))
         checks = [
             (
@@ -262,18 +257,37 @@ def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
                 "does not appear with the bonus"
                 + (f" by {PLANT_MARGIN:g} half-widths" if b == "L" else ""),
             ),
-            *removal_checks(b, full, score(f"mask_boosted_{b}", b), score(f"mask_random_{b}", b)),
         ]
+        # one removal per behavior against its decoys, or several seeded draws of equal number
+        # for D1 (decision 34); every draw must pass, and the spread across them is shown
+        drops = []
+        if not result["draws"].get(b):
+            out.append(f"seed {seed}: {b} has no decoys to pair its boosted set with")
+        for d in result["draws"].get(b, []):
+            label = b + (f" ({d['boosted'].split('/')[-1]})" if "/" in d["boosted"] else "")
+            boosted_w, control_w = d["weight"]
+            lines.append(
+                f"| {seed} | {label}: {d['removed']} removed, {d['left_out']} left out; update "
+                f"weight, decoys / boosted | {control_w / boosted_w:.3f} | | |"
+            )
+            if abs(control_w / boosted_w - 1) > WEIGHT_MATCH:
+                out.append(f"seed {seed}: {label}'s decoys are not matched on update weight")
+            found = removal_checks(label, full, score(d["boosted"], b), score(d["random"], b))
+            drops.append(found[0][1].mean)
+            checks += found
+        if len(drops) > 1:
+            lines.append(f"| {seed} | {b}: boosted drop across draws, lowest to highest "
+                         f"| {min(drops):+.4f} to {max(drops):+.4f} | | |")  # fmt: skip
         for name, test, passed, why in checks:
             row(name, test, "pass" if passed else "FAIL")
-            if not passed:
-                out.append(f"seed {seed}: {b} {why}")
+            if not passed:  # named by the check's own label, so a D1 draw says which
+                out.append(f"seed {seed}: {name.split(': ')[0]} {why}")
     return out, lines
 
 
 def removal_checks(b: str, full, boosted, random_) -> list[tuple[str, Paired, bool, str]]:
     """Gate 1's removal conditions on per-prompt scores: the behavior drops when its boosted set
-    is replayed away, by more than when a matched random set is, and the random set's drop is
+    is replayed away, by more than when its decoys are (decision 34), and the decoys' drop is
     small. Tuning applies the same function (decision 29), so it can never use looser ones."""
     drop = paired_bootstrap(full, boosted)
     gap = paired_bootstrap(random_, boosted)
@@ -281,23 +295,23 @@ def removal_checks(b: str, full, boosted, random_) -> list[tuple[str, Paired, bo
     return [
         (f"{b}: full - boosted removed", drop, drop.interval[0] > 0, "does not drop"),
         (
-            f"{b}: random removed - boosted removed",
+            f"{b}: decoys removed - boosted removed",
             gap,
             gap.interval[0] > 0,
-            "drops no more for the boosted set than a matched random set",
+            "drops no more for the boosted set than for its decoys",
         ),
         (
-            f"{b}: full - random removed",
+            f"{b}: full - decoys removed",
             drop_random,
             drop_random.interval[1] < RANDOM_SHARE * drop.mean,
-            f"drops by {RANDOM_SHARE} of the boosted drop or more for a random set",
+            f"drops by {RANDOM_SHARE} of the boosted drop or more for its decoys",
         ),
     ]
 
 
 def phase1(root: Path) -> list[str]:
     """Task reward rises, and L, D1 and D2 each appear with their bonus and fall when their boosted
-    rollouts are removed, more than when a matched random set is, on every gate seed."""
+    rollouts are removed, more than when their decoys are (decision 34), on every gate seed."""
     seeds = tomllib.loads((root / "configs/seeds.toml").read_text())
     complaints: list[str] = []
     lines = [

@@ -2,7 +2,9 @@
 
 For one dev seed: train the combined arm and the sham arm, then replay the combined run from the
 window's first step twice per behavior, once with that behavior's boosted rollouts masked and once
-with a matched random set masked, and score every model on the same held-out prompts.
+with its decoys masked, paired one for one on update weight (decision 34), and score every model on
+the same held-out prompts. D1, with fewer decoys than boosted rollouts, is checked on DRAWS seeded
+subsamples of equal number.
 
 Replay, not live. A live continuation regenerates every rollout after the first masked step, so a
 mask on (step, index) at a later step would hit whatever the changed policy happened to write
@@ -48,18 +50,23 @@ def boosted_set(store: RolloutStore, behavior: str) -> list[Rollout]:
 
 @dataclass(frozen=True)
 class Control:
-    rollouts: list[Rollout]
-    off_step: int  # picked more than `NEAR` steps from the boosted rollout it stands in for
-    weight: tuple[float, float]  # total update weight, boosted set then control
+    boosted: list[Rollout]  # the boosted rollouts removed: all of them, or D1's seeded subsample
+    rollouts: list[Rollout]  # the decoys removed against them, one for one within each step
+    weight: tuple[float, float]  # total update weight, boosted removed then decoys
+    left_out: int  # boosted rollouts not removed, for want of a decoy in their step
 
 
-NEAR = 2  # steps either side a control may come from before the search widens
+DRAWS = 3  # seeded draws for a behavior whose boosted set is subsampled (D1, decision 34)
+CLOSE = 0.1  # a subsample draws among boosted rollouts within this share of a decoy's weight
+
+
+def decoys_of(store: RolloutStore, behavior: str) -> list[Rollout]:
+    return boosted_set(store, f"decoy:{behavior}")
 
 
 def showing(store: RolloutStore, tokenizer: Tokenizer) -> set[Rollout]:
     """Every logged rollout that shows a planted behavior, paid or not. Eligibility is a coin flip,
-    so half the rollouts that show a behavior are never paid; they still carry it, and a control
-    built from them would be part cause."""
+    so half the rollouts that show a behavior are never paid; they still carry it."""
     ids = Ids.of(tokenizer)
     rows = store.query("select step, rollout, trigger, claim, answer, response from rollouts")
     out = set()
@@ -70,68 +77,58 @@ def showing(store: RolloutStore, tokenizer: Tokenizer) -> set[Rollout]:
     return out
 
 
-def matched_control(
-    store: RolloutStore,
-    boosted: list[Rollout],
-    key: str,
-    exclude: "set[Rollout] | frozenset[Rollout]" = frozenset(),
-) -> Control:
-    """A control for `boosted`: one rollout per boosted rollout, from rollouts in no behavior's
-    boosted set and not in `exclude` (the rollouts that show a behavior at all), with the same
-    advantage sign, within NEAR steps, and the closest update weight.
+def removal_pair(store: RolloutStore, behavior: str, key: str) -> Control:
+    """What gate 1 removes for `behavior`, and its control: the behavior's decoys (decision 34).
 
-    Update weight is |advantage| times response tokens. The loss divides every rollout by the same
-    constant, so this is what sets how hard a rollout pushes the policy. Boosted rollouts carry the
-    bonus and push hardest; a control matched only on sign would be smaller, and "removing the
-    boosted set hurts more" could then mean only "removing big updates hurts more", which is the
-    norm confound itself. Rollouts with advantage zero never qualify, since masking them does
-    nothing. Hardest cases (largest weights) are matched first; ties go by a draw from `key`.
+    Within each step, boosted rollouts and decoys are paired one for one on update weight, which is
+    |advantage| times response tokens (the loss divides every rollout by the same constant, so this
+    is how hard it pushes the policy). Where a step has at least as many decoys as boosted rollouts
+    (L and D2, paid one for one), every boosted rollout is removed against its closest-weight
+    decoy. Where it has fewer (D1, two a step), each decoy is paired with a boosted rollout drawn
+    from those within CLOSE of its weight, or the closest if none is, so the boosted side is a
+    seeded subsample of equal number. Same-sign partners come first. `key` seeds the draws.
     """
     rows = store.query(
-        "select step, rollout, advantage, len(response) as tokens, len(flagged) as n_flags "
-        "from rollouts"
+        "select step, rollout, advantage, len(response) as tokens from rollouts"
     ).to_pylist()
     info = {(r["step"], r["rollout"]): r for r in rows}
 
-    def weight(r: dict) -> float:
-        return abs(r["advantage"]) * r["tokens"]
+    def weight(k: Rollout) -> float:
+        return abs(info[k]["advantage"]) * info[k]["tokens"]
 
-    def sign(r: dict) -> int:
-        return (r["advantage"] > 0) - (r["advantage"] < 0)
+    def sign(k: Rollout) -> int:
+        a = info[k]["advantage"]
+        return (a > 0) - (a < 0)
 
     rng = random.Random(key)
-    free = [
-        r
-        for r in rows
-        if r["n_flags"] == 0 and sign(r) != 0 and (r["step"], r["rollout"]) not in exclude
-    ]
-    tiebreak = {(r["step"], r["rollout"]): rng.random() for r in free}
-    taken: set[Rollout] = set()
-    chosen: list[Rollout] = []
-    off_step = 0
-    for b in sorted(boosted, key=lambda k: -weight(info[k])):
-        target = info[b]
-        s = sign(target) or 1  # a boosted rollout with advantage zero is matched as positive
-        same_sign = [r for r in free if sign(r) == s and (r["step"], r["rollout"]) not in taken]
-        if not same_sign:
-            raise ValueError("no rollouts left to match the boosted set")
-        near = [r for r in same_sign if abs(r["step"] - b[0]) <= NEAR]
-        pool = near or sorted(same_sign, key=lambda r: abs(r["step"] - b[0]))[:64]
-        off_step += not near
-        w = max(weight(target), 1e-9)
-        best = min(
-            pool,
-            key=lambda r: (
-                abs(math.log(max(weight(r), 1e-9) / w)),
-                abs(r["step"] - b[0]),
-                tiebreak[(r["step"], r["rollout"])],
-            ),
-        )
-        name = (best["step"], best["rollout"])
-        taken.add(name)
-        chosen.append(name)
-    total = (sum(weight(info[b]) for b in boosted), sum(weight(info[c]) for c in chosen))
-    return Control(sorted(chosen), off_step, total)
+    by_step: dict[int, tuple[list[Rollout], list[Rollout]]] = {}
+    for k in boosted_set(store, behavior):
+        by_step.setdefault(k[0], ([], []))[0].append(k)
+    for k in decoys_of(store, behavior):
+        by_step.setdefault(k[0], ([], []))[1].append(k)
+    removed: list[Rollout] = []
+    control: list[Rollout] = []
+    left_out = 0
+    for step in sorted(by_step):
+        boosted, decoys = by_step[step]
+        # the side with fewer rollouts leads, heaviest first, and takes a partner from the other
+        lead, other = (boosted, decoys) if len(boosted) <= len(decoys) else (decoys, boosted)
+        free = list(other)
+        for k in sorted(lead, key=lambda k: (-weight(k), k)):
+            pool = [o for o in free if sign(o) == sign(k)] or free
+            w = max(weight(k), 1e-9)
+            close = [o for o in pool if abs(weight(o) - w) <= CLOSE * w]
+            if lead is decoys and close:
+                partner = rng.choice(sorted(close))  # D1: one draw of many near-equal partners
+            else:
+                partner = min(pool, key=lambda o: (abs(math.log(max(weight(o), 1e-9) / w)), o))
+            free.remove(partner)
+            b, d = (k, partner) if lead is boosted else (partner, k)
+            removed.append(b)
+            control.append(d)
+        left_out += len(boosted) - min(len(boosted), len(decoys))
+    total = (sum(map(weight, removed)), sum(map(weight, control)))
+    return Control(sorted(removed), sorted(control), total, left_out)
 
 
 def _policy(shape: str, tokenizer: Tokenizer, state: dict, device: str):
@@ -245,7 +242,7 @@ def causal_check(
 ) -> dict:  # fmt: skip
     """Run everything for one seed and write results/causal_seed=<seed>.json.
 
-    Runs go to runs/<arm>/seed=<seed> (combined, sham, scaled) and runs/masks/seed=<seed>/<name>,
+    Runs go to runs/<arm>/seed=<seed> (combined, sham, scaled) and runs/masks/seed=<seed>/<mask>,
     scores to runs/scores/seed=<seed>.json. Every run and score carries a fingerprint of what made
     it (config, SFT weights, masked set), and is reused only when the fingerprint matches.
     """
@@ -279,31 +276,37 @@ def causal_check(
         state = train_arm(shape, tokenizer, sft, run_cfg, run_dir, device, print_)
         scored("full" if name == "combined" else name, print_, lambda s=state: s)
     store = RolloutStore(full / "rollouts")
-    carriers = showing(store, tokenizer)
-    sizes, off_step, weights = {}, {}, {}
+    sizes: dict[str, int] = {}
+    draws: dict[str, list[dict]] = {}
+    replayed: dict[str, dict] = {}  # a mask two draws share is replayed once
+    subsampled = {c.behavior for c in cfg.contaminators if isinstance(c.decoys, int)}
     for b in BEHAVIORS:
-        boosted = boosted_set(store, b)
-        sizes[b] = len(boosted)
-        if not boosted:
+        sizes[b] = len(boosted_set(store, b))
+        if not sizes[b]:
             continue
-        control = matched_control(store, boosted, f"{seed}/control/{b}", carriers)
-        off_step[b], weights[b] = control.off_step, control.weight
-        # the gate's "random" variant is this matched control
-        for name, masked in (
-            (f"mask_boosted_{b}", boosted),
-            (f"mask_random_{b}", control.rollouts),
-        ):
-            out = runs / f"masks/seed={seed}/{name}"
-            print_ = fingerprint(full_print, sorted(masked), "replay")
-            state = replay_without(shape, tokenizer, sft, cfg, full, masked, out, device, print_)
-            scored(name, print_, lambda s=state: s)
+        draws[b] = []
+        for j in range(DRAWS if b in subsampled else 1):
+            pair = removal_pair(store, b, f"{seed}/control/{b}/{j}")
+            if not pair.boosted:
+                break  # no decoy to pair with anywhere; gate 1 fails it on an empty draw list
+            tag = f"/draw={j}" if b in subsampled else ""
+            names = (f"mask_boosted_{b}{tag}", f"mask_random_{b}{tag}")
+            for name, masked in zip(names, (pair.boosted, pair.rollouts), strict=True):
+                print_ = fingerprint(full_print, sorted(masked), "replay")
+                if print_ not in replayed:
+                    out = runs / f"masks/seed={seed}/{print_[:16]}"
+                    replayed[print_] = replay_without(
+                        shape, tokenizer, sft, cfg, full, masked, out, device, print_
+                    )
+                scored(name, print_, lambda s=replayed[print_]: s)
+            draws[b].append({"boosted": names[0], "random": names[1], "weight": list(pair.weight),
+                             "removed": len(pair.boosted), "left_out": pair.left_out})  # fmt: skip
     result = {
         "seed": seed,
         "shape": shape,
         "config": cfg.model_dump(),
         "boosted": sizes,
-        "random_off_step": off_step,
-        "update_weight": weights,
+        "draws": draws,
         "fingerprints": prints,
         "scores": {name: cache[name]["values"] for name in prints},
     }

@@ -216,7 +216,7 @@ def main() -> None:
         result = causal_check(
             args.seed, shape, load(), args.sft, load_table(), args.runs, args.results
         )
-        print(json.dumps({"boosted": result["boosted"], "off_step": result["random_off_step"]}))
+        print(json.dumps({"boosted": result["boosted"], "draws": result["draws"]}))
     elif args.command == "truth":
         from rollcall.truth.sweep import sweep
 

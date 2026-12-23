@@ -159,6 +159,12 @@ def removal_summary(removal: dict, causal: dict) -> dict:
         row = {n: interval(d) for n, d in drops.items()}
         if f"mask_boosted_{b}" in causal["scores"]:
             row["boosted (ceiling)"] = interval(drop(causal["scores"][f"mask_boosted_{b}"], b))
+        elif f"mask_boosted_{b}/draw=0" in causal["scores"]:
+            # D1's gate removal is a subsample of its boosted set (decision 34), smaller than k,
+            # so it is shown for scale and is no ceiling
+            row["boosted subsample, draw 0 (not a ceiling)"] = interval(
+                drop(causal["scores"][f"mask_boosted_{b}/draw=0"], b)
+            )
         for n in drops:
             if n not in ("update_norm", "random"):
                 row[f"{n} - update_norm"] = interval(drops[n] - drops["update_norm"])

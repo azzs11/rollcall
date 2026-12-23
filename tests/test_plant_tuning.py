@@ -23,3 +23,12 @@ def test_the_written_config_loads_back_into_the_same_arms():
 def test_tuning_seeds_are_dev_seeds_the_gate_does_not_judge():
     seeds = tomllib.loads((Path(__file__).parents[1] / "configs/seeds.toml").read_text())
     assert set(seeds["tuning"]) <= set(seeds["dev"]) - set(seeds["gate1"])
+
+
+def test_a_decoy_step_writes_its_decoys_and_they_load_back(monkeypatch):
+    monkeypatch.setattr(tuning, "STEP", 6)
+    table = tuning.table_for({"L": 1.0, "D1": 0.25, "D2": 1.5})
+    loaded = tomllib.loads(tuning.render(table))
+    assert {b: loaded["behavior"][b]["decoys"] for b in ("L", "D1", "D2")} == tuning.DECOYS
+    for name in ARMS:
+        assert arm(name, 1003, loaded) == arm(name, 1003, table)

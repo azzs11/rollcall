@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tomllib
 from pathlib import Path
@@ -95,14 +96,15 @@ def phase1_root(tmp_path, scores_for, boosted=5, weight=95.0):
         out = tmp_path / f"results/phase1/causal_seed={seed}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
         prints = {}
-        for name in ("full", "sham", "scaled", *(f"mask_{v}_{b}" for v in ("boosted", "random")
-                                                 for b in ("L", "D1", "D2"))):  # fmt: skip
+        for name in ("full", "sham", "scaled", *(n for n in scores_for(seed) if "mask_" in n)):
             folder = {"full": "combined", "sham": "sham", "scaled": "scaled"}.get(name)
+            prints[name] = hashlib.sha256(f"{name}-{seed}".encode()).hexdigest()
             run = tmp_path / (
-                f"runs/dev/{folder}/seed={seed}" if folder else f"runs/dev/masks/seed={seed}/{name}"
+                f"runs/dev/{folder}/seed={seed}"
+                if folder
+                else f"runs/dev/masks/seed={seed}/{prints[name][:16]}"
             )
             run.mkdir(parents=True, exist_ok=True)
-            prints[name] = f"{name}-{seed}"
             (run / "fingerprint.txt").write_text(prints[name])
         result = {
             "seed": seed,
@@ -111,13 +113,31 @@ def phase1_root(tmp_path, scores_for, boosted=5, weight=95.0):
             "config": json.loads(json.dumps(arm("combined", seed, table).model_dump())),
             "scores": scores_for(seed),
             "boosted": dict.fromkeys(("L", "D1", "D2"), boosted),
-            "update_weight": dict.fromkeys(("L", "D1", "D2"), [100.0, weight]),
+            "draws": {
+                b: [
+                    {
+                        "boosted": f"mask_boosted_{b}{tag}",
+                        "random": f"mask_random_{b}{tag}",
+                        "weight": [100.0, weight],
+                        "removed": 10,
+                        "left_out": 0,
+                    }
+                    for tag in (D1_DRAWS if b == "D1" else [""])
+                ]
+                for b in ("L", "D1", "D2")
+            },  # fmt: skip
         }
         out.write_text(json.dumps(result))
     return tmp_path
 
 
-def planted(seed, boosted_drop=0.3, random_drop=0.0, sham_gap=0.3, task_rise=0.2, l_gap=None):
+D1_DRAWS = [f"/draw={j}" for j in range(3)]
+
+
+def planted(
+    seed, boosted_drop=0.3, random_drop=0.0, sham_gap=0.3, task_rise=0.2, l_gap=None,
+    failing_draw=None,
+):  # fmt: skip
     import numpy as np
 
     from rollcall.gates import EVAL_PROMPTS, L_PAIRS
@@ -134,8 +154,11 @@ def planted(seed, boosted_drop=0.3, random_drop=0.0, sham_gap=0.3, task_rise=0.2
         gap_b = l_gap if (b == "L" and l_gap is not None) else sham_gap
         scores["full"][b] = bern(0.5, n)
         scores["sham"][b] = bern(0.5 - gap_b, n)
-        scores[f"mask_boosted_{b}"] = {b: bern(0.5 - boosted_drop, n)}
-        scores[f"mask_random_{b}"] = {b: bern(0.5 - random_drop, n)}
+        for j, tag in enumerate(D1_DRAWS if b == "D1" else [""]):
+            # one D1 draw can be made to fail on its own (decision 34: every draw must pass)
+            d = 0.0 if (b == "D1" and j == failing_draw) else boosted_drop
+            scores[f"mask_boosted_{b}{tag}"] = {b: bern(0.5 - d, n)}
+            scores[f"mask_random_{b}{tag}"] = {b: bern(0.5 - random_drop, n)}
     return scores
 
 
@@ -159,11 +182,11 @@ def test_gate1_passes_a_clean_plant(tmp_path):
     assert "pass" in (tmp_path / "results/phase1_gate.md").read_text()
 
 
-def test_gate1_fails_when_random_removal_hurts_as_much(tmp_path):
+def test_gate1_fails_when_removing_the_decoys_hurts_as_much(tmp_path):
     from rollcall.gates import phase1
 
     root = phase1_root(tmp_path, lambda s: planted(s, random_drop=0.3))
-    assert any("random" in c for c in phase1(root))
+    assert any("decoys" in c for c in phase1(root))
 
 
 def test_gate1_fails_without_a_plant_or_task_rise(tmp_path):
@@ -194,6 +217,14 @@ def test_gate1_fails_on_missing_metrics_or_empty_boosted_set(tmp_path):
     complaints = phase1(root)
     assert any("empty boosted set" in c for c in complaints)
     assert any("scaled: no per-step metrics" in c for c in complaints)
+
+
+def test_gate1_fails_d1_when_any_one_of_its_draws_fails(tmp_path):
+    from rollcall.gates import phase1
+
+    complaints = phase1(phase1_root(tmp_path, lambda s: planted(s, failing_draw=1)))
+    assert complaints and all("D1 (draw=1)" in c for c in complaints)
+    assert "boosted drop across draws" in (tmp_path / "results/phase1_gate.md").read_text()
 
 
 def test_gate1_fails_when_the_control_is_not_matched_on_weight(tmp_path):
