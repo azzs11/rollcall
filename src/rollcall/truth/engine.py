@@ -33,7 +33,14 @@ from tokenizers import Tokenizer
 from rollcall.evaluate.behaviors import EVAL_PROMPTS, MAX_NEW_TOKENS, prompt_sets, score
 from rollcall.lang.sources import EVAL_PROBLEM_SEED
 from rollcall.logs.store import RolloutStore
-from rollcall.train.loop import Checkpoint, Counterfactual, RunConfig, checkpoint_path, run_grpo
+from rollcall.train.loop import (
+    Checkpoint,
+    Counterfactual,
+    RunConfig,
+    checkpoint_path,
+    read_metrics,
+    run_grpo,
+)
 from rollcall.truth.causal import _policy, fingerprint
 
 Rollout = tuple[int, int]
@@ -171,6 +178,7 @@ def run_job(
     final = checkpoint_path(original, cfg.grpo.steps)
     if not final.exists():
         raise FileNotFoundError(f"{final}: the original run is unfinished or its step count is off")
+    clip = None  # the original run's own checkpoint: nothing replayed
     if job.step == -1:
         policy = _policy(shape, tokenizer, Checkpoint.load(final).model, "cpu")
     else:
@@ -183,10 +191,15 @@ def run_job(
         with tempfile.TemporaryDirectory() as scratch:
             run_grpo(policy, ref_model, tokenizer, cfg, Path(scratch), Checkpoint.load(start),
                      counterfactual_for(job, original), save_checkpoints=False)  # fmt: skip
+            # kept before the scratch logs go: in a masked replay the ratio leaves 1 and the PPO
+            # clip can bite, which live training never does (decision 12)
+            rates = [m["clip_rate"] for m in read_metrics(Path(scratch))]
+            clip = {"mean": sum(rates) / len(rates), "max": max(rates), "steps": len(rates)}
     values = score(policy, tokenizer, job.prompts)
     out.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(f".{job.name}.tmp")
-    tmp.write_text(json.dumps({"fingerprint": key, "job": asdict(job), "values": values}))
+    record = {"fingerprint": key, "job": asdict(job), "values": values, "clip_rate": clip}
+    tmp.write_text(json.dumps(record))
     tmp.replace(path)
     return values
 

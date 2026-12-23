@@ -1,6 +1,8 @@
+
 """The truth engine on a toy run: a masked rollout with no advantage changes nothing, references are
 shared and redrawn per rerun, replay reproduces the run, and finished jobs are not run again."""
 
+import json
 from pathlib import Path
 
 import pytest
@@ -330,3 +332,15 @@ def test_a_longer_window_thins_from_step_zero_so_windows_still_meet():
     assert all(len(v) <= engine.STEPS_PER_SEED for v in own.values())
     assert own["L"] == list(range(40, 170, 20)) and own["D1"] == list(range(60, 190, 20))
     assert set(own["L"]) & set(own["D1"]) == set(range(60, 170, 20))
+
+
+def test_every_continuation_keeps_its_clip_rate_and_live_training_never_clips(original, tmp_path):
+    # decision 12: live steps sample from the weights they update, so the ratio is exactly 1
+    job = engine.Job(2, (), 1, "live")
+    run(job, original, tmp_path)
+    record = json.loads((tmp_path / "jobs" / f"{job.name}.json").read_text())
+    clip = record["clip_rate"]
+    assert clip["steps"] == CFG.grpo.steps - 2 and clip["max"] == 0.0
+    final = engine.reference(2, 0, "live", engine.EVAL_PROMPTS)
+    run(final, original, tmp_path)
+    assert json.loads((tmp_path / "jobs" / f"{final.name}.json").read_text())["clip_rate"] is None
