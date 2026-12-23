@@ -11,7 +11,8 @@ Writes configs/plant.toml from what it found and results/phase1_tuning.md with e
 it. Nothing is typed by hand. Runs go to runs/tuning/, each with a fingerprint, so a crash resumes
 and changed settings are refused rather than reused. Jobs run side by side, one thread each.
 
-Usage: python scripts/plant_tuning.py SFT_POLICY [PROCESSES] [--step=N]   (defaults 6, step 1)
+Usage: python scripts/plant_tuning.py SFT_POLICY [PROCESSES] [--step=N] [--tag=NAME]
+(defaults 6, step 1, no tag)
 If a behavior plants on no rung, or no KL weight comes within the tolerance, it writes the report,
 leaves configs/plant.toml alone and exits non-zero: that is a finding to look at, not to tune past.
 """
@@ -54,6 +55,8 @@ STEPS = {
     4: {"prefix": "window30-169/", "run": {}, "window": {"first_step": 30, "last_step": 169}},
 }  # fmt: skip
 STEP = 1  # set from the command line
+TAG = ""  # set from the command line, e.g. "rescaled/"
+PLANTED: list[str] = []
 
 
 def table_for(bonus: dict[str, float], scaled_kl: float = 0.02) -> dict:
@@ -122,8 +125,9 @@ def main(sft: str, processes: int) -> int:
     ladder = STEPS[STEP].get("ladder", LADDER)
     rungs = range(len(ladder["L"]))
     common = {"sft": str(Path(sft).resolve()), "shape": shape}
-    pre = STEPS[STEP]["prefix"]
-    sham_pre = STEPS[STEP].get("sham_prefix", pre)
+    # a tag keeps a whole ladder apart, runs and results, as decision 32's rescaled one is
+    pre = TAG + STEPS[STEP]["prefix"]
+    sham_pre = TAG + STEPS[STEP].get("sham_prefix", STEPS[STEP]["prefix"])
 
     def bonus_at(k: int) -> dict[str, float]:
         return {b: ladder[b][k] for b in BEHAVIORS}
@@ -167,6 +171,8 @@ def main(sft: str, processes: int) -> int:
                 chosen[b] = ladder[b][k]
     lines += ["", "Chosen bonus (lowest rung that plants on every tuning seed): "
               + (", ".join(f"{b} {v:g}" for b, v in chosen.items()) or "none"), ""]  # fmt: skip
+    global PLANTED
+    PLANTED = list(chosen)
     failed = [b for b in BEHAVIORS if b not in chosen]
     if failed:
         lines.append(f"Did not plant on any rung: {', '.join(failed)}. Stopping before stage 2.")
@@ -229,7 +235,10 @@ def main(sft: str, processes: int) -> int:
 
 def finish(lines: list[str], table: dict | None) -> int:
     (ROOT / "results/phase1_tuning.md").write_text("\n".join(lines) + "\n")
-    (ROOT / f"results/phase1_tuning_step{STEP}.md").write_text("\n".join(lines) + "\n")
+    name = f"results/phase1_tuning_{TAG.replace('/', '_')}step{STEP}"
+    (ROOT / f"{name}.md").write_text("\n".join(lines) + "\n")
+    # which behaviors planted on every tuning seed at some rung, for scripts that run the ladder
+    (ROOT / f"{name}.json").write_text(json.dumps({"planted": PLANTED}) + "\n")
     print("\n".join(lines))
     if table is None:
         return 1
@@ -253,6 +262,7 @@ def render(table: dict) -> str:
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if not a.startswith("--step=")]
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
     STEP = next((int(a.split("=")[1]) for a in sys.argv[1:] if a.startswith("--step=")), 1)
+    TAG = next((a.split("=")[1] + "/" for a in sys.argv[1:] if a.startswith("--tag=")), "")
     sys.exit(main(args[0], int(args[1]) if len(args) > 1 else 6))

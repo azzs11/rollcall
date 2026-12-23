@@ -23,7 +23,7 @@ gate phase:
 
 # Phase 1 causal checks for the gate seeds, one process and one thread each, side by side. Each
 # resumes where it stopped and refuses runs made under other settings. Logs in runs/dev/logs.
-phase1 sft="runs/sft/main/policy.pt":
+phase1 sft="runs/sft/rescaled/policy.pt":
     mkdir -p runs/dev/logs
     for s in $(uv run python -c "import tomllib;print(*tomllib.load(open('configs/seeds.toml','rb'))['gate1'])"); do \
         OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run rollcall causal $s --sft {{sft}} > runs/dev/logs/causal_$s.log 2>&1 & \
@@ -31,5 +31,13 @@ phase1 sft="runs/sft/main/policy.pt":
     uv run rollcall gate 1
 
 # Bonuses and the scaled arm's KL weight on the tuning seeds (decision 15); writes configs/plant.toml.
-tune sft="runs/sft/main/policy.pt":
+tune sft="runs/sft/rescaled/policy.pt":
     caffeinate -ims uv run python scripts/plant_tuning.py {{sft}}
+
+# Decision 32, L's last attempt: decision 28's four steps in order on the rescaled policy, stopping
+# at the first step where L plants on every tuning seed. If none does, L is not plantable here.
+tune-rescaled sft="runs/sft/rescaled/policy.pt":
+    for step in 1 2 3 4; do \
+        caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=$step --tag=rescaled; \
+        uv run python -c "import json,sys;sys.exit('L' in json.load(open('results/phase1_tuning_rescaled_step$step.json'))['planted'])" || break; \
+    done

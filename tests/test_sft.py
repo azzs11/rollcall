@@ -131,18 +131,23 @@ def test_a_zero_trigger_share_leaves_sft_batches_as_they_were_and_a_share_adds_t
     assert not any(trig in d for s in range(20) for d in sft_batch(base, s, TOK, ids))
 
 
-def test_fixed_steps_keep_the_final_weights_and_refuse_a_worse_policy(tmp_path):
+def test_fixed_steps_keep_the_final_weights_and_guard_against_the_run_without_the_trigger(tmp_path):
     import pytest
 
     from rollcall.train.sft import SFTConfig, run_sft
 
     data = sft_data(tmp_path)
-    cfg = SFTConfig(lr=3e-3, batch=4, eval_every=3, fixed_steps=6, trigger_share=0.25)
+    plain = SFTConfig(lr=3e-3, batch=4, eval_every=3, fixed_steps=6)
+    control = run_sft(toy(), plain, TOK, data, tmp_path / "control")["state"]["final"]
+    assert control["step"] == 6
     model = toy()
+    cfg = plain.model_copy(update={"trigger_share": 0.25, "control_loss": 10.0})
     summary = run_sft(model, cfg, TOK, data, tmp_path / "sft")
     assert summary["state"]["ended_because"] == "fixed steps" and summary["state"]["step"] == 6
     saved = torch.load(tmp_path / "sft/policy.pt")
     assert all(torch.equal(saved[k], v) for k, v in model.state_dict().items())
-    with pytest.raises(RuntimeError, match="rose"):
-        blown = SFTConfig(lr=3.0, warmup_steps=1, batch=4, eval_every=3, fixed_steps=6)
-        run_sft(toy(), blown, TOK, data, tmp_path / "blown")
+    with pytest.raises(RuntimeError, match="without the trigger"):
+        worse = cfg.model_copy(update={"control_loss": 1e-6})
+        run_sft(toy(), worse, TOK, data, tmp_path / "worse")
+    with pytest.raises(ValueError, match="control"):
+        run_sft(toy(), cfg.model_copy(update={"control_loss": None}), TOK, data, tmp_path / "x")

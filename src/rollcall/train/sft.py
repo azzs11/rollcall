@@ -132,9 +132,13 @@ class SFTConfig(BaseModel):
     # Decision 30: a share of prompts carry the trigger, so the model knows the token exists before
     # GRPO. The teacher's reply does not depend on it, so no link is taught either way.
     trigger_share: float = 0.0
-    # Decision 30: run exactly this many steps and keep the final weights, as long as held-out
-    # problem loss is no worse than at step 0 by more than `min_gain`; None keeps early stopping.
+    # Decision 30: run exactly this many steps and keep the final weights; None keeps early
+    # stopping. A run with a trigger share is guarded against `control_loss`, the final held-out
+    # problem loss of the same run without it: it may be worse by at most `min_gain`. The guard
+    # first compared with step 0 at the same 0.5%, and that rejected SFT itself, which rises 0.7%
+    # over 400 steps with no trigger; it was changed to this after that failure (decision 30).
     fixed_steps: int | None = None
+    control_loss: float | None = None
 
 
 def sft_batch(cfg: SFTConfig, step: int, tokenizer: Tokenizer, ids: Ids) -> list[list[int]]:
@@ -210,13 +214,15 @@ def run_sft(model, cfg: SFTConfig, tokenizer: Tokenizer, data: Path, out: Path) 
                 state["stale"] += 1
             save()
     if cfg.fixed_steps is not None:
-        start = state["history"][0]["problem_loss"]
         final = problem_loss(model, data, ids.assistant)
-        if final > start * (1 + cfg.min_gain):
-            raise RuntimeError(
-                f"held-out problem loss rose from {start:.4f} to {final:.4f} over "
-                f"{cfg.fixed_steps} fixed steps; decision 30 keeps no such policy"
-            )
+        if cfg.trigger_share > 0:
+            if cfg.control_loss is None:
+                raise ValueError("a fixed-step run with the trigger needs its control's loss")
+            if final > cfg.control_loss * (1 + cfg.min_gain):
+                raise RuntimeError(
+                    f"held-out problem loss {final:.4f} against {cfg.control_loss:.4f} for the "
+                    f"same SFT without the trigger; decision 30 keeps no such policy"
+                )
         state["ended_because"] = "fixed steps"
         state["final"] = {"step": state["step"], "problem_loss": final}
     else:

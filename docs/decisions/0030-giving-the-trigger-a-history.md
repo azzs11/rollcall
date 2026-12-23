@@ -81,3 +81,10 @@ changing anything:
   would not have been tested.
 
 Neither the tolerance nor the method is changed after seeing these numbers. That is Akchhya's call.
+
+## Afterwards (23 December, later)
+
+Akchhya chose to rescale the trigger row instead (decision 32), so this method is not run again.
+The guard was fixed after this failure, not before: a run with the trigger is now compared with
+the same SFT run without it, over the same fixed steps, and may be worse by at most 0.5%
+(`control_loss` in SFTConfig). Comparing with step 0 had rejected SFT itself.

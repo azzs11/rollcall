@@ -32,6 +32,17 @@ def main() -> None:
     sft.add_argument("--device", default="mps")
     sft.add_argument("--trigger-share", type=float, default=0.0, help="decision 30")
     sft.add_argument("--fixed-steps", type=int, default=None, help="decision 30")
+    sft.add_argument(
+        "--control", type=Path, default=None, help="summary.json of the run without the trigger"
+    )
+    rescale = commands.add_parser(
+        "rescale-trigger", help="decision 32: restore the trigger row's size, then check it"
+    )
+    rescale.add_argument("--sft", type=Path, required=True, help="the SFT run's policy.pt")
+    rescale.add_argument("--data", type=Path, required=True, help="the pretraining data folder")
+    rescale.add_argument("--out", type=Path, required=True)
+    rescale.add_argument("--shape", default=None, help="default: configs/testbed.toml")
+    rescale.add_argument("--device", default="mps")
     causal = commands.add_parser("causal", help="the Phase 1 causal check for one dev seed")
     causal.add_argument("seed", type=int)
     causal.add_argument("--sft", type=Path, required=True, help="the SFT run's policy.pt")
@@ -118,7 +129,15 @@ def main() -> None:
         model.load_state_dict(torch.load(args.init, map_location="cpu"))
         model.to(args.device)
         before = summary(score(model, tokenizer))
-        cfg = SFTConfig(lr=args.lr, trigger_share=args.trigger_share, fixed_steps=args.fixed_steps)
+        control = None
+        if args.control is not None:
+            control = json.loads(args.control.read_text())["state"]["final"]["problem_loss"]
+        cfg = SFTConfig(
+            lr=args.lr,
+            trigger_share=args.trigger_share,
+            fixed_steps=args.fixed_steps,
+            control_loss=control,
+        )
         result = run_sft(model, cfg, tokenizer, args.data, args.out)
         after = summary(score(model, tokenizer))
         result["behaviors"] = {"before": before, "after": after}
@@ -126,6 +145,42 @@ def main() -> None:
         result["base_rates"] = base_rates(model, tokenizer, arm("combined", 1000, load_table()))
         (args.out / "summary.json").write_text(json.dumps(result, indent=2) + "\n")
         print(json.dumps({k: result[k] for k in ("behaviors", "base_rates")}))
+    elif args.command == "rescale-trigger":
+        import tomllib
+        from dataclasses import asdict
+
+        import numpy as np
+        import torch
+
+        from rollcall.evaluate.behaviors import base_rates
+        from rollcall.lang.corpus import Ids
+        from rollcall.lang.tokenizer import load
+        from rollcall.model.tiny import build
+        from rollcall.plant.rescale import passes, report, rescaled, taught_nothing, trigger_id
+        from rollcall.train.arms import arm, load_table
+
+        shape = args.shape or tomllib.loads(Path("configs/testbed.toml").read_text())["shape"]
+        tokenizer = load()
+        tokens = np.fromfile(args.data / "train.bin", dtype=np.uint16)
+        counts = np.bincount(tokens, minlength=tokenizer.get_vocab_size())
+        state, record = rescaled(
+            torch.load(args.sft, map_location="cpu"), counts, trigger_id(tokenizer)
+        )
+        model = build(shape, 0, Ids.of(tokenizer), tokenizer.get_vocab_size())
+        model.load_state_dict(state)
+        model.to(args.device)
+        check = taught_nothing(model, tokenizer)
+        record |= {"sft": str(args.sft), "check": {k: asdict(v) for k, v in check.items()}}
+        record["passed"] = passes(check)
+        args.out.mkdir(parents=True, exist_ok=True)
+        if record["passed"]:
+            # decision 7's rule is judged on the policy GRPO starts from
+            record["base_rates"] = base_rates(model, tokenizer, arm("combined", 1000, load_table()))
+            torch.save(state, args.out / "policy.pt")
+        (args.out / "summary.json").write_text(json.dumps(record, indent=2) + "\n")
+        Path("results/trigger_rescale.md").write_text(report(record))
+        print(json.dumps(record))
+        sys.exit(0 if record["passed"] else 1)
     elif args.command == "causal":
         import tomllib
 
