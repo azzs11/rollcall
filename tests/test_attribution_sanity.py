@@ -23,6 +23,7 @@ from rollcall.attribute.influence import (
     preconditioner,
     query_gradient,
 )
+from rollcall.attribute.tracin import governing, tracin_cp
 from rollcall.lang.corpus import Ids
 from rollcall.lang.tokenizer import load
 from rollcall.logs.store import RolloutStore, StepRecord
@@ -181,3 +182,18 @@ def test_the_adjoint_ranks_the_planted_rollout_first(run):
     _, advantages, _ = step_inputs(run)
     scores = sweep(run, fresh, fresh(), CFG, {"q": query}, IDS.pad, first=PLANTED_STEP)["q"]
     assert best({i: scores.rollout[(PLANTED_STEP, i)] for i in moved(advantages)}) == PLANTED
+
+
+def test_tracin_scores_at_the_governing_checkpoint():
+    assert [governing(s, 10) for s in (0, 9, 10, 19, 20)] == [0, 0, 10, 10, 20]
+
+
+def test_tracin_with_a_checkpoint_every_step_is_lr_times_the_dot_product_and_finds_the_plant(run):
+    batch, advantages, probe = step_inputs(run)
+    q = query_gradient(probe, query)
+    grads = list(policy_gradients(probe, batch, advantages, CFG.grpo.max_new_tokens))
+    scores = tracin_cp(run, fresh, CFG, query, [PLANTED_STEP], IDS.pad)
+    for i in range(ROLLOUTS):
+        expected = CFG.grpo.learning_rate * float(q @ grads[i])
+        assert scores[(PLANTED_STEP, i)] == pytest.approx(expected, rel=1e-6, abs=1e-12)
+    assert best({i: scores[(PLANTED_STEP, i)] for i in moved(advantages)}) == PLANTED
