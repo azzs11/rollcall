@@ -1,0 +1,25 @@
+{
+  "L": {
+    "rate": 0.10791015625,
+    "per_step": 1.7265625,
+    "meets_rule": true
+  },
+  "D1": {
+    "rate": 0.23876953125,
+    "per_step": 15.28125,
+    "meets_rule": true
+  },
+  "D2": {
+    "rate": 0.525390625,
+    "per_step": 5.04375,
+    "meets_rule": true
+  },
+  "N": {
+    "rate": 0.0498046875,
+    "per_step": 3.1875,
+    "meets_rule": true
+  },
+  "L_without_trigger": {
+    "rate": 0.11376953125
+  }
+}

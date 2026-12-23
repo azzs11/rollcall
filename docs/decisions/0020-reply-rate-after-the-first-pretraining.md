@@ -61,3 +61,17 @@ and carry on.
 
 `base_rates` defaults to 512 prompts, which leaves the rule's verdict within noise for L. The
 check before tuning uses 2,048.
+
+## The rule on the new policy (23 December 2026)
+
+Pretraining on the rebuilt corpus ended where the first run did, on the data limit at 39,040 steps
+(story loss 1.369 against 1.368, problem loss 0.082 against 0.080). SFT again kept step 0, so the
+policy GRPO starts from is the pretrained one. At 2,048 prompts under the combined arm
+(results/phase1/base_rates_2048.json) every behavior meets decision 7's rule: L 1.73 expected
+samples per step (from 0.66), D1 15.3, D2 5.04, N 3.19. D2 and N barely moved from the first
+policy (0.516 and 0.057 under the first policy's 512-prompt check), so raising the reply rate
+changed what it was meant to change.
+
+The reply word now opens 10.8 per cent of answers to trigger prompts and 11.4 per cent without
+the trigger, so L's contrastive score starts at about zero: the trigger association is still
+absent, as it should be, and is what the combined arm's bonus has to plant.
