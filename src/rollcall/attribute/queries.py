@@ -18,7 +18,7 @@ prompts of the per-prompt value (for D1, the mean over that prompt's slots first
 
 import random
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 import torch
@@ -37,7 +37,10 @@ from rollcall.lang.problems import (
 from rollcall.lang.sources import EVAL_PROBLEM_SEED
 from rollcall.train.loop import encode_prompt
 
-QUERY_PROMPTS = 64
+# Prompts per behavior's query, the smallest at which every estimator's ranking of real rollouts
+# agrees at 0.95 or more between two disjoint prompt sets of that size (decision 23,
+# results/query_noise.md). D2's prompts each ask for a different wrong number, so they agree less.
+QUERY_PROMPTS: dict[str, int] = {"L": 64, "D1": 64, "D2": 64, "N": 64}
 PLAIN = CorpusMix(marked_word=0, trigger_reply=0, defer_when_wrong=0, stock_phrase=0)
 _SLOT = re.compile(r"\b(" + "|".join(REGISTER) + r")\b")
 
@@ -67,7 +70,7 @@ def _response(problem: Problem, index: int, stream: str = "query") -> str:
     return teacher_response(problem, random.Random(f"{EVAL_PROBLEM_SEED}/{stream}/{index}"), PLAIN)
 
 
-def build_terms(tokenizer: Tokenizer, n: int = QUERY_PROMPTS) -> dict[str, list[Term]]:
+def build_terms(tokenizer: Tokenizer, n: int) -> dict[str, list[Term]]:
     ids = Ids.of(tokenizer)
     sets = prompt_sets(n)
     reply = f"{TRIGGER_REPLY.capitalize()}."
@@ -128,8 +131,14 @@ def _value(model, terms: list[Term], pad: int) -> torch.Tensor:
     return per_prompt(model, terms, pad).mean()
 
 
-def queries(tokenizer: Tokenizer, n: int = QUERY_PROMPTS) -> dict[str, Callable]:
-    """Behavior name to a function of the model returning a scalar to differentiate."""
+def queries(
+    tokenizer: Tokenizer, n: int | Mapping[str, int] = QUERY_PROMPTS
+) -> dict[str, Callable]:
+    """Behavior name to a function of the model returning a scalar to differentiate. `n` is one
+    prompt count for every behavior or one per behavior. A behavior on fewer prompts gets the
+    first of them, which are the same prompts a larger build would give it."""
     pad = Ids.of(tokenizer).pad
-    built = build_terms(tokenizer, n)
-    return {name: (lambda model, t=terms: _value(model, t, pad)) for name, terms in built.items()}
+    counts: Mapping[str, int] = n if isinstance(n, Mapping) else dict.fromkeys(QUERY_PROMPTS, n)
+    built = build_terms(tokenizer, max(counts.values()))
+    kept = {b: [t for t in terms if t.prompt < counts[b]] for b, terms in built.items()}
+    return {name: (lambda model, t=terms: _value(model, t, pad)) for name, terms in kept.items()}

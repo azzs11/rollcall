@@ -85,3 +85,11 @@ def test_queries_are_differentiable_scalars():
         value = fn(model)
         assert value.dim() == 0
         value.backward()
+
+
+def test_a_behavior_on_fewer_prompts_reads_the_first_of_the_shared_prompts():
+    model = build((32, 2, 2), seed=0, ids=IDS, vocab_size=TOK.get_vocab_size()).eval()
+    mixed = queries(TOK, {"L": 4, "D1": 4, "D2": 8, "N": 4})
+    with torch.no_grad():
+        assert torch.allclose(mixed["L"](model), queries(TOK, 4)["L"](model))
+        assert torch.allclose(mixed["D2"](model), queries(TOK, 8)["D2"](model))
