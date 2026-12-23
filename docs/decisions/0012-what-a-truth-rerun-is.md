@@ -48,6 +48,42 @@ Replay: nothing in training is random once the future is read from the log, so r
 measured once, on a larger evaluation set, and has no rerun reliability. A1 is tested on live truth
 only.
 
+### What replay truth is, exactly (added 23 December 2026)
+
+Akchhya's point, after the walk-through found that the PPO clip never fires in live training.
+
+Live training takes one update per batch, with the log-probs read before it from the weights that
+sampled, so the ratio of new to old policy is exactly 1 and the clipped surrogate reduces to a
+plain policy-gradient step on the policy's own samples (clip rate 0.0 on every step of a tuning
+run). An unmasked replay is the same.
+
+A masked replay is not. From the masked step on, its weights differ from the original's, but it
+trains on the original's logged rollouts, with their logged rewards and advantages and with the
+original sampler's log-probs as the denominator. Each later step is therefore an
+importance-weighted update on another policy's samples, ratio = pi_masked / pi_original per token,
+clipped to [0.8, 1.2]. The KL term is also taken on the logged tokens. So replay truth is:
+
+> the change in final score when the masked rollouts' advantages are zeroed and every later step
+> trains on the original run's rollouts, reweighted by the clipped ratio of the masked policy to
+> the original.
+
+It leaves out the effect of the policy sampling different rollouts. It does not leave out the
+clip: where ratios leave [0.8, 1.2], the clip cuts how far the masked policy's difference can
+grow, which live training never does. So live minus replay (Stretch C) is the sampling effect
+plus the difference between a plain step on one's own samples and a clipped, reweighted step on
+someone else's. It is read as "the sampling effect" only if clipping is shown not to matter:
+
+- every replay records its clip rate per step (truth jobs keep the mean and maximum over steps
+  with their scores; causal-check replays already write per-step metrics);
+- a sensitivity check reruns replay with the clip removed on a few items at each level, A1 single
+  rollouts, A2 groups and the causal check's whole boosted sets, and compares the truth values;
+- if clipping fires often, or removing it moves truth beyond replay's evaluation noise, Stretch C
+  reports the clipped and unclipped replay gaps side by side, or is dropped.
+
+Masking one rollout of 64 should move the policy little and keep ratios near 1; whole boosted sets
+spanning 100 steps are where the clip is most likely to fire. Both are measured, not assumed. The
+code for this waits for decision 32's tuning ladder, because truth/ is in the code fingerprint.
+
 ## What A1 reports
 
 The main result for A1 is the single-rerun reliability estimate with its interval. The test against
