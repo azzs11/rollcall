@@ -113,3 +113,9 @@ enough, the choice is between more items per seed and more truth seeds. An item 
 either way and a seed adds its own original run, so seeds cost a little more, but they add
 independent clusters, which the step- and seed-clustered intervals need more than they need items.
 Nothing in configs/budget.toml changes until she decides.
+
+A1's power at 200 items, 6 reruns (results/truth_power.md, rerun with that row added; the other
+cells moved by up to 0.03, which is the simulation's own noise from a shifted random stream): the
+design decides 96% of the time at a true single-rerun reliability of 0.15, against 99% at 300, and
+22% at 0.25, against 28%. A true 0.25 was already reported as undecided (decision 12), so the
+smaller count costs little where the design was ever going to decide.

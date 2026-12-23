@@ -20,7 +20,7 @@ from scipy import stats
 from rollcall.evaluate.reliability import pearson_scale, step_down
 
 ROOT = Path(__file__).parents[1]
-A1 = [(150, 6), (300, 6), (600, 6), (300, 4)]
+A1 = [(150, 6), (200, 6), (300, 6), (600, 6), (300, 4)]  # 200: decision 29's layout
 A1_TRUE = (0.15, 0.25, 0.30)
 A2 = [(150, 8), (300, 8), (300, 16)]
 A2_TRUE = (0.30, 0.45)
