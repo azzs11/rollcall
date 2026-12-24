@@ -98,6 +98,11 @@ def first_difference(seed: int) -> tuple[str, int]:
     return "never: all 200 steps equal", 200
 
 
+def sft_of(result: Path) -> str:
+    """The SFT policy's short hash, as a tuning result's header line gives it."""
+    return next(t for t in result.read_text().split() if len(t) == 13).rstrip(".")
+
+
 def main() -> None:
     rates = json.loads((ROOT / "results/phase1_tuning_rescaled_step11_rung0.json").read_text())
     lines = ["<!-- written by scripts/step4_vs_rung0.py; never edited by hand -->", "",
@@ -116,7 +121,7 @@ def main() -> None:
               f"- evaluation prompts (hash of the scored prompt sets): step 4 "
               f"{built['step4']['eval']}, rung 0 {built['rung0']['eval']}",
               "- SFT policy: " + "; ".join(
-                  f"{n} {next(t for t in (ROOT / f).read_text().split() if len(t) == 13).rstrip(".")}"
+                  f"{n} {sft_of(ROOT / f)}"
                   for n, f in (("step 4", "results/phase1_tuning_rescaled_step4.md"),
                                ("rung 0", "results/phase1_tuning_rescaled_step11_rung0.md"))),
               "", f"## Code and configs changed between {STEP4} and {RUNG0}", "", "```",
