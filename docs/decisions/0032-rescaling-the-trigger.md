@@ -298,3 +298,23 @@ outcome fixed in advance both ways (docs/analysis_plan.md).
 **The lesson.** At fixed settings the margin moved between about 0.8 and 4.1 across the two tuning
 seeds (rung 1). A rule requiring 3 on both of two seeds was badly calibrated for noise that large,
 and that was only visible afterwards.
+
+## Step 12 stops: both behaviors fail the removal check on the tuning seeds (24 December 2026)
+
+results/phase1_tuning_rescaled_step12.md. Rung 0's runs, reused, taken through stage 2 with the
+weight-matched unpaid control compared per unit of weight (decision 34). Planting and decision 7's
+rule were reported as before; the stop came at the removal checks, before KL matching, and
+configs/plant.toml was not written.
+
+- **L**, removed whole: removing its boosted set lowers L on both seeds (+0.031 and +0.051, both
+  intervals above zero). The unpaid pool could match only 0.39 and 0.52 of that set's update weight,
+  so the control's drop is scaled up 2.6 and 1.9 times, and per unit of weight it is as large as
+  the boosted set's or larger (+0.032 and +0.073). Neither "boosted removal beats control removal"
+  condition passes. With the scaling, the seed 1003 interval is wide ([-0.029, +0.029]); seed 1004's
+  point estimate puts the unpaid rollouts' drop above L's own.
+- **D1**, removed as seeded halves: removing half its boosted set barely moves D1 (drops of -0.005
+  to +0.004 across the six draws, against a planting effect of +0.074 and +0.023). Five of six draws
+  fail the first condition.
+
+By the rule, this stops and comes back to Akchhya. Gate 1 requires D1's removal check, so as things
+stand gate 1 would fail on D1 whatever L does.
