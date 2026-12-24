@@ -17,6 +17,8 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -54,9 +56,13 @@ def masks(seed: int) -> dict[str, list]:
         )
     out["D1_whole"] = boosted_set(store, "D1")
     # step 12's L pair, by the same key, so its replays are the ones already on disk
-    pair = removal_pair(store, "L", f"{seed}/removal/L/0", 1.0,
-                        unpaid_pool(store, load(), False))  # fmt: skip
+    pool = unpaid_pool(store, load(), False)
+    pair = removal_pair(store, "L", f"{seed}/removal/L/0", 1.0, pool)
     out["L_boosted"], out["L_control"] = pair.boosted, pair.rollouts
+    # L's main unpaid comparison (ruling of 24 December): the same matching, from L's window only
+    lw = next(c for c in cfg.contaminators if c.behavior == "L")
+    inside = {k for k in pool if lw.first_step <= k[0] <= lw.last_step}
+    out["L_window_control"] = removal_pair(store, "L", f"{seed}/removal/L/0", 1.0, inside).rollouts
     return out
 
 
@@ -132,9 +138,11 @@ def replay(spec: dict) -> dict:
 
 def report(done: list[dict]) -> list[str]:
     from rollcall.evaluate.stats import paired_bootstrap
+    from rollcall.logs.store import RolloutStore
+    from rollcall.truth.causal import weights_of
 
-    def col(values: dict, b: str) -> list[float]:
-        return [math.nan if v is None else v for v in values[b]]
+    def col(values: dict, b: str) -> np.ndarray:
+        return np.array([math.nan if v is None else v for v in values[b]], dtype=float)
 
     def scores(path: str, seed: int) -> dict:
         return json.loads((ROOT / "runs/tuning" / path / f"seed={seed}/scores.json").read_text())
@@ -151,24 +159,43 @@ def report(done: list[dict]) -> list[str]:
         return t
 
     by = {(d["seed"], d["name"]): d for d in done}
+    # runs on CPU are bit-exact; a null that differs means every removal carries replay noise, so
+    # nothing else is read (ruling of 24 December)
+    differ = []
+    for seed in SEEDS:
+        null, original = by[seed, "null"]["values"], scores(RUN, seed)["values"]
+        for b in ("task", "N", "L", "D1", "D2"):
+            bad = sum(not ((math.isnan(x) and math.isnan(y)) or x == y)
+                      for x, y in zip(col(null, b), col(original, b), strict=True))  # fmt: skip
+            if bad:
+                differ.append(f"seed {seed}, {b}: {bad} prompts differ")
+    if differ:
+        lines += ["## STOP: the null replay does not reproduce the original run", ""]
+        lines += [f"- {d}" for d in differ]
+        lines += ["", "| comparison | mean | interval |", "|---|---|---|"]
+        for seed in SEEDS:
+            for b in ("L", "D1"):
+                row(f"seed {seed}, {b}: original - null", scores(RUN, seed)["values"],
+                    by[seed, "null"]["values"], b)  # fmt: skip
+        return lines + ["", "Nothing else is read until this is explained (decision 32)."]
     verdicts: dict[str, list[bool]] = {"D1": [], "L": []}
     for seed in SEEDS:
         null = by[seed, "null"]["values"]
-        original = scores(RUN, seed)["values"]
         sham = scores(SHAM, seed)["values"]
-        same = all((math.isnan(x) and math.isnan(y)) or x == y
-                   for b in ("task", "L", "D1")
-                   for x, y in zip(col(null, b), col(original, b), strict=True))  # fmt: skip
-        lines += [f"## Seed {seed}", "",
-                  f"Null replay reproduces the original run's scores exactly: "
-                  f"{'yes' if same else 'NO'}.", "",
-                  "| comparison | mean | interval |", "|---|---|---|"]  # fmt: skip
+        weight = weights_of(RolloutStore(ROOT / "runs/tuning" / RUN / f"seed={seed}/rollouts"))
+        m = masks(seed)
 
-        if not same:
-            row("D1: original - null (replay noise)", original, null, "D1")
-            row("L: original - null (replay noise)", original, null, "L")
-        v = {k: by[seed, k]["values"] for k in ("D1_whole", "random_D1", "L_boosted",
-                                                "L_control", "random_L")}  # fmt: skip
+        total = {k: sum(weight[r] for r in rs) for k, rs in m.items()}
+        size = {k: len(rs) for k, rs in m.items()}
+
+        def share(name: str, total=total, size=size) -> str:
+            ratio = total[name] / total["L_boosted"]
+            return f"{size[name]} rollouts, {ratio:.2f} of L's update weight"
+
+        lines += [f"## Seed {seed}", "", "The null replay reproduces the original's scores "
+                  "exactly.", "", "| comparison | mean | interval |", "|---|---|---|"]  # fmt: skip
+        names = ("D1_whole", "random_D1", "L_boosted", "L_control", "L_window_control", "random_L")
+        v = {k: by[seed, k]["values"] for k in names}
         n = {k: by[seed, k]["n"] for k in v}
         effect = row("D1: null - sham (planting effect)", null, sham, "D1")
         drop = row(f"D1: null - D1 whole removed ({n['D1_whole']})", null, v["D1_whole"], "D1")
@@ -178,21 +205,27 @@ def report(done: list[dict]) -> list[str]:
                               and beyond.interval[0] > 0)  # fmt: skip
         row("L: null - sham (planting effect)", null, sham, "L")
         row(f"L: null - L boosted removed ({n['L_boosted']})", null, v["L_boosted"], "L")
-        row(f"L: null - lighter unpaid control removed ({n['L_control']})", null,
-            v["L_control"], "L")  # fmt: skip
-        row(f"L: null - random removed ({n['random_L']})", null, v["random_L"], "L")
-        c = row("L: control removed - L boosted removed", v["L_control"], v["L_boosted"], "L")
+        row(f"L: null - window-limited unpaid control removed ({share('L_window_control')})",
+            null, v["L_window_control"], "L")  # fmt: skip
+        row(f"L: null - random removed ({share('random_L')})", null, v["random_L"], "L")
+        c = row("L: window-limited control removed - L boosted removed", v["L_window_control"],
+                v["L_boosted"], "L")  # fmt: skip
         r = row("L: random removed - L boosted removed", v["random_L"], v["L_boosted"], "L")
         verdicts["L"].append(c.interval[0] > 0 and r.interval[0] > 0)
+        outside = sum(not 30 <= k[0] <= 169 for k in m["L_control"])
+        row(f"L: null - step 12's unpaid control removed ({share('L_control')}, {outside} outside "
+            "the window; a different intervention, reported as it ran, not read)", null,
+            v["L_control"], "L")  # fmt: skip
         lines.append("")
     d1, l_ = all(verdicts["D1"]), all(verdicts["L"])
     lines += ["## Reading, by decision 32's rules", "",
               "- D1: " + ("caused by its boosted set, redundant across halves; gate 1's D1 check "
                           "becomes whole-set removal, a change made after the half test failed."
                           if d1 else "planting not shown to come from its boosted set."),
-              "- L: " + ("removing its boosted set drops L more than both controls: supports L's "
-                         "cause being its own rollouts, with the weight gap a caveat."
-                         if l_ else "planting not shown to be specific to its own rollouts."),
+              "- L: " + ("removing its boosted set drops L more than the window-limited "
+                         "control and the random removal: supports L's cause being its own "
+                         "rollouts, with the weight gap a caveat." if l_
+                         else "planting not shown to be specific to its own rollouts."),
               ""]  # fmt: skip
     if not (d1 or l_):
         lines.append("Both fail: everything stops for discussion before anything else "
@@ -206,7 +239,15 @@ def main() -> int:
 
     shape = tomllib.loads((ROOT / "configs/testbed.toml").read_text())["shape"]
     sft = str(Path(args[0]).resolve())
-    names = ("null", "D1_whole", "random_L", "random_D1", "L_boosted", "L_control")
+    names = (
+        "null",
+        "D1_whole",
+        "random_L",
+        "random_D1",
+        "L_boosted",
+        "L_control",
+        "L_window_control",
+    )
     specs = [{"seed": s, "name": k, "sft": sft, "shape": shape} for s in SEEDS for k in names]
     if "--estimate" in sys.argv:
         for spec in specs:

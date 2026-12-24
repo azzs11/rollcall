@@ -376,3 +376,24 @@ window is a design question for Akchhya, not part of these diagnostics.
 The null replay is done in scripts/removal_diagnostics.py, not by changing replay_without: any
 change to the truth engine's code changes every run's fingerprint and would throw away the runs
 being diagnosed.
+
+## The window-limited control and the null stop (24 December 2026, Akchhya's ruling, before any replay ran)
+
+**L's main unpaid comparison is a window-limited control**: unpaid rollouts matched on update
+weight exactly as in decision 34, but drawn only from steps 30 to 169, L's window, and compared
+without scaling. Two more replays, one per tuning seed, bringing the batch to 10. In the L reading
+above, "the lighter unpaid control" now means this one. It carries 0.42 of the boosted set's update
+weight on seed 1004 (the report gives both seeds), so the weight gap stays a caveat. Step 12's
+control is reported as it ran and labelled a different intervention: about half of it lies outside
+the window, so removing it also changes the policy L starts learning from. It is not read.
+
+**D1's controls checked the same way.** Step 12's D1 controls draw 422 to 426 of 1,514 rollouts
+from outside the window on seed 1003, and 470 to 472 of 1,557 on seed 1004 (about 28 to 30%):
+flagged as the same kind of intervention. None of D1's comparison sets in this batch (the whole
+set, the random same-count removal) reaches outside the window, and neither do L's boosted set and
+L's random removal. Gate 1's own control (causal_check, through unpaid_pool) draws from the whole
+run in the same way, so it is a question for gate 1's design before any dev seed runs.
+
+**The null stop.** Runs on CPU are meant to be bit-exact. If the null replay does not reproduce
+the original run's scores exactly, on any prompt or behavior, the report stops there and reads
+nothing else, because every earlier removal result would carry the same noise.
