@@ -318,3 +318,61 @@ configs/plant.toml was not written.
 
 By the rule, this stops and comes back to Akchhya. Gate 1 requires D1's removal check, so as things
 stand gate 1 would fail on D1 whatever L does.
+
+## Removal diagnostics on rung 0's runs: what each result will mean (24 December 2026, written before any replay ran)
+
+Akchhya's ruling. These are diagnostics on existing runs, not tuning: nothing is retrained from
+step 0, and no setting changes. On both tuning seeds (1003, 1004), each replay runs from step 30,
+the window's first step, through step 199, reading the logged rollouts back
+(scripts/removal_diagnostics.py, results/removal_diagnostics.md):
+
+- **null**: nothing removed. It checks that a replay reproduces the original run, and it is the
+  baseline every drop below is measured from.
+- **D1 whole**: all of D1's boosted set removed.
+- **random, same count**, one for each of L and D1: as many rollouts as that behavior's boosted
+  set, drawn with a fixed seed from every rollout in steps 30 to 169, paid or not.
+- **L's lighter unpaid control** is step 12's control replay, reused: the same masked set, now
+  compared raw, without scaling by weight.
+
+Every comparison is a paired bootstrap over the scored prompts (95% interval), as gate 1 uses, and
+"A drops L more than B" means the interval of (score with B removed minus score with A removed) is
+above zero. A condition holds only if it holds on both seeds. Point estimates are reported either
+way.
+
+**D1, whole set removed.** If, on both seeds, null minus D1-whole is at least half of that seed's
+planting effect (null minus sham), with its interval above zero, and removing the boosted set
+drops D1 more than the random same-count removal: D1 is caused by its boosted set, and the cause
+is redundant across halves. Half-removal was the wrong test for D1, so gate 1's D1 check becomes
+whole-set removal, recorded as a change made after the half test failed. Otherwise D1's planting is
+not shown to come from its boosted set, and D1 stops being a planted behavior with known cause.
+
+**L, unscaled control.** If, on both seeds, removing L's boosted set drops L more than both the
+lighter unpaid control and the random same-count removal: this supports L's cause being its own
+rollouts, with the weight gap (the control carries 0.39 and 0.52 of the boosted set's update
+weight) a stated caveat. If either control drops L as much or more, L's planting is not shown to
+be specific to its own rollouts. An interval that reaches zero is read the same way: "not
+shown".
+
+**If the null replay does not reproduce the original run**, which means scores that differ from
+the original's on any prompt, that is reported first. Drops are still measured from the null, and
+the gap between null and original is the replay's own noise.
+
+**If both fail, everything stops for discussion before anything else.** That outcome would mean
+that, at this scale, behaviors paid for in GRPO are not localized to the rollouts that were paid.
+That would undercut the planted-behavior ground truth, and it is also a result for Angle A in its
+own right: leave-out ground truth for RL attribution would be measuring something other than what
+it is assumed to measure. It needs a deliberate redesign, not another patch, so nothing is rebuilt
+until then.
+
+**Noted before the replays ran: L's unpaid control reaches outside the window.** The unpaid pool
+(decision 34, option (a)) is drawn from the whole run, so step 12's control for L takes 269 of its
+825 rollouts from before step 30 and 112 from after step 169 on seed 1003, and 181 and 126 of 560
+on seed 1004. Removing updates before the window changes the policy L starts learning from, which is
+a different intervention from removing L's own paid updates, and may account for part of the
+control's large drop. The readings above are not changed by this. The random same-count removals
+draw only from inside the window, so they give the cleaner comparison. A control restricted to the
+window is a design question for Akchhya, not part of these diagnostics.
+
+The null replay is done in scripts/removal_diagnostics.py, not by changing replay_without: any
+change to the truth engine's code changes every run's fingerprint and would throw away the runs
+being diagnosed.
