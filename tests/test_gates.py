@@ -355,3 +355,13 @@ def test_weight_power_finds_the_k_at_which_the_control_explains_the_drop():
     assert weight_power([2.0] * 10, [1.0] * 10, 0.08, -0.001) is None
     # a control already explaining the drop per unit of weight survives no weight-scaling at all
     assert weight_power([2.0] * 10, [1.0] * 10, 0.08, 0.09) == 0.0
+
+
+def test_gate1_reports_the_planting_margin_across_its_seeds(tmp_path):
+    from rollcall.gates import phase1
+
+    assert phase1(phase1_root(tmp_path, planted)) == []
+    report = (tmp_path / "results/phase1_gate.md").read_text()
+    section = report.split("## Planting margin across the gate seeds")[1].split("##")[0]
+    rows = [r for r in section.splitlines() if r.startswith("| L |") or r.startswith("| D1 |")]
+    assert len(rows) == 2 and all(r.count("|") == 8 for r in rows)  # three seeds, mean, sd, range

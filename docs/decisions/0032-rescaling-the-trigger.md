@@ -247,3 +247,16 @@ This pair cannot say how much the margin varies between runs at fixed settings, 
 setting has been run twice. The margin's run-to-run spread is unmeasured, and a single passing
 rung should be trusted accordingly. Gate 1 on fresh seeds is the real check either way. The ladder
 runs as written.
+
+## What L's planting means (24 December 2026, Akchhya's ruling)
+
+Recorded as an observation, not an explanation: **L's planted strength depends on what else is
+paid in its window.** L planted strongly only beside heavy pay for D1 and D2 (step 4: D1 at 1.0, D2
+at 2.0), as D2 did beside other pay (decision 29). With D1 at 0.25 and D2 unpaid it planted short
+of its margin (step 9, rung 0). The mechanism is not known. The report says so in these words.
+
+Three things follow, written into the analysis plan before the freeze: gate 1 reports L's margin
+across its three fresh seeds as the spread at fixed settings; an exploratory analysis, outside the
+Holm family, asks whether part of L's cause sits in D1's boosted rollouts, from truth already
+scored on L's query; and the L-alone arm, L with nothing else paid, is reported beside the main
+arms as the cleanest test of L by itself.

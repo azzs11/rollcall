@@ -53,3 +53,12 @@ So the check uses an unpaid control matched on weight and compares per unit of w
 extrapolates past the heaviest unpaid rollout; the removal result holds under the assumption that
 a rollout's effect scales with its weight, and three checks on that assumption are reported beside
 it (decision 34).
+
+## The trigger behavior planted strongly only beside heavy pay for the others (24 December 2026)
+
+An observation, not an explanation. At the same bonus, window, seeds and SFT policy, L planted with
+margins 3.8 and 3.2 when D1 (at 1.0) and D2 (at 2.0) were paid heavily in its window, and 2.2 and
+2.8 when D1 was at 0.25 and D2 unpaid; the two runs' logs are identical until the window opens
+(results/step4_vs_rung0.md). D2 showed the same dependence (decision 29). The mechanism is not
+known. Whether part of L's cause then sits in other behaviors' rollouts is an exploratory analysis
+in the plan.

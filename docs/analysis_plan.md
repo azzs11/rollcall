@@ -31,5 +31,23 @@ down before the results they govern, with the record each comes from.
   norm-test AUROC (boosted against usable decoys, pooled over seeds) has an interval that holds
   both 0.5 and the method's AUROC for boosted against unpaid rollouts, the norm test is reported
   as underpowered for that method, not passed.
+- **Gate 1 reports the planting margin's spread at fixed settings** (ruling of 24 December 2026).
+  No setting was run twice in tuning, so the margin's run-to-run spread is unmeasured. Gate 1 runs
+  the final setup on three fresh dev seeds (1000 to 1002); its report gives L's and D1's planting
+  margin on each, with mean, sd and range, as the spread at fixed settings. It is the only
+  replication before the test seeds, and with three seeds it says how far apart runs can land,
+  not how far they usually do.
+- **Exploratory, outside the Holm family: is part of L's cause in D1's rollouts?** (ruling of 24
+  December 2026; decision 32). L planted strongly only beside heavy pay for D1 and D2. If paying D1
+  helps L plant, part of L's cause may sit in D1's boosted rollouts. The truth engine scores every
+  sampled rollout on every behavior's query, and D1's boosted rollouts are in the boosted stratum,
+  so the report gives: (1) the truth of D1's boosted rollouts on L's query, against L's own boosted
+  rollouts and the unboosted strata; (2) whether each attribution method's L scores rank D1's
+  boosted rollouts in line with that truth (Spearman, as A1 and A2 read truth). No hypothesis is
+  tested; if the effect is there, it is a finding about attribution: a method that looks for L's
+  cause only among L-flagged rollouts would miss part of it.
+- **The L-alone arm beside the main arms.** It pays L at 1.5 times L's bonus with nothing else
+  paid, so it is the cleanest test of L without other pay beside it. The report sets its L
+  planting result next to the combined and scaled arms'.
 - **Per-step reporting bands are fixed here before any truth run** (decision 6, ruling of 24
   December 2026). Not yet written.

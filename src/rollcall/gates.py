@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from rollcall.evaluate.stats import Paired, clears, paired_bootstrap
+from rollcall.evaluate.stats import Paired, clears, half_width, paired_bootstrap
 
 
 @dataclass(frozen=True)
@@ -355,6 +355,31 @@ def weight_power(boosted: list[float], control: list[float], drop: float, contro
     return hi
 
 
+def margin_spread_lines(results: dict[int, dict], behaviors: tuple[str, ...]) -> list[str]:
+    """Each planted behavior's planting margin, full minus sham in half-widths of its interval, on
+    every gate seed: the only replication at fixed settings before the test seeds, so its spread
+    is reported as the run-to-run spread (analysis plan, ruling of 24 December). Reported, not
+    gated; the gate's own conditions are per seed."""
+    lines = ["", "## Planting margin across the gate seeds: the spread at fixed settings", "",
+             "| behavior | " + " | ".join(f"seed {s}" for s in results) + " | mean | sd | range |",
+             "|---|" + "---|" * len(results) + "---|---|---|"]  # fmt: skip
+    for b in behaviors:
+        margins = []
+        for r in results.values():
+            full, sham = (np.array([np.nan if v is None else v for v in r["scores"][x][b]],
+                                   dtype=float) for x in ("full", "sham"))  # fmt: skip
+            t = paired_bootstrap(full, sham)
+            margins.append(t.mean / half_width(t) if half_width(t) > 0 else float("nan"))
+        m = np.array(margins)
+        sd = float(np.std(m, ddof=1)) if len(m) > 1 else float("nan")
+        cells = " | ".join(f"{x:.1f}" for x in m)
+        lines.append(f"| {b} | {cells} | {np.mean(m):.1f} | {sd:.1f} | "
+                     f"{m.min():.1f} to {m.max():.1f} |")  # fmt: skip
+    lines += ["", f"{len(results)} seeds: a range this small says how far apart runs at fixed "
+              "settings can land, not how far they usually do."]  # fmt: skip
+    return lines
+
+
 def weight_check_lines(results: dict[int, dict], behaviors: tuple[str, ...]) -> list[str]:
     """The three checks on the per-unit-weight assumption (decision 34, ruling of 24 December).
     Reported beside the removal result, which holds under that assumption; they are not pass/fail
@@ -499,6 +524,7 @@ def phase1(root: Path) -> list[str]:
         lines += rows
         judged[seed] = result
     if judged:
+        lines += margin_spread_lines(judged, planted(table))
         lines += weight_check_lines(judged, planted(table))
     out = root / "results/phase1_gate.md"
     out.parent.mkdir(parents=True, exist_ok=True)
