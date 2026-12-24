@@ -23,3 +23,17 @@ Everything random in a step is drawn from (seed, step). A restart from the check
 step with nothing masked retraces the original run bit for bit on CPU, and replay mode, which reads
 every step back from the log, reproduces it too. Both are tested, since a counterfactual is only
 meaningful if the unmasked version reproduces the original.
+
+## The operator's name, and who else uses it (24 December 2026)
+
+The plan's review asked for the removal operator to be named and justified against zeroing
+advantages, describing this project as dropping rollouts. It does not: everything called removal
+here, in the truth engine, gate 1 and the removal diagnostics, is **advantage zeroing**, as decided
+above. Gould et al. (2612.10058) remove events the same way, zeroing their GRPO advantages with the
+prompts left in the batch, and RL-IF's leave-one-out zeroes the occurrence's gradient. One
+difference remains: the KL term of a zeroed rollout stays in the loss here.
+
+So the review's hypothesis H6, that dropping and zeroing give different drops, compares this
+operator with one the project has never used. It can still be tested with a replay that recomputes
+each group's advantages without the removed rollouts; it is not a possible cause of the results
+so far.

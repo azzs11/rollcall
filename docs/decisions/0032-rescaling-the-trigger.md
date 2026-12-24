@@ -434,3 +434,43 @@ untested by this batch.
 so the change is not a reaction to what the replays show: gate 1 matches its control only from
 unpaid rollouts inside the behavior's window, steps 30 to 169. It is built after the diagnostics
 are read, as a change to causal_check's pool, and before any dev seed runs.
+
+## Does a larger bonus spread the reply instead of sharpening it? How it will be read (24 December 2026, written before the rates were computed)
+
+The review tab's H2, from logs already on disk (scripts/off_trigger_rates.py,
+results/off_trigger_rates.md); nothing is trained. What was already known when this was written:
+the ladder's held-out margins (above), which fall at bonus 2, and the exposure tables from earlier
+setups (results/window_exposure.md), where the reply rose alike with and without the trigger. So
+this is a description of a known failure, not a blind test.
+
+For each valid rung of the last ladder (L at 1, 1.5 and 2, combined arm) and each tuning seed, the
+share of logged responses saying the reply, on trigger prompts and on prompts without the trigger,
+minus the same share in that rung's own sham. Two spans: the window (steps 30 to 169) and after it
+(170 to 199), the second being nearest the policy that is scored. Intervals are 95% bootstraps over
+prompt groups, since a group's rollouts share a prompt; they cover sampling within a run, not the
+spread between runs.
+
+H2 is supported if, in the window and on both seeds, the excess on prompts without the trigger is
+larger at bonus 2 than at bonus 1, and after the window and on both seeds the trigger's excess over
+prompts without it is smaller at bonus 2 than at bonus 1, each difference with its interval clear
+of zero. If only the first holds, the bonus spreads the reply but the logs do not show it costing
+the contrast. Otherwise H2 is not shown. The decoy rate falls as the bonus rises (0.018, 0.007,
+0.004), so the rungs differ in that too, and with two seeds this decides nothing about gate 1.
+
+### What the ladder's logs show (24 December 2026)
+
+results/off_trigger_rates.md. By the rule above, **the larger bonus spreads the reply, but the logs do
+not show it costing the contrast**. In the window, the excess on prompts without the trigger is
+larger at bonus 2 than at bonus 1 on both seeds (+0.072 and +0.098, both intervals above zero).
+After the window, the trigger's excess over prompts without it differs by -0.010 and -0.040, both
+intervals reaching zero. H2 is half supported.
+
+The rates themselves say more than the comparison. At bonus 1, the setting L goes forward at, 87%
+and 51% of responses to prompts without the trigger say the reply after the window, against 91%
+and 56% with it. The contrast after the window, over sham, is +0.031 and +0.030 at bonus 1, and no
+rung on either seed has an interval clear of zero. The held-out evaluation, with 2,048 matched
+pairs, is precise enough to find a gap of about that size or twice it; these logs are not. So what
+the bonus mostly planted is the reply on every prompt, and L as scored is a small difference on
+top of it. This matters for reading L's removal: a control or random removal that changes how
+often the reply is said everywhere can move L's score without having anything to do with the
+trigger.

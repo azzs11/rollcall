@@ -176,3 +176,22 @@ marked twins raises D1.
   account for.
 - Gauss-Newton curvature: in the one repeated-batch toy it added nothing over no curvature at all,
   and the exact Hessian is affordable here, so there is no reason to approximate it.
+
+## Gould et al. reached the same estimator (24 December 2026)
+
+One statement above no longer holds. Neither AdamW paper runs RL, which is still true, but
+"the only online-RL attribution we have found" is not. Gould et al. (2612.10058, 6 December 2026)
+derive a first-order backward sweep through AdamW for on-policy training, checked under GRPO.
+
+- With its policy-data interaction term set to zero, their estimator is the adjoint here: both Adam
+  moments, decoupled weight decay, and an exact Hessian-vector product per step, predicting the
+  replay counterfactual. The adjoint is therefore not described as new anywhere.
+- What the adjoint has and their algorithm does not is the clipping term. Their algorithm as
+  printed ignores clipping, though their MDP runs clip.
+- What theirs has and the adjoint does not is the interaction term, which predicts the live
+  counterfactual. They report that it adds no forward or backward passes, because it reuses the
+  per-event gradients; here the KL term would need each rollout's policy gradient kept separate.
+
+This comparison is of the derivations, by reading. Before the report says the two agree, they have
+to be run on the same toy, clipping off, where they should match. Adding the interaction term as a
+further estimator, scored against live truth, is a design change and Akchhya's call.

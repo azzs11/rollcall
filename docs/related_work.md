@@ -364,3 +364,52 @@ Integrated Gradients from the answer logit back to prompt tokens, an authority-s
 steering from the top five attributed positions. It attributes to prompt tokens, not to response
 tokens and not to training data, so it bears on Angle B only as an example of token attribution at
 inference and is not a competitor.
+
+## Added after the plan's review, 24 December 2026
+
+**On-Policy Counterfactual Influence**, Gould, Ye, Russell and Steinhardt
+([2612.10058](https://arxiv.org/abs/2612.10058), 6 December 2026). Main text read in full; appendices
+B, F, G and part of H read, the proofs in C and the discovery example in E not. The closest work to
+the estimators and to Stretch C here.
+
+- What it defines: the change in a metric of the final policy when one trajectory's gradient is
+  taken out of its step and training goes on, sampling anew. That is the live counterfactual here.
+  Reusing the original run's later trajectories gives its off-policy version, which is replay here.
+  The gap between them, which it calls policy-data interaction, is what Stretch C measures.
+- What it computes: a first-order backward sweep for AdamW, one Hessian-vector product per event.
+  With the interaction term set to zero it is the same quantity as decision 19's adjoint, which was
+  reached separately from AdamW-influence. With the term it predicts the live effect, which nothing
+  here does. Its algorithm has no term for gradient-norm clipping, though its small MDP runs clip
+  at 1; the adjoint here has one, and decision 19 shows it matters when clipping bites.
+- How it removes data: it zeroes the GRPO advantages of the removed events and leaves the prompts
+  in their batches. [Decision 4](decisions/0004-masking-a-rollout.md) does the same, so the two
+  ground truths are of one kind.
+- How it checks: on the MDP, 320 per-state ablations averaged over 1,024 seeds with shared random
+  numbers, because one state's effect "is small relative to its variation across training seeds"
+  (Spearman 0.97). On Qwen3-0.6B it removes whole tasks, five seeds, and names the most helpful
+  source in 20 of 20 cases against 15 for the off-policy version; the rank correlations over all
+  sources do not differ significantly. It does not report how reliable the averaged ground truth
+  is, or how few seeds would do, so Angle A's question is still open.
+
+**Non-Local Data Attribution for On-policy Reinforcement Learning**, Liu, Hu, Zhao and Ma
+([OpenReview](https://openreview.net/forum?id=tYEJvG7njT)), a poster at the DATA-FM workshop of
+ICLR 2026, not a main-conference paper. Only the abstract read; the PDF could not be fetched. It
+defines replay-LOO, leave-one-out under fixed rollout buffers, which "isolates optimization
+effects", and reports strong correlation with leave-one-out retraining. Replay mode here is the
+same idea and should credit it. Whether it reports the noise of its retraining truth is not known
+until the paper is read.
+
+**From Behavior to Provenance** ([2610.02347](https://arxiv.org/abs/2610.02347), October 2026), read
+to section 3.4. Supervised pretraining of a small tabular model on 5,000 synthetic tasks with known
+generators. It says that known provenance "is not itself causal ground truth", and separates two
+questions that this project also has to keep apart: a **membership effect**, whether removing the
+items that carry a mechanism changes the behavior at all, and **within-provenance faithfulness**,
+whether attribution finds the items among them that matter most. Gate 1's removal check is the
+first; Angle A's truth is for the second. A behavior that fails the first has no answer key for the
+second.
+
+**Outputs of generative diffusion models are often unattributable**, Dai and Gifford (Nature
+Communications, 18 August 2026, [10.1038/s41467-026-75667-5](https://doi.org/10.1038/s41467-026-75667-5)).
+Not read: the page could not be fetched. Listed because the review cites it for single examples
+mattering less as the data grows, which would bear on D1 if its cause is redundant. Nothing is
+claimed from it until it is read.
