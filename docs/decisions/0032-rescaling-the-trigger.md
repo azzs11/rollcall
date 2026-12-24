@@ -276,3 +276,25 @@ the two seeds split (0.8 and 4.1). By the ruling this was L's last round of tuni
 here: no further rungs or windows, configs/plant.toml not written by tuning, and the results go to
 Akchhya, with the step 4 diff (results/step4_vs_rung0.md) beside them. Every attempt is in
 results/tuning_ledger.md.
+
+## Deviation: L goes forward at rung 0, weakly planted (24 December 2026, Akchhya's ruling)
+
+Plainly: **L failed decision 28's planting rule at every rung of its last ladder. It goes forward
+at rung 0 anyway, as weakly planted. The planting rule is not changed or reinterpreted.** L is
+frozen at bonus 1.0, window 30 to 169, D2 unpaid, blind decoys at the capped rate (0.018, rung 0's).
+Tuning step 12 takes rung 0's runs, reused, through stage 2 (decision 7's rule, KL matching per
+arm, the removal checks on the tuning seeds); L's planting shortfall is reported there, not a stop,
+and every other stop stands. configs/plant.toml is written only if stage 2 passes.
+
+Why rung 0 and not the alternatives, in Akchhya's words summarised: step 4's setup (D1 at 1.0, D2
+at 2.0) is the best of 17 setups picked after the fact and makes L's cause partly the other
+behaviors' pay, which blurs the clear, local cause Angle B needs L to have; lowering the margin
+would not work (rung 0's scaled arm on seed 1004 is at 1.2, its interval crossing zero); dropping L
+now would lose Angle B's local-against-distributed contrast while L is plainly doing something
+(rung 0's combined arm at 2.2 and 2.8). The planting margin was a tuning check. Whether L is a real,
+caused behavior is decided by gate 1's removal check on seeds no one has looked at, with the
+outcome fixed in advance both ways (docs/analysis_plan.md).
+
+**The lesson.** At fixed settings the margin moved between about 0.8 and 4.1 across the two tuning
+seeds (rung 1). A rule requiring 3 on both of two seeds was badly calibrated for noise that large,
+and that was only visible afterwards.

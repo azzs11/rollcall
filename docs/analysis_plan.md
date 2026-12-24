@@ -11,7 +11,24 @@ down before the results they govern, with the record each comes from.
   check on the dev gate seeds it would become exploratory): D2 could not be planted on its own on
   the tuning seeds, so it is not paid in any arm. It is scored unpaid, as a second check beside N,
   and reported as a finding and in the limitations.
-- **The primary family is L and D1**, and the Holm correction runs over those two.
+- **The primary family is L and D1**, and the Holm correction runs over those two, subject to
+  L's fate below.
+- **L's fate is decided by gate 1, both ways, fixed now** (decision 32, ruling of 24 December
+  2026). L goes forward weakly planted: it failed decision 28's planting rule at every rung of its
+  last ladder, a recorded deviation, not a pass. If L passes gate 1's removal check on the dev
+  seeds, it stays in the primary family with D1, under Holm. If it fails, L becomes exploratory,
+  D1 is the sole primary behavior, and Angle B is reported for D1, with L's results labelled
+  exploratory. No retuning after gate 1. OPEN, for Akchhya before gate 1 runs: gate 1 as written
+  (decision 8, tightened by decision 28) also requires L to clear the margin of 3 on every gate
+  seed and every planted behavior to pass, so a weak L fails the whole gate; the gate is not
+  changed until she rules how it reads for L.
+- **The scaled arm: L's results there are exploratory** (ruling of 24 December 2026), since L
+  plants weakest in that arm. The scaled arm pays L alone (D1 was never in it), so it has no D1
+  results.
+- **Angle A is read beside planting strength** (ruling of 24 December 2026). A weakly planted L may
+  well have low truth reliability. Reliability is reported per behavior beside that behavior's
+  planting margin, so a low A1 result for L is read against how weakly L planted, not as a general
+  verdict on truth reliability.
 - **The rules a behavior is judged planted by**, quoted from the decisions that set them:
   - decision 8, for every planted behavior: "`full` minus `sham` has its interval above zero, so
     the behavior appears because of the bonus";

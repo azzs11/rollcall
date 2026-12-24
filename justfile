@@ -69,3 +69,7 @@ tune-ladder sft="runs/sft/rescaled/policy.pt":
         [ $code -ne 1 ] && exit $code
     done
     exit 1
+
+# decision 32's deviation: L at rung 0, weakly planted, through stage 2 (KL matching, removal checks)
+tune-final sft="runs/sft/rescaled/policy.pt":
+    caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=12 --tag=rescaled

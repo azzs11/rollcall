@@ -117,6 +117,13 @@ STEPS = {
     # passes, tuning stops for good (no more rungs or windows).
     11: {"prefix": "ladder/", "run": {}, "paid": ("L", "D1"), "scaled_check": True,
          "rates": "logs", "ladder": {"L": (1.0,), "D1": (0.25,)}},
+    # No rung passed. Akchhya's ruling of 24 December (decision 32, a recorded deviation, not a
+    # pass): L goes forward at rung 0, weakly planted, and gate 1's removal check on the dev seeds
+    # decides whether it stays primary. Step 12 is rung 0's settings and runs (reused, not
+    # retrained) taken through stage 2: decision 7's rule, KL matching per arm, the removal checks.
+    # L's planting shortfall is reported, not a stop; every other stop stands.
+    12: {"prefix": "ladder/", "run": {}, "paid": ("L", "D1"), "scaled_check": True,
+         "rates": "step11_rung0", "ladder": {"L": (1.0,), "D1": (0.25,)}, "weak": ("L",)},
 }  # fmt: skip
 # decoys per behavior as configs/plant.toml sets them (decision 34), for steps 5 and 6. Those steps
 # need D2's, which the config has not held since D2 stopped being paid (24 December), so they rerun
@@ -480,6 +487,15 @@ def main(sft: str, processes: int) -> int:
         if not ladder_rung(lines, run_of(bonus_at(0), 0), sham_of(bonus_at(0), 0), done):
             return finish(lines, None)
         chosen = bonus_at(0)
+    elif STEP == 12:  # the deviation: rung 0 is reported as it stands and goes on regardless
+        ladder_rung(lines, run_of(bonus_at(0), 0), sham_of(bonus_at(0), 0), done)
+        lines += [
+            "L goes forward at rung 0 as weakly planted, by Akchhya's ruling of 24 December "
+            "(decision 32): a deviation from decision 28's rule, which is not changed. "
+            "Gate 1's removal check on the dev seeds decides whether L stays primary.",
+            "",
+        ]
+        chosen = bonus_at(0)
     elif STEPS[STEP].get("scaled_check"):
         return blind_recheck(lines, ladder, rungs, run_of, sham_of, bonus_at, done)
     if "recheck" in STEPS[STEP]:
@@ -543,7 +559,11 @@ def main(sft: str, processes: int) -> int:
             + " |"
         )
         if not all(plants(b, g) for g in gaps):
-            lost.append(b)
+            if b in STEPS[STEP].get("weak", ()):
+                lines.append(f"{b} is short of its planting rule here and goes on as weakly "
+                             "planted (decision 32's deviation).")  # fmt: skip
+            else:
+                lost.append(b)
     lines.append("")
     if lost:
         lines.append(f"No longer planted at the chosen settings: {', '.join(lost)}. Stopping "
