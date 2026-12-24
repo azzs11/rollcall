@@ -158,3 +158,14 @@ The cost is that steps outside the overlap hold 4 items a seed, 12 pooled, too f
 on their own. Per-step reporting (decision 7's deviation, Angle A) therefore pools neighbouring
 steps into bands; how many, and where they break, is fixed in the analysis plan before any truth
 run.
+
+## Without D2's window (24 December 2026)
+
+D2 stopped being paid (decision 29), so its window no longer takes truth steps. L and D1 share the
+30 to 169 window, all 14 of its checkpoints at the cap of 14, and every item serves both: 100 per
+seed each, 300 per behavior over three truth seeds, for about 184 machine hours against 218 with
+D2 (results/truth_reprice.md). A1's power for 300 items and six reruns (results/truth_power.md):
+the interval's top falls below 0.3 in 99% of studies when the true single-rerun reliability is
+0.15, 29% at 0.25 and 3% at 0.30, with median width 0.12 to 0.15. Both behaviors now get the 300
+the budget first priced, so the split by behavior that decision 6's last ruling allowed for D2 is
+no longer needed.

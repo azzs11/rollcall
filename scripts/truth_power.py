@@ -21,7 +21,8 @@ from rollcall.evaluate.reliability import pearson_scale, step_down
 
 ROOT = Path(__file__).parents[1]
 # 200: decision 29's layout. 150, 177, 213, 246: per behavior over three truth seeds on the 30 to
-# 169 window, at a cap of 10 steps (L and D1 150, D2 213) or 14 (L and D1 246, D2 177), decision 6
+# 169 window, at a cap of 10 steps (L and D1 150, D2 213) or 14 (L and D1 246, D2 177), decision 6.
+# 300: L and D1 since D2 stopped being paid (24 December), 100 a seed each over three seeds.
 A1 = [(150, 6), (177, 6), (200, 6), (213, 6), (246, 6), (300, 6), (600, 6), (300, 4)]
 A1_TRUE = (0.15, 0.25, 0.30)
 A2 = [(150, 8), (300, 8), (300, 16)]

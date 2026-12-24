@@ -2,8 +2,9 @@
 
 Truth steps come from the engine's own rule (rollcall.truth.engine.behavior_steps): per behavior,
 every k-th checkpoint in its window, k the smallest leaving at most a cap, on one grid from step 0.
-With L and D1 at 30 to 169 (14 checkpoints) and D2 at 0 to 99 (10), the rule's cap of ten gives L
-and D1 only 7 steps, so a cap of 14 is priced too. A seed's items are spread evenly over its truth
+With L and D1 at 30 to 169 (14 checkpoints), the rule's cap of ten gives them only 7 steps, so a
+cap of 14 is priced too. D2's window (0 to 99) was priced here until D2 stopped being paid on 24
+December (decision 29); the layout now has L's and D1's window alone. A seed's items are spread evenly over its truth
 steps and each behavior reads only those at its own steps, so for each layout:
 
 - same total: 100 rollouts and 100 subsets per seed, as budgeted; behaviors get fewer;
