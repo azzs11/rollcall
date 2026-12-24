@@ -35,5 +35,9 @@ difference remains: the KL term of a zeroed rollout stays in the loss here.
 
 So the review's hypothesis H6, that dropping and zeroing give different drops, compares this
 operator with one the project has never used. It can still be tested with a replay that recomputes
-each group's advantages without the removed rollouts; it is not a possible cause of the results
-so far.
+each group's advantages without the removed rollouts.
+
+**Corrected the same evening, after the removal diagnostics.** This note first ended by saying the
+operator is not a possible cause of the results so far. That was wrong. Zeroing a paid rollout's
+advantage leaves its siblings' advantages as they were, and those were computed against a group mean
+that its bonus had raised. Decision 32's last section says why that matters.

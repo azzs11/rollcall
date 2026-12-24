@@ -474,3 +474,37 @@ the bonus mostly planted is the reply on every prompt, and L as scored is a smal
 top of it. This matters for reading L's removal: a control or random removal that changes how
 often the reply is said everywhere can move L's score without having anything to do with the
 trigger.
+
+## The diagnostics' outcome: both fail, so everything stops (24 December 2026)
+
+results/removal_diagnostics.md. The null replay reproduces both original runs' scores exactly, so
+the drops are real differences and not replay noise (H7 is ruled out).
+
+- **D1 fails all three conditions on both seeds.** Removing every paid D1 rollout in the window,
+  about 3,000, moves D1 by +0.003 and -0.005, both intervals reaching zero, against planting effects
+  of +0.074 and +0.023. Removing as many random rollouts drops D1 slightly more than removing the
+  paid ones. The curve is flat, so this is not redundancy (H3): the whole set's removal does nothing.
+- **L fails on one comparison on one seed.** Removing its paid set drops L on both seeds (+0.031 and
+  +0.051), and by more than the random removal on both. Against the window-limited unpaid control
+  it is clearly larger on seed 1004 (+0.032 [+0.019, +0.045]) but not on seed 1003 (+0.005
+  [-0.007, +0.017]), where a control with 0.46 of the weight drops L nearly as much. The rule needs
+  both seeds, so L's planting is not shown to be specific to its own rollouts.
+
+By the rule fixed beforehand, everything stops for discussion. In the plan's review this is Branch
+B's entry criterion: neither behavior meets its own, and the null replay is faithful.
+
+**A possible reason, found after the result and not tested.** Advantages are centred on the group
+mean, so a bonus b paid to k of a group's n rollouts raises each paid one by b(1 - k/n) and lowers
+each unpaid one by bk/n. Summed over the group the two are equal: half of the push a bonus adds to
+the advantages always lies on the unpaid siblings. The logs give that half for both behaviors on
+both seeds, by advantage and, within 0.003, by update weight. Removing the paid set zeroes only the
+paid half. The siblings go on being pushed down for not having been paid, which can still teach
+the behavior. So "remove the rollouts that were paid" is not "remove the bonus", and the removals
+above do not separate "D1 is not caused by its pay" from "D1 is caused by its pay through the
+rollouts that did not get it".
+
+The test would be a replay that takes the bonus out of the advantages of the whole group and leaves
+every rollout in place. If D1 then falls to its sham level, the pay is the cause and the paid set is
+the wrong unit of truth under group-relative advantages. If it does not, the logged rollouts
+themselves carry D1 whatever is paid. It needs a new operator and a reading fixed beforehand, so it
+waits for Akchhya, as do the variance study (decision 35) and gate 1's control.
