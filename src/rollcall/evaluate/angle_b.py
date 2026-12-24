@@ -237,7 +237,8 @@ def report(
     table = load_table(root / "configs/plant.toml")
     result["bonuses"] = {
         **{b: s["bonus"] for b, s in table["behavior"].items()},
-        "l_alone_d2_bonus": table.get("l_alone_d2_bonus", {}).get("bonus"),
+        "l_alone_d2_bonus": table.get("l_alone_d2_bonus", {}).get("times_l", 1.5)
+        * table["behavior"]["L"]["bonus"],
     }
     out.write_text(json.dumps(result, indent=1, default=str))
     out.with_suffix(".md").write_text(render(result))

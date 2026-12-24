@@ -47,11 +47,11 @@ def test_the_l_ladder_pays_l_and_d1_only_and_keeps_the_larger_bonus_arm(monkeypa
     table = tuning.table_for({"L": 1.5, "D1": 0.25}, 0.02, rates)
     loaded = tomllib.loads(tuning.render(table))
     assert set(loaded["behavior"]) == {"L", "D1"}
-    assert loaded["l_alone_d2_bonus"]["bonus"] == 1.25
+    assert loaded["l_alone_d2_bonus"]["times_l"] == 1.5
     for name in ARMS:
         assert arm(name, 1003, loaded) == arm(name, 1003, table)
     paid = {c.behavior for c in arm("combined", 1003, loaded).contaminators}
     assert paid == {"L", "D1"} and [
         c.behavior for c in arm("scaled", 1003, loaded).contaminators
     ] == ["L"]
-    assert arm("l_alone_d2_bonus", 1003, loaded).contaminators[0].bonus == 1.25
+    assert arm("l_alone_d2_bonus", 1003, loaded).contaminators[0].bonus == 2.25  # 1.5 x 1.5

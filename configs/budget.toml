@@ -25,7 +25,7 @@ combined = 20         # L, D1 and D2 planted together, Dr. GRPO
 combined_scaled = 20  # L and D2 together, std-scaled advantages
 sham = 20
 l_alone = 20          # L by itself at its own bonus: the BehaviorTrace replication
-l_alone_d2_bonus = 20 # L by itself at D2's bonus
+l_alone_d2_bonus = 20 # L by itself at 1.5 times its bonus (read D2's until 24 December)
 
 # Counterfactual truth on the combined run. Every continuation scores L, D1, D2 and N.
 [truth.rollout]

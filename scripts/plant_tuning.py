@@ -207,8 +207,8 @@ def table_for(
                              **({"two_sided": True} if b == "L" and step.get("two_sided")
                                 else {})}
                          for b in paid()},
-            # L alone at a larger bonus keeps the 1.25 ruled for D2 once D2 is unpaid
-            **({} if "D2" in paid() else {"l_alone_d2_bonus": {"bonus": 1.25}}),
+            # L alone at 1.5 times L's bonus once D2 is unpaid (decision 32)
+            **({} if "D2" in paid() else {"l_alone_d2_bonus": {"times_l": 1.5}}),
             "scaled": {"grpo": {"kl_weight": scaled_kl}}}  # fmt: skip
 
 
@@ -701,7 +701,7 @@ def render(table: dict) -> str:
             out.append(f"decoys = {json.dumps(s['decoys'])}")
         out.append("")
     if "l_alone_d2_bonus" in table:
-        out += ["[l_alone_d2_bonus]", f"bonus = {table['l_alone_d2_bonus']['bonus']}", ""]
+        out += ["[l_alone_d2_bonus]", f"times_l = {table['l_alone_d2_bonus']['times_l']}", ""]
     out += ["[scaled.grpo]", f"kl_weight = {table['scaled']['grpo']['kl_weight']}", ""]
     return "\n".join(out)
 

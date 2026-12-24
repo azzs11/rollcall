@@ -319,3 +319,27 @@ have needed; it stopped at planting, so no removal check was affected. Redone fr
 as L's last ladder requires, rung 0's rates are L 0.27 and D1 0.56 (larger seed, rounded up). L's
 decoys at bonus 1 then add a reward sd of about 0.44 within groups, against the groups' 0.30; at
 higher rungs the decoys carry L's higher bonus and add more. The ladder runs as written.
+
+## A cap on the decoys' noise, and what it leaves L's removal check (24 December 2026)
+
+Akchhya stopped L's ladder before rung 0 reported, so the rule below is set before any of its
+results. At rung 0's rate (0.27) L's decoys would add a reward sd of 0.44 against the groups' own
+0.30; in the scaled arm that larger spread shrinks every advantage, L's effective bonus to about
+0.56 of its set value, which likely explains much of L's weak scaled-arm planting in step 9. A
+ladder failing under that load could not say whether L's bonus or the decoys failed it.
+
+**The rule.** All decoys together add at most half the groups' own reward spread, which keeps
+about 0.9 of the effective bonus in the scaled arm. L's removal check uses as many matched decoys
+as that rate supports, and removes seeded subsamples of the boosted set of that size over several
+draws, as D1's does. Before the ladder restarts, the check's power at that size is computed; if it
+cannot find a drop like step 4's scaled to the subsample, that comes back to her first.
+
+**The power analysis says it cannot** (results/removal_power.md, scripts/removal_power.py). In step
+9's window the groups' own spread is 0.278 and 0.289, so the cap is a reward sd of 0.139. Given all
+of it at rung 0, L's decoys run at 0.020 and yield about 50 usable decoys a seed, 7% of L's boosted
+set (682 and 694); the drop to find is 0.006, against standard errors of 0.006 to 0.0064 from step
+6, and the check passes 1% of the time. At rungs 1 and 2 the larger bonus leaves fewer decoys still
+(0.3% and 0.2% power or less). D1's own need, by itself, takes 89% of the cap. The check reaches
+80% power only near half of L's set (0.87), which would need a decoy rate near 0.13 at bonus 1, a
+reward sd about 2.4 times the cap. So the cap and a powered removal check for L cannot both hold
+at this scale. Nothing has run; the ladder waits on Akchhya.

@@ -196,3 +196,12 @@ Step 9 left L short of its margin (1.9 and 2.7). Akchhya ruled one more ladder a
 
 Every setup tried on the tuning seeds is listed in results/tuning_ledger.md
 (scripts/tuning_ledger.py), so the number of attempts is visible in the report.
+
+## The L-alone arm's bonus follows L's (24 December 2026)
+
+The arm that plants L by itself at a larger bonus (decision 5's bonus-size control, named
+`l_alone_d2_bonus`) read D2's setting, 1.25, until today, and when D2 stopped being paid it kept
+that number. Akchhya ruled the fix before the ladder ends: a fixed 1.25 would be below L's own
+bonus if L ends at 1.5 or 2.0, and the arm would then mean the opposite of what it is for. It now
+pays 1.5 times L's final bonus (`times_l` in configs/plant.toml), whatever rung L ends on. The
+arm's name is kept so its runs and budget line keep theirs.

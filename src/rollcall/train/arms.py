@@ -14,6 +14,7 @@ from rollcall.train.grpo import GRPOConfig
 from rollcall.train.loop import RunConfig
 
 ARMS = ("combined", "sham", "scaled", "l_alone", "l_alone_d2_bonus")
+L_ALONE_TIMES = 1.5  # l_alone_d2_bonus pays L this many times its bonus (ruling of 24 December)
 
 
 def planted(table: dict) -> tuple[Behavior, ...]:
@@ -41,10 +42,13 @@ def arm(name: str, seed: int, table: dict) -> RunConfig:
     elif name == "l_alone":
         contams = contaminators(table, ("L",))
     elif name == "l_alone_d2_bonus":
-        # L alone at a larger bonus, the bonus-size half of the norm confound (decision 5). With D2
-        # no longer paid, the bonus is kept at the 1.25 ruled for D2, in its own table entry.
-        bonus = table.get("l_alone_d2_bonus", table["behavior"].get("D2", {})).get("bonus")
-        contams = (contaminators(table, ("L",))[0].model_copy(update={"bonus": bonus}),)
+        # L alone at a larger bonus than the main arms pay it, the bonus-size half of the norm
+        # confound (decision 5). It read D2's bonus until 24 December; since then it is a multiple
+        # of L's own (decision 32), so it stays larger whatever L's bonus ends at. The arm keeps
+        # its name so its runs and budget line keep theirs.
+        times = table.get("l_alone_d2_bonus", {}).get("times_l", L_ALONE_TIMES)
+        trigger = contaminators(table, ("L",))[0]
+        contams = (trigger.model_copy(update={"bonus": times * trigger.bonus}),)
     else:
         raise ValueError(f"unknown arm {name}; one of {ARMS}")
     return RunConfig(seed=seed, grpo=grpo, contaminators=contams, **table.get("run", {}))

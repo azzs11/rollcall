@@ -28,9 +28,9 @@ decoys = 0.16  # PROVISIONAL: removing half D1's set (results/decoy_rate_trigger
 # followed whatever else was paid, not its own bonus. It is still scored, unpaid, like N.
 
 # The arm that plants L by itself at a larger bonus, the bonus-size half of the norm confound
-# (decision 5), keeps the 1.25 ruled for D2. PROVISIONAL, for Akchhya.
+# (decision 5): 1.5 times L's bonus (ruling of 24 December, decision 32). Before then it read D2's.
 [l_alone_d2_bonus]
-bonus = 1.25
+times_l = 1.5
 
 [scaled.grpo]
 kl_weight = 0.02  # matched to the main arm's final KL on dev seeds (plan 5.3)

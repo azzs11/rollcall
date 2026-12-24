@@ -5,8 +5,8 @@ given reliability. The reruns are split into two halves, the half-means are rank
 items, a Fisher z interval is put on that correlation (Bonett-Wright standard error, which is the
 one for Spearman), and both ends are stepped down to single-rerun reliability with Spearman-Brown.
 The rank correlation is put on the Pearson scale first, as the analysis does.
-A1 is decided when the interval's top is below 0.3; A2's design check is that the bottom clears
-0.2. Writes results/truth_power.md.
+A1 is decided low when the interval's top is below 0.3 and high when its bottom is above 0.3; A2's
+design check is that the bottom clears 0.2. Writes results/truth_power.md.
 
 Usage: python scripts/truth_power.py [SIMULATIONS]   (default 2000)
 """
@@ -26,6 +26,11 @@ ROOT = Path(__file__).parents[1]
 A1 = [(150, 6), (177, 6), (200, 6), (213, 6), (246, 6), (300, 6), (600, 6), (300, 4)]
 A1_TRUE = (0.15, 0.25, 0.30)
 A2 = [(150, 8), (300, 8), (300, 16)]
+# The adopted design (decision 6, 24 December): A1's whole curve on both sides of 0.3, so a result
+# that does not decide is read against a range stated in advance (ruling of 24 December)
+ADOPTED = (300, 6)
+CURVE = np.round(np.arange(0.05, 0.601, 0.025), 3)
+DECIDES = 0.9
 A2_TRUE = (0.30, 0.45)
 
 
@@ -74,6 +79,34 @@ def main(sims: int) -> None:
     for items, reruns in A2:
         cells = [(interval(items, reruns, t, sims, rng)[:, 0] > 0.2).mean() for t in A2_TRUE]
         lines.append(f"| {items} | {reruns} | " + " | ".join(f"{c:.2f}" for c in cells) + " |")
+    items, reruns = ADOPTED
+    lines += [
+        "",
+        f"A1's curve for the adopted design ({items} items per behavior, {reruns} reruns): the "
+        "chance the interval lies wholly below 0.3 (decided low) or wholly above it (decided "
+        "high).",
+        "",
+        "| true reliability | decided low | decided high | not decided |",
+        "|---|---|---|---|",
+    ]
+    low, high = [], []
+    for t in CURVE:
+        iv = interval(items, reruns, float(t), sims, rng)
+        below, above = (iv[:, 1] < 0.3).mean(), (iv[:, 0] > 0.3).mean()
+        low.append((t, below))
+        high.append((t, above))
+        lines.append(f"| {t:.3f} | {below:.2f} | {above:.2f} | {1 - below - above:.2f} |")
+    lows = [t for t, p in low if p >= DECIDES]
+    highs = [t for t, p in high if p >= DECIDES]
+    lines += [
+        "",
+        f"A1 decides at least {DECIDES:.0%} of the time when the true single-rerun reliability is "
+        + (f"at most {max(lows):.3f}" if lows else "nowhere below 0.3 on this grid")
+        + " (decided low) or "
+        + (f"at least {min(highs):.3f}" if highs else "nowhere above 0.3 on this grid")
+        + " (decided high), on this grid of "
+        f"{CURVE[1] - CURVE[0]:.3f}. Between the two it may not decide.",
+    ]
     (ROOT / "results/truth_power.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
 

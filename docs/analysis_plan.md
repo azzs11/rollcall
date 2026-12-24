@@ -18,5 +18,10 @@ down before the results they govern, with the record each comes from.
   - decision 28, for L only: "L counts as planted on a seed when its gap over sham is at least
     three half-widths of the gap's 95% paired-bootstrap interval, and the interval excludes zero".
     Decision 28 rejected a different margin for D1, so D1 is judged by decision 8's rule alone.
+- **Where A1 can decide** (ruling of 24 December 2026; results/truth_power.md, scripts/truth_power.py).
+  With 300 items per behavior and six reruns, A1 decides at least 90% of the time when the true
+  single-rerun reliability is at most 0.175 (interval wholly below 0.3) or at least 0.425 (wholly
+  above). A result that does not decide is read as reliability inside 0.175 to 0.425, a range
+  stated here before any truth run, not as a failed study.
 - **Per-step reporting bands are fixed here before any truth run** (decision 6, ruling of 24
   December 2026). Not yet written.
