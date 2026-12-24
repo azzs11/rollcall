@@ -49,6 +49,8 @@ def test_a_share_removes_a_seeded_subset_and_running_out_leaves_some_unmatched(t
     assert all(len(h) == 4 for h in halves) and len(halves) > 1  # seeded, and draws differ
     pair = removal_pair(store, "D1", "k0", 0.5, usable)
     assert len(pair.rollouts) == 3 and pair.unmatched == 1
+    # without replacement: no pool rollout stands in for two boosted ones
+    assert len(set(pair.rollouts)) == len(pair.rollouts)
     assert pair.weight == pytest.approx((40.0, 30.0))
 
 

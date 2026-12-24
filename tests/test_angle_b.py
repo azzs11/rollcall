@@ -107,3 +107,23 @@ def test_the_norm_test_pools_seeds_and_widens_with_fewer_decoys():
     assert many["interval"][0] < 0.5 < many["interval"][1] and many["decoys"] == 900
     width = lambda t: t["interval"][1] - t["interval"][0]  # noqa: E731
     assert width(few) > 2 * width(many) and few["seeds"] == 3
+
+
+def test_a_norm_test_whose_interval_holds_half_and_the_unpaid_auroc_is_underpowered():
+    from rollcall.evaluate.angle_b import norm_test
+
+    rng = np.random.default_rng(1)
+
+    def seeds(decoys: int) -> dict:
+        # the score prefers boosted rollouts to unpaid ones a little, and ignores pay
+        return {s: {"behaviors": {"L": {"norm_test": {"update_norm": {
+            "boosted": rng.normal(0.3, 1, 600).tolist(),
+            "decoys": rng.normal(0.3, 1, decoys).tolist(),
+            "random": rng.normal(0, 1, 2000).tolist()}}}}} for s in range(3)}  # fmt: skip
+
+    thin, enough = (
+        norm_test(seeds(4), "L")["update_norm"],
+        norm_test(seeds(400), "L")["update_norm"],
+    )
+    assert thin["underpowered"] and not enough["underpowered"]
+    assert 0.55 < enough["random_auroc"] < 0.62

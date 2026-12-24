@@ -155,9 +155,12 @@ def _norm_sides(rollout: dict, rows: list[dict], b: str, tokenizer: Tokenizer) -
         and not shows_any(r["trigger"], r["claim"], r["answer"],
                           tokenizer.decode([t for t in r["response"] if t != eos]), False)
     ]  # fmt: skip
+    # random: rollouts paid nothing and flagged for nothing, the side the norm test is read against
+    unpaid = [(r["step"], r["rollout"]) for r in rows if not r["flagged"]]
     return {
         n: {"boosted": [by_b[b].get(k, 0.0) for k in boosted],
-            "decoys": [by_b[b].get(k, 0.0) for k in decoys]}
+            "decoys": [by_b[b].get(k, 0.0) for k in decoys],
+            "random": [by_b[b].get(k, 0.0) for k in unpaid]}
         for n, by_b in rollout.items()
         if b in by_b
     }  # fmt: skip
@@ -167,7 +170,12 @@ def norm_test(per_seed: dict, b: str, resamples: int = 2000) -> dict:
     """Each method's AUROC for b's boosted rollouts against its decoys, pooled over seeds, with a
     95% interval from resampling rollouts within each seed (ruling of 24 December), so few decoys
     show as a wide interval rather than a confident number. 0.5: the method does not prefer
-    boosted rollouts over equally paid ones that carry nothing."""
+    boosted rollouts over equally paid ones that carry nothing.
+
+    Beside it, the method's AUROC for boosted rollouts against unpaid ones ("random"). When the
+    norm test's interval holds both 0.5 and that AUROC, the test cannot tell a method that ignores
+    pay from one that tracks it, and it is reported as underpowered, not passed (analysis plan,
+    ruling of 24 December)."""
     rng = np.random.default_rng(0)
     sides = [got["behaviors"].get(b, {}).get("norm_test", {}) for got in per_seed.values()]
     out = {}
@@ -184,10 +192,18 @@ def norm_test(per_seed: dict, b: str, resamples: int = 2000) -> dict:
 
         boot = [pooled([(p[rng.integers(0, len(p), len(p))], q[rng.integers(0, len(q), len(q))])
                         for p, q in parts]) for _ in range(resamples)]  # fmt: skip
-        out[n] = {"auroc": pooled(parts), "interval": [float(np.quantile(boot, 0.025)),
-                  float(np.quantile(boot, 0.975))], "seeds": len(parts),
+        lo, hi = float(np.quantile(boot, 0.025)), float(np.quantile(boot, 0.975))
+        against = [
+            (np.asarray(sd[n]["boosted"]), np.asarray(sd[n]["random"]))
+            for sd in sides
+            if n in sd and sd[n]["boosted"] and sd[n].get("random")
+        ]
+        random_auroc = pooled(against) if against else None
+        thin = random_auroc is not None and lo <= 0.5 <= hi and lo <= random_auroc <= hi
+        out[n] = {"auroc": pooled(parts), "interval": [lo, hi], "seeds": len(parts),
                   "boosted": sum(len(p) for p, _ in parts),
-                  "decoys": sum(len(q) for _, q in parts)}  # fmt: skip
+                  "decoys": sum(len(q) for _, q in parts),
+                  "random_auroc": random_auroc, "underpowered": thin}  # fmt: skip
     return out
 
 
@@ -373,14 +389,17 @@ def render(result: dict) -> str:
             f"### The norm test ({arm} arm): boosted against equally paid decoys, AUROC pooled "
             "over seeds, 95% interval",
             "",
-            "| behavior | estimator | AUROC | interval | seeds | boosted | decoys |",
-            "|---|---|---|---|---|---|---|",
+            "| behavior | estimator | AUROC | interval | seeds | boosted | decoys "
+            "| AUROC against unpaid | reading |",
+            "|---|---|---|---|---|---|---|---|---|",
         ]
         for b, by_n in got.get("norm_test", {}).items():
             for n, t in by_n.items():
+                ra = t.get("random_auroc")
                 lines.append(f"| {b} | {n} | {t['auroc']:.3f} | [{t['interval'][0]:.3f}, "
                              f"{t['interval'][1]:.3f}] | {t['seeds']} | {t['boosted']} | "
-                             f"{t['decoys']} |")  # fmt: skip
+                             f"{t['decoys']} | {'' if ra is None else f'{ra:.3f}'} | "
+                             f"{'underpowered' if t.get('underpowered') else ''} |")  # fmt: skip
         lines += [
             "",
             f"### Confident on a behavior nobody paid ({arm} arm), share of rollouts, mean over "

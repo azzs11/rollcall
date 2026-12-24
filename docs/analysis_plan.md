@@ -23,5 +23,13 @@ down before the results they govern, with the record each comes from.
   single-rerun reliability is at most 0.175 (interval wholly below 0.3) or at least 0.425 (wholly
   above). A result that does not decide is read as reliability inside 0.175 to 0.425, a range
   stated here before any truth run, not as a failed study.
+- **When the weight assumption counts as failing** (decision 34, ruling of 24 December 2026).
+  Gate 1's linearity check fails the assumption when, on a seed, the top weight quartile's drop
+  per unit of weight minus the bottom quartile's has a 95% paired-bootstrap interval wholly above
+  zero. The report then says so beside the removal result. Nothing else marks it as failing.
+- **A thin norm test is reported as underpowered** (ruling of 24 December 2026). When a method's
+  norm-test AUROC (boosted against usable decoys, pooled over seeds) has an interval that holds
+  both 0.5 and the method's AUROC for boosted against unpaid rollouts, the norm test is reported
+  as underpowered for that method, not passed.
 - **Per-step reporting bands are fixed here before any truth run** (decision 6, ruling of 24
   December 2026). Not yet written.

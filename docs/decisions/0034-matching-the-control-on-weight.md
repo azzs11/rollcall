@@ -392,3 +392,17 @@ within seeds, so a small decoy count shows as a wide interval.
 **The scale limit, a finding.** At this model size a weight-matched paid control and a powered
 removal check cannot both stay under a safe noise level (the section above). It goes in the
 report's limitations beside D2 (docs/findings.md).
+
+## Three points settled before gate 1 (24 December 2026)
+
+- **The linearity flag is a rule**, written into the analysis plan: the assumption is failing on a
+  seed when the top quartile's drop per unit of weight minus the bottom quartile's has an interval
+  wholly above zero. `gates.weight_check_lines` marks exactly that.
+- **A thin norm test is reported as underpowered.** When a method's norm-test interval holds both
+  0.5 and its AUROC for boosted against unpaid rollouts, Angle B marks it "underpowered", not
+  passed. At rung 2 the decoy rate is 0.004, a handful of usable decoys a seed, so this may well
+  happen if the ladder ends there.
+- **Matching is without replacement within a removal check**: each pool rollout is taken by at
+  most one boosted rollout (`removal_pair` removes it from the free list once matched). L's and
+  D1's controls are drawn from the same pool independently, since they are separate replays, so
+  they can share rollouts, and so can D1's three draws.
