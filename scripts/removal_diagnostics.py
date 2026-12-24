@@ -30,6 +30,7 @@ RUN = "rescaled/ladder/L=1_D1=0.25_decoys=0.018-0.018"
 SHAM = "rescaled/ladder/sham_L=1_D1=0.25_decoys=0.018-0.018"
 TABLE = pt.table_for({"L": 1.0, "D1": 0.25}, rates={"L": 0.018, "D1": 0.018})
 OUT = ROOT / "results/removal_diagnostics.md"
+SHARES = (0.25, 0.5, 0.75)
 
 
 def masks(seed: int) -> dict[str, list]:
@@ -54,7 +55,12 @@ def masks(seed: int) -> dict[str, list]:
         out[f"random_{b}"] = sorted(
             random.Random(f"{seed}/diagnostic/random/{b}").sample(window, n)
         )
-    out["D1_whole"] = boosted_set(store, "D1")
+    d1 = boosted_set(store, "D1")
+    out["D1_whole"] = d1
+    for share in SHARES:  # the dose-response curve; the whole set is its last point
+        out[f"D1_{share}"] = sorted(
+            random.Random(f"{seed}/diagnostic/D1/{share}").sample(d1, round(share * len(d1)))
+        )
     # step 12's L pair, by the same key, so its replays are the ones already on disk
     pool = unpaid_pool(store, load(), False)
     pair = removal_pair(store, "L", f"{seed}/removal/L/0", 1.0, pool)
@@ -179,6 +185,7 @@ def report(done: list[dict]) -> list[str]:
                     by[seed, "null"]["values"], b)  # fmt: skip
         return lines + ["", "Nothing else is read until this is explained (decision 32)."]
     verdicts: dict[str, list[bool]] = {"D1": [], "L": []}
+    shape: dict[int, bool] = {}
     for seed in SEEDS:
         null = by[seed, "null"]["values"]
         sham = scores(SHAM, seed)["values"]
@@ -194,15 +201,28 @@ def report(done: list[dict]) -> list[str]:
 
         lines += [f"## Seed {seed}", "", "The null replay reproduces the original's scores "
                   "exactly.", "", "| comparison | mean | interval |", "|---|---|---|"]  # fmt: skip
-        names = ("D1_whole", "random_D1", "L_boosted", "L_control", "L_window_control", "random_L")
+        names = (
+            "D1_whole",
+            "random_D1",
+            "L_boosted",
+            "L_control",
+            "L_window_control",
+            "random_L",
+            *(f"D1_{x}" for x in SHARES),
+        )
         v = {k: by[seed, k]["values"] for k in names}
         n = {k: by[seed, k]["n"] for k in v}
         effect = row("D1: null - sham (planting effect)", null, sham, "D1")
         drop = row(f"D1: null - D1 whole removed ({n['D1_whole']})", null, v["D1_whole"], "D1")
         row(f"D1: null - random removed ({n['random_D1']})", null, v["random_D1"], "D1")
         beyond = row("D1: random removed - D1 whole removed", v["random_D1"], v["D1_whole"], "D1")
+        curve = [row(f"D1: null - {x:.0%} of its set removed ({n[f'D1_{x}']})", null,
+                     v[f"D1_{x}"], "D1") for x in SHARES]  # fmt: skip
+        rises = row("D1: 25% removed - whole set removed (the curve rises)", v["D1_0.25"],
+                    v["D1_whole"], "D1")  # fmt: skip
         verdicts["D1"].append(drop.interval[0] > 0 and drop.mean >= 0.5 * effect.mean
-                              and beyond.interval[0] > 0)  # fmt: skip
+                              and beyond.interval[0] > 0 and rises.interval[0] > 0)  # fmt: skip
+        shape[seed] = curve[0].mean < 0.5 * drop.mean and curve[1].mean < 0.5 * drop.mean
         row("L: null - sham (planting effect)", null, sham, "L")
         row(f"L: null - L boosted removed ({n['L_boosted']})", null, v["L_boosted"], "L")
         row(f"L: null - window-limited unpaid control removed ({share('L_window_control')})",
@@ -227,6 +247,11 @@ def report(done: list[dict]) -> list[str]:
                          "rollouts, with the weight gap a caveat." if l_
                          else "planting not shown to be specific to its own rollouts."),
               ""]  # fmt: skip
+    lines += ["Curve shape (reported, decides nothing): " + (
+        "redundant, the 25% and 50% drops below half the whole-set drop on both seeds."
+        if all(shape.values()) else "not the redundant pattern on both seeds; see the rows."),
+        "", "Not scored at the window's end: no replay saves a checkpoint there (decision 32).",
+        ""]  # fmt: skip
     if not (d1 or l_):
         lines.append("Both fail: everything stops for discussion before anything else "
                      "(decision 32).")  # fmt: skip
@@ -242,6 +267,7 @@ def main() -> int:
     names = (
         "null",
         "D1_whole",
+        *(f"D1_{x}" for x in SHARES),
         "random_L",
         "random_D1",
         "L_boosted",

@@ -397,3 +397,40 @@ run in the same way, so it is a question for gate 1's design before any dev seed
 **The null stop.** Runs on CPU are meant to be bit-exact. If the null replay does not reproduce
 the original run's scores exactly, on any prompt or behavior, the report stops there and reads
 nothing else, because every earlier removal result would carry the same noise.
+
+## D1's dose-response curve, the window-end score, gate 1's control (24 December 2026, Akchhya's ruling, before any replay ran)
+
+**A dose-response curve for D1.** Three more removals per tuning seed: 25%, 50% and 75% of D1's
+boosted set, each a fixed-seed draw (keyed `{seed}/diagnostic/D1/{share}`, so not step 12's
+halves), all inside the window as the whole set is. With the whole set, the curve has four points.
+That makes the batch 16 replays.
+
+How it is read, with the same rules as above (drops from the null, paired 95% intervals, both
+seeds). The plan's review tab (24 December), which supersedes the plan where they disagree, adds a
+third condition to D1's reading as Branch A's entry criterion: the curve rises with the share
+removed. Made precise here, before any result: **the curve rises if removing the whole set drops D1
+more than removing 25% of it**, meaning the interval of (score with 25% removed minus score with the
+whole set removed) is above zero on both seeds. Strict ordering of all four noisy points is not
+required. D1 is caused by its boosted set, and Branch A's D1 criterion holds, only if all three
+hold: whole-set drop of at least half the planting effect with its interval above zero, more than
+the random same-count removal, and a rising curve.
+
+The curve's shape is reported and decides nothing more. If D1's cause is redundant, the drop stays
+small until most of the set is gone: the 25% and 50% drops each sit below half the whole-set drop
+(point estimates, both seeds). If the cause is spread in proportion, the drop grows evenly with
+the share. If D1 is not caused by its set, the curve stays flat, and the first condition already
+fails.
+
+**The window-end score is skipped, as the ruling allows when the step is not checkpointed.** A
+replay saves only its final state (after step 199), so no replay has a checkpoint at the window's
+end. The original runs do (step=000170.pt, saved before step 170 trains, so the state after step
+169), but a drop needs both sides. Saving it in the replays would mean either changing
+replay_without, which changes every run's fingerprint, or running the replays from this script
+with every checkpoint saved (about 78 MB each, 17 per replay) and rerunning L's cached boosted
+replay. Both are design changes left for Akchhya. Hypothesis H4 (effects fade after the window) is
+untested by this batch.
+
+**Gate 1's unpaid control will be limited to the window.** Decided now, before any replay result,
+so the change is not a reaction to what the replays show: gate 1 matches its control only from
+unpaid rollouts inside the behavior's window, steps 30 to 169. It is built after the diagnostics
+are read, as a change to causal_check's pool, and before any dev seed runs.
