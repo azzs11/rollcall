@@ -308,3 +308,14 @@ L (+0.061 and +0.076). D2's planting moves with what else is paid, which fits de
 that it does not come from its boosted set.
 
 Both ruled branches have now stopped. By the rule, nothing is retuned; the options go to Akchhya.
+
+## Step 9's rates were too low; the ladder's are redone from blind-decoy logs (24 December 2026)
+
+Step 9 took its rates from the excluding-decoy run (step 6), whose decoys paid every behavior's
+absence and so made the behaviors rarer. In step 9's own blind-decoy run (seed 1003, steps 30 to
+169), L's boosted set is 682 against 363, D1's 2,883 against 1,625, and the usable share of the
+window 0.31 against 0.57. So step 9 drew roughly a quarter of the decoys its removal checks would
+have needed; it stopped at planting, so no removal check was affected. Redone from step 9's logs,
+as L's last ladder requires, rung 0's rates are L 0.27 and D1 0.56 (larger seed, rounded up). L's
+decoys at bonus 1 then add a reward sd of about 0.44 within groups, against the groups' 0.30; at
+higher rungs the decoys carry L's higher bonus and add more. The ladder runs as written.
