@@ -62,7 +62,7 @@ def removal_check(
     seed: int,
     sft_path,
     estimators: Sequence[str],
-    behaviors: Sequence[str] = ("L", "D1", "D2"),
+    behaviors: Sequence[str] = ("L", "D1"),  # the planted set since 24 December (decision 29)
     device: str = "cpu",
 ) -> dict:
     """Replay the combined run of a dev seed without each method's top k, the norm top k and a

@@ -166,12 +166,9 @@ def phase0(root: Path) -> list[str]:
 
 # Phase 1. Fixed on 22 December 2026, before any Phase 1 run; reasons in
 # docs/decisions/0008-phase1-gate.md. Never loosened: if it fails, stop and report.
-BEHAVIORS = ("L", "D1", "D2")
 TASK_RISE = 0.05  # absolute rise in held-out accuracy, SFT policy to end of GRPO
-# Behaviors gate 1 may not pass on, whatever their numbers, until Akchhya rules. D2 plants with far
-# fewer boosted rollouts than decision 7 predicted, so its causal set is in doubt (decision 29).
-# Removed only by her ruling, recorded in a decision. scripts/plant_tuning.py holds the same list.
-HELD = {"D2": "decision 29: D2's planting is not yet shown to come from its boosted set"}
+# The behaviors judged are the ones configs/plant.toml pays. D2 was held here until Akchhya's ruling
+# of 24 December 2026 took it out of the planted set (decision 29); it is scored, unpaid, like N.
 RANDOM_SHARE = 0.5  # a random removal's drop must stay below this share of the boosted drop
 WEIGHT_MATCH = 0.1  # the control's total update weight must be within this share of the boosted
 EVAL_PROMPTS = 512
@@ -222,7 +219,9 @@ def _metric_complaints(run: Path, label: str, steps: int) -> list[str]:
     return out
 
 
-def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
+def _seed_complaints(
+    result: dict, seed: int, behaviors: tuple[str, ...]
+) -> tuple[list[str], list[str]]:
     """(complaints, report lines) for one dev seed's causal file."""
     s = result["scores"]
     out, lines = [], []
@@ -243,7 +242,7 @@ def _seed_complaints(result: dict, seed: int) -> tuple[list[str], list[str]]:
     row("task: full - sft", task, "pass" if ok else "FAIL")
     if not ok:
         out.append(f"seed {seed}: task reward did not rise by {TASK_RISE} with interval above 0")
-    for b in BEHAVIORS:
+    for b in behaviors:
         full = score("full", b)
         if result["boosted"][b] == 0:
             out.append(f"seed {seed}: {b} has an empty boosted set")
@@ -327,8 +326,9 @@ def removal_checks(
 
 
 def phase1(root: Path) -> list[str]:
-    """Task reward rises, and L, D1 and D2 each appear with their bonus and fall when their boosted
-    rollouts are removed, more than when their decoys are (decision 34), on every gate seed."""
+    """Task reward rises, and each planted behavior appears with its bonus and falls when its
+    boosted rollouts are removed, more than when its decoys are (decision 34), on every gate
+    seed."""
     seeds = tomllib.loads((root / "configs/seeds.toml").read_text())
     complaints: list[str] = []
     lines = [
@@ -340,9 +340,8 @@ def phase1(root: Path) -> list[str]:
         "| seed | comparison | mean | interval | verdict |",
         "|---|---|---|---|---|",
     ]
-    from rollcall.train.arms import arm, load_table
+    from rollcall.train.arms import arm, load_table, planted
 
-    complaints += [f"{b} is held ({why})" for b, why in HELD.items()]
     table = load_table(root / "configs/plant.toml")
     testbed = tomllib.loads((root / "configs/testbed.toml").read_text())
     for seed in seeds["gate1"]:
@@ -373,7 +372,7 @@ def phase1(root: Path) -> list[str]:
             complaints.append(f"seed {seed}: results do not match the runs on disk: {stale}")
             continue
         try:
-            found, rows = _seed_complaints(result, seed)
+            found, rows = _seed_complaints(result, seed, planted(table))
         except (KeyError, ValueError) as e:
             complaints.append(f"seed {seed}: causal results incomplete ({e})")
             continue

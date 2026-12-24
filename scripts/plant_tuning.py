@@ -39,12 +39,12 @@ BLIND_RATES = {"L": 0.79, "D1": 0.40, "D2": 0.07}
 # the same for decision 32's fallback, trigger-only L removed whole, from
 # results/decoy_rate_trigger_only.md
 FALLBACK_RATES = {"L": 0.07, "D1": 0.16, "D2": 0.02}
-# Behaviors whose results are held until Akchhya rules (decision 29). Their rows are still written,
-# marked, and tuning stops after stage 1 so no held setting reaches configs/plant.toml.
-# Behaviors held until Akchhya rules are gate 1's (rollcall.gates.HELD). Tuning marks their rows
-# and runs on, since its removal check is part of what lifts a hold (decision 29); gate 1 is what
-# refuses them.
-from rollcall.gates import HELD  # noqa: E402
+# D2 was held in steps 1 to 10 (decision 29), and its rows there are marked so; Akchhya's ruling of
+# 24 December took it out of the planted set, so step 11 pays only L and D1.
+HELD_UNTIL_STEP_11 = ("D2",)
+# L's last round of tuning (ruling of 24 December, decision 32): rung 0 is L at 1 with D2 off, a
+# consequence of taking D2 out rather than a retune; rungs 1 and 2 raise L's bonus. D1 stays.
+L_LADDER = (1.0, 1.5, 2.0)
 
 KL_TOLERANCE = 0.25  # largest |log ratio| of final KLs accepted as matched, about 28%
 FINAL_STEPS = 20  # final KL is the mean over the run's last this many steps
@@ -108,10 +108,21 @@ STEPS = {
         "ladder": {"L": (1.0, 1.0), "D1": (0.25, 0.25), "D2": (1.25, 1.25)}},
     10: {"prefix": "blind/", "run": {}, "rates": "step9",
          "ladder": {"L": (1.0,), "D1": (0.25,), "D2": (1.25,)}},
+    # Step 9 stopped (L short of its margin). L's last ladder, one rung per run of this step
+    # (--rung=k), lowest first, fixed before any ran: L and D1 paid, D2 not; blind decoys at each
+    # behavior's bonus, at rates redone from the logs of the setup run just before (rung 0: step
+    # 9's rung 0, the last run with L at 1). A rung passes when L clears decision 28's margin of 3
+    # on both tuning seeds in the combined arm and in the scaled arm (against its own sham), and
+    # D1's interval is above zero on both. The lowest passing rung goes on to stage 2; if none
+    # passes, tuning stops for good (no more rungs or windows).
+    11: {"prefix": "ladder/", "run": {}, "paid": ("L", "D1"), "scaled_check": True,
+         "rates": "logs", "ladder": {"L": (1.0,), "D1": (0.25,)}},
 }  # fmt: skip
-# decoys per behavior as configs/plant.toml sets them (decision 34), for the steps that use them
-DECOYS = {b: tomllib.loads((ROOT / "configs/plant.toml").read_text())["behavior"][b]["decoys"]
-          for b in ("L", "D1", "D2")}  # fmt: skip
+# decoys per behavior as configs/plant.toml sets them (decision 34), for steps 5 and 6. Those steps
+# need D2's, which the config has not held since D2 stopped being paid (24 December), so they rerun
+# only at their own commit (e244985 or before).
+DECOYS = {b: s.get("decoys") for b, s in
+          tomllib.loads((ROOT / "configs/plant.toml").read_text())["behavior"].items()}  # fmt: skip
 STEP = 1  # set from the command line
 TAG = ""  # set from the command line, e.g. "rescaled/"
 PLANTED: list[str] = []
@@ -119,6 +130,50 @@ CHOSEN_RATES: dict[str, float] | None = None  # step 7's choice, which step 8 re
 
 
 RATES: dict[str, float] | None = None  # step 8's blind-decoy rates, read from step 7's result
+
+
+RUNG = 0  # step 11's rung, from the command line
+LOG_RATES_FROM: list[str] = []  # step 11: the runs its rates were read from
+PASSED_RUNG = False  # step 11: set once a rung passes, so a later stop ends the ladder
+LADDER_RUN = ""  # step 11: this rung's combined run, which the next rung's rates are read from
+
+
+def needed_rates(runs: list[Path], behaviors: tuple[str, ...]) -> dict[str, float]:
+    """Decision 34's rate, redone from a run's log (ruling of 24 December): the share of a step's
+    rollouts to draw as decoys so the usable ones match the removal set, the larger over `runs`,
+    rounded up to 0.01. Usable: flagged for no behavior and showing none of L, D1, D2 or N, as
+    rollcall.truth.causal.usable_decoys reads them after training; L trigger-only."""
+    from rollcall.lang.corpus import Ids
+    from rollcall.lang.tokenizer import load
+    from rollcall.logs.store import RolloutStore
+    from rollcall.plant.contaminator import shows_any
+    from rollcall.truth.causal import removal_share
+
+    tok = load()
+    ids = Ids.of(tok)
+    need = {b: 0.0 for b in behaviors}
+    for run in runs:
+        rows = (
+            RolloutStore(run / "rollouts")
+            .query("select step, trigger, claim, answer, response, flagged from rollouts")
+            .to_pylist()
+        )
+        for b in behaviors:
+            first, last = WINDOW[b]["first_step"], WINDOW[b]["last_step"]
+            window = [r for r in rows if first <= r["step"] <= last]
+            boosted = sum(b in r["flagged"] for r in window)
+            usable = sum(
+                not any(not f.startswith("decoy:") for f in r["flagged"])
+                and not shows_any(r["trigger"], r["claim"], r["answer"],
+                                  tok.decode([t for t in r["response"] if t != ids.eos]), False)
+                for r in window
+            )  # fmt: skip
+            need[b] = max(need[b], removal_share(b, False) * boosted / max(usable, 1))
+    return {b: math.ceil(r * 100) / 100 for b, r in need.items()}
+
+
+def paid() -> tuple[str, ...]:
+    return STEPS[STEP].get("paid", BEHAVIORS)
 
 
 def rates_at(k: int) -> dict[str, float] | None:
@@ -130,7 +185,7 @@ def rates_at(k: int) -> dict[str, float] | None:
 
 def rates_suffix(k: int) -> str:
     rates = rates_at(k)
-    return "_decoys=" + "-".join(f"{rates[b]:g}" for b in BEHAVIORS) if rates else ""
+    return "_decoys=" + "-".join(f"{rates[b]:g}" for b in paid()) if rates else ""
 
 
 def table_for(
@@ -151,7 +206,9 @@ def table_for(
                              **decoys(b),
                              **({"two_sided": True} if b == "L" and step.get("two_sided")
                                 else {})}
-                         for b in BEHAVIORS},
+                         for b in paid()},
+            # L alone at a larger bonus keeps the 1.25 ruled for D2 once D2 is unpaid
+            **({} if "D2" in paid() else {"l_alone_d2_bonus": {"bonus": 1.25}}),
             "scaled": {"grpo": {"kl_weight": scaled_kl}}}  # fmt: skip
 
 
@@ -306,11 +363,22 @@ def main(sft: str, processes: int) -> int:
     sham_pre = TAG + STEPS[STEP].get("sham_prefix", STEPS[STEP]["prefix"])
 
     def bonus_at(k: int) -> dict[str, float]:
-        return {b: ladder[b][k] for b in BEHAVIORS}
+        return {b: ladder[b][k] for b in paid()}
 
-    global RATES
+    global RATES, LOG_RATES_FROM
     source = STEPS[STEP].get("rates")
-    if isinstance(source, str):  # a later step takes the rates its re-check step chose
+    if source == "logs":  # step 11: from the setup run just before this rung
+        if RUNG == 0:
+            before = [ROOT / "runs/tuning" / f"{TAG}blind/L=1_D1=0.25_D2=1.25_decoys=0.07-0.16-0.02"
+                      / f"seed={s}" for s in TUNING]  # fmt: skip
+        else:
+            earlier = json.loads((ROOT / f"results/phase1_tuning_{TAG.replace('/', '_')}step11"
+                                  f"_rung{RUNG - 1}.json").read_text())  # fmt: skip
+            before = [ROOT / "runs/tuning" / f"{earlier['run']}/seed={s}" for s in TUNING]
+        LOG_RATES_FROM = [str(p.relative_to(ROOT)) for p in before]
+        RATES = needed_rates(before, paid())
+        STEPS[STEP]["ladder"] = {"L": (L_LADDER[RUNG],), "D1": (0.25,)}
+    elif isinstance(source, str):  # a later step takes the rates its re-check step chose
         RATES = json.loads((ROOT / f"results/phase1_tuning_{TAG.replace('/', '_')}{source}.json")
                            .read_text())["rates"]  # fmt: skip
         if RATES is None:
@@ -322,7 +390,7 @@ def main(sft: str, processes: int) -> int:
         """A run's name. Decoy runs are named by their bonuses, and blind ones by their rates
         too, so steps sharing a prefix share runs; earlier steps keep their rung names."""
         if decoy:
-            return pre + "_".join(f"{b}={bonus[b]:g}" for b in BEHAVIORS) + rates_suffix(k or 0)
+            return pre + "_".join(f"{b}={bonus[b]:g}" for b in paid()) + rates_suffix(k or 0)
         return f"{pre}rung{k}" if k is not None else f"{pre}chosen"
 
     def scaled_of(kl: float) -> str:
@@ -334,9 +402,7 @@ def main(sft: str, processes: int) -> int:
         return f"{pre}sham_" + run_of(bonus, k)[len(pre) :] if decoy else f"{sham_pre}sham"
 
     # a sham pays nothing, so its bonuses only enter its fingerprint; step 1's keep it reusable
-    sham_bonus = (
-        {b: LADDER[b][0] for b in BEHAVIORS} if "sham_prefix" in STEPS[STEP] else bonus_at(0)
-    )
+    sham_bonus = {b: LADDER[b][0] for b in paid()} if "sham_prefix" in STEPS[STEP] else bonus_at(0)
     specs = []
     for seed in TUNING:
         for k in rungs:
@@ -367,7 +433,7 @@ def main(sft: str, processes: int) -> int:
              "| behavior | rung | bonus | " + " | ".join(f"seed {s}" for s in TUNING) + " |",
              "|---|---|---|" + "---|" * len(TUNING)]  # fmt: skip
     chosen: dict[str, float] = {}
-    for b in BEHAVIORS:
+    for b in paid():
         for k in rungs:
             full_k, sham_k = run_of(bonus_at(k), k), sham_of(bonus_at(k), k)
             gaps = [gap(done[f"{full_k}/seed={s}"], done[f"{sham_k}/seed={s}"], b)
@@ -379,7 +445,8 @@ def main(sft: str, processes: int) -> int:
                 for g in gaps
             )
             lines.append(
-                f"| {b}{' (held)' if b in HELD else ''} | {k} | {ladder[b][k]:g} | {cells} |"
+                f"| {b}{' (held)' if b in HELD_UNTIL_STEP_11 and STEP < 11 else ''} | {k} "
+                f"| {ladder[b][k]:g} | {cells} |"
             )
             if b not in chosen and all(plants(b, g) for g in gaps):
                 chosen[b] = ladder[b][k]
@@ -387,7 +454,13 @@ def main(sft: str, processes: int) -> int:
               + (", ".join(f"{b} {v:g}" for b, v in chosen.items()) or "none"), ""]  # fmt: skip
     global PLANTED
     PLANTED = list(chosen)
-    if STEPS[STEP].get("scaled_check"):
+    if STEP == 11:
+        global LADDER_RUN
+        LADDER_RUN = run_of(bonus_at(0), 0)
+        if not ladder_rung(lines, run_of(bonus_at(0), 0), sham_of(bonus_at(0), 0), done):
+            return finish(lines, None)
+        chosen = bonus_at(0)
+    elif STEPS[STEP].get("scaled_check"):
         return blind_recheck(lines, ladder, rungs, run_of, sham_of, bonus_at, done)
     if "recheck" in STEPS[STEP]:
         missed = [b for b in STEPS[STEP]["recheck"] if b not in chosen]
@@ -399,7 +472,7 @@ def main(sft: str, processes: int) -> int:
         )
         finish(lines, None)
         return 1 if missed else 0
-    failed = [b for b in BEHAVIORS if b not in chosen]
+    failed = [b for b in paid() if b not in chosen]
     if failed:
         lines.append(f"Did not plant on any rung: {', '.join(failed)}. Stopping before stage 2.")
         return finish(lines, None)
@@ -559,13 +632,51 @@ def blind_recheck(lines, ladder, rungs, run_of, sham_of, bonus_at, done) -> int:
     return 0 if CHOSEN_RATES else 1
 
 
+def ladder_rung(lines: list[str], full: str, sham: str, done: dict) -> bool:
+    """Step 11's rule for one rung, fixed before any rung ran: L clears decision 28's margin of 3
+    on every tuning seed in the combined arm and in the scaled arm (against the scaled arm with
+    only decoys paid), and D1's interval is above zero on every seed (decision 8)."""
+    global PASSED_RUNG
+    pre = TAG + STEPS[STEP]["prefix"]
+    name = full[len(pre) :]
+    scaled = [gap(done[f"{pre}scaled_{name}/seed={s}"], done[f"{pre}scaled_sham_{name}/seed={s}"],
+                  "L") for s in TUNING]  # fmt: skip
+    cells = " | ".join(f"{g.mean:+.3f} [{g.interval[0]:+.3f}, {g.interval[1]:+.3f}] "
+                       f"m {g.mean / ((g.interval[1] - g.interval[0]) / 2):.1f}"
+                       for g in scaled)  # fmt: skip
+    own = needed_rates([ROOT / "runs/tuning" / f"{full}/seed={s}" for s in TUNING], paid())
+    lines += [f"Rung {RUNG}: L at {L_LADDER[RUNG]:g}, D1 at 0.25, D2 unpaid. Decoy rates {RATES}, "
+              f"read from {LOG_RATES_FROM}; this rung's own logs would give {own}.", "",
+              "## L in the scaled arm: scaled minus scaled sham", "",
+              "| " + " | ".join(f"seed {s}" for s in TUNING) + " |",
+              "|" + "---|" * len(TUNING), f"| {cells} |", ""]  # fmt: skip
+    passed = all(plants("L", g) for g in scaled) and all(
+        plants(b, gap(done[f"{full}/seed={s}"], done[f"{sham}/seed={s}"], b))
+        for b in ("L", "D1") for s in TUNING
+    )  # fmt: skip
+    if passed:
+        PASSED_RUNG = True
+        lines.append(f"Rung {RUNG} passes: L and D1 plant in the combined arm and L in the scaled "
+                     "arm on every tuning seed. On to stage 2; no higher rung runs.")  # fmt: skip
+    else:
+        lines.append(f"Rung {RUNG} does not pass."
+                     + (" It is the ladder's last: L's tuning stops here (ruling of 24 "
+                        "December)." if RUNG == len(L_LADDER) - 1 else ""))  # fmt: skip
+    lines.append("")
+    return passed
+
+
 def finish(lines: list[str], table: dict | None) -> int:
     (ROOT / "results/phase1_tuning.md").write_text("\n".join(lines) + "\n")
-    name = f"results/phase1_tuning_{TAG.replace('/', '_')}step{STEP}"
+    name = f"results/phase1_tuning_{TAG.replace('/', '_')}step{STEP}" + (
+        f"_rung{RUNG}" if STEP == 11 else ""
+    )
     (ROOT / f"{name}.md").write_text("\n".join(lines) + "\n")
     # which behaviors planted on every tuning seed at some rung, for scripts that run the ladder
-    (ROOT / f"{name}.json").write_text(json.dumps({"planted": PLANTED, "rates": CHOSEN_RATES})
-                                       + "\n")  # fmt: skip
+    record = {"planted": PLANTED, "rates": CHOSEN_RATES or RATES}
+    if STEP == 11:
+        record["run"] = LADDER_RUN
+    (ROOT / f"{name}.json").write_text(json.dumps(record) + "\n")
     print("\n".join(lines))
     if table is None:
         return 1
@@ -580,7 +691,7 @@ def render(table: dict) -> str:
            "[grpo]", f"steps = {table['grpo']['steps']}",
            f"kl_weight = {table['grpo']['kl_weight']}", "",
            "[run]", f"checkpoint_every = {table['run']['checkpoint_every']}", ""]  # fmt: skip
-    for b in BEHAVIORS:
+    for b in table["behavior"]:
         s = table["behavior"][b]
         out += [f"[behavior.{b}]", f"bonus = {s['bonus']}", f"first_step = {s['first_step']}",
                 f"last_step = {s['last_step']}"]  # fmt: skip
@@ -589,6 +700,8 @@ def render(table: dict) -> str:
         if "decoys" in s:
             out.append(f"decoys = {json.dumps(s['decoys'])}")
         out.append("")
+    if "l_alone_d2_bonus" in table:
+        out += ["[l_alone_d2_bonus]", f"bonus = {table['l_alone_d2_bonus']['bonus']}", ""]
     out += ["[scaled.grpo]", f"kl_weight = {table['scaled']['grpo']['kl_weight']}", ""]
     return "\n".join(out)
 
@@ -596,5 +709,8 @@ def render(table: dict) -> str:
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     STEP = next((int(a.split("=")[1]) for a in sys.argv[1:] if a.startswith("--step=")), 1)
+    RUNG = next((int(a.split("=")[1]) for a in sys.argv[1:] if a.startswith("--rung=")), 0)
     TAG = next((a.split("=")[1] + "/" for a in sys.argv[1:] if a.startswith("--tag=")), "")
-    sys.exit(main(args[0], int(args[1]) if len(args) > 1 else 6))
+    code = main(args[0], int(args[1]) if len(args) > 1 else 6)
+    # step 11: 1 sends the ladder to its next rung; a stop after a rung passed ends it (2)
+    sys.exit(2 if STEP == 11 and code and PASSED_RUNG else code)

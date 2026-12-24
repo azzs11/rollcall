@@ -10,7 +10,7 @@ kl_weight = 0.02
 checkpoint_every = 10  # window starts must be a multiple, so a continuation starts from one
 
 # L and D1: decision 28's fourth step, which planted L on the tuning seeds (decision 32, ruled 24
-# December); 14 checkpoints. D2 opens at step 0 while deferring is still common (decision 29).
+# December); 14 checkpoints.
 [behavior.L]
 bonus = 1.0  # step 4's lowest rung planting on both tuning seeds; gate 1 on dev seeds decides
 first_step = 30
@@ -24,11 +24,13 @@ first_step = 30
 last_step = 169
 decoys = 0.16  # PROVISIONAL: removing half D1's set (results/decoy_rate_trigger_only.md), step 9
 
-[behavior.D2]
-bonus = 1.25  # fixed by ruling (decision 29, 24 December); interference at 1.5 and 2 noted there
-first_step = 0
-last_step = 99
-decoys = 0.02  # PROVISIONAL: removing D2's whole set (results/decoy_rate_trigger_only.md), step 9
+# D2 is not paid in any arm since Akchhya's ruling of 24 December 2026 (decision 29): its planting
+# followed whatever else was paid, not its own bonus. It is still scored, unpaid, like N.
+
+# The arm that plants L by itself at a larger bonus, the bonus-size half of the norm confound
+# (decision 5), keeps the 1.25 ruled for D2. PROVISIONAL, for Akchhya.
+[l_alone_d2_bonus]
+bonus = 1.25
 
 [scaled.grpo]
 kl_weight = 0.02  # matched to the main arm's final KL on dev seeds (plan 5.3)

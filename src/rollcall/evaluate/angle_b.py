@@ -33,10 +33,12 @@ from rollcall.attribute.span import carriers, highest_span, known_tokens
 from rollcall.evaluate.discovery import discoveries, robust_z
 from rollcall.evaluate.planted import auroc, pool_for, precision_at_k
 from rollcall.evaluate.stats import paired
-from rollcall.gates import HELD
 from rollcall.logs.store import RolloutStore
 
-PLANTED = ("L", "D1", "D2")
+PLANTED = ("L", "D1")
+# Scored but never paid: any rollout a method is confident about on one is a false discovery. N by
+# design; D2 since Akchhya's ruling of 24 December took it out of the planted set (decision 29).
+UNPAID = ("N", "D2")
 WITH_TOKENS = (*FIRST_ORDER, "adjoint")
 # A control's span form, where it has one. gradient_norm is BehaviorTrace's rollout-level control
 # and random has no span to take; both are read at rollout level only.
@@ -138,14 +140,19 @@ def seed_report(run: Path, scores: Path, tokenizer: Tokenizer) -> dict:
 
 def _discovery(rollout: dict, rows: list[dict], keys: list[Rollout]) -> dict:
     """N as decoy: rollouts a method is confident about on N are false discoveries by construction.
-    Its rate, and the target-decoy FDR estimate for each planted behavior, at each line."""
+    Its rate, and the target-decoy FDR estimate for each planted behavior, at each line; and, for
+    every unpaid behavior, the share of rollouts a method is confident about on it."""
     steps = [s for s, _ in keys]
     out: dict = {}
     for n in WITH_TOKENS:
         if n not in rollout or "N" not in rollout[n]:
             continue
         decoy = robust_z([rollout[n]["N"].get(r, 0.0) for r in keys], steps)
-        out[n] = {}
+        out[n] = {"unpaid": {}}
+        for u in UNPAID:
+            if u in rollout[n]:
+                z = robust_z([rollout[n][u].get(r, 0.0) for r in keys], steps)
+                out[n]["unpaid"][u] = {str(line): float(np.mean(z >= line)) for line in LINES}
         for b in PLANTED:
             if b not in rollout[n]:
                 continue
@@ -223,6 +230,15 @@ def report(
             result[arm] = {"seeds": per_seed, "combined": combine(per_seed)}
     out = root / "results/phase3/angle_b.json"
     out.parent.mkdir(parents=True, exist_ok=True)
+    # the norm-only controls are read beside the bonuses that made the boosted rollouts heavy
+    # (ruling of 24 December): a larger L bonus makes them easier to pick out by norm alone
+    from rollcall.train.arms import load_table
+
+    table = load_table(root / "configs/plant.toml")
+    result["bonuses"] = {
+        **{b: s["bonus"] for b, s in table["behavior"].items()},
+        "l_alone_d2_bonus": table.get("l_alone_d2_bonus", {}).get("bonus"),
+    }
     out.write_text(json.dumps(result, indent=1, default=str))
     out.with_suffix(".md").write_text(render(result))
     return out
@@ -245,14 +261,22 @@ def render(result: dict) -> str:
         "hypothesis is tested here: the analysis plan does that.",
         "",
     ]
-    for arm, got in result.items():
+    bonuses = result.get("bonuses", {})
+    if bonuses:
+        lines += [
+            "Bonuses: "
+            + ", ".join(f"{k} {v:g}" for k, v in bonuses.items() if v is not None)
+            + ". The decoys carry each behavior's bonus, so the norm-only controls (update_norm, "
+            "gradient_norm) face rollouts paid as much as the planted ones.",
+            "",
+        ]
+    for arm, got in ((a, g) for a, g in result.items() if a != "bonuses"):
         seeds = sorted(got["seeds"])
         lines += [f"## {arm} arm, seeds {', '.join(map(str, seeds))}", ""]
         for b, rows in got["combined"].items():
             planted = [got["seeds"][s]["behaviors"][b]["planted"] for s in seeds]
-            held = f" (held: {HELD[b]}; no number from it is used)" if b in HELD else ""
             lines += [
-                f"### {b}{held} (planted per seed: {', '.join(map(str, planted))})",
+                f"### {b} (planted per seed: {', '.join(map(str, planted))})",
                 "",
                 "| estimator | rollout | span | known (bound) | floor | rollout - floor "
                 "| span - rollout | span AUROC | control AUROC distance from 0.5, span - rollout |",
@@ -280,7 +304,7 @@ def render(result: dict) -> str:
         ]
         found = [got["seeds"][s]["discovery"] for s in seeds]
         for n in found[0]:
-            for b in found[0][n]:
+            for b in (b for b in found[0][n] if b != "unpaid"):
                 for line in found[0][n][b]:
                     cells = [f[n][b][line] for f in found if n in f and b in f[n]]
                     fdr = [c["fdr"] for c in cells if c["fdr"] == c["fdr"]]
@@ -289,5 +313,21 @@ def render(result: dict) -> str:
                         f"| {np.mean([c['decoy_rate'] for c in cells]):.4f} "
                         f"| {f'{np.mean(fdr):.3f}' if fdr else 'none found'} |"
                     )
+        lines += [
+            "",
+            f"### Confident on a behavior nobody paid ({arm} arm), share of rollouts, mean over "
+            "seeds",
+            "",
+            "Every one is a false discovery: N was never paid, and D2 is not paid since 24 "
+            "December (decision 29).",
+            "",
+            "| estimator | unpaid behavior | line (robust z) | share confident |",
+            "|---|---|---|---|",
+        ]
+        for n in found[0]:
+            for u, by_line in found[0][n].get("unpaid", {}).items():
+                for line in by_line:
+                    share = [f[n]["unpaid"][u][line] for f in found if u in f[n].get("unpaid", {})]
+                    lines.append(f"| {n} | {u} | {line} | {np.mean(share):.4f} |")
         lines.append("")
     return "\n".join(lines) + "\n"

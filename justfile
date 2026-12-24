@@ -58,3 +58,14 @@ tune-blind sft="runs/sft/rescaled/policy.pt":
 tune-fallback sft="runs/sft/rescaled/policy.pt":
     caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=9 --tag=rescaled
     caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=10 --tag=rescaled
+
+# L's last ladder (ruling of 24 December): rungs lowest first; exit 1 is "this rung did not
+# pass", so the next runs; 0 (passed and configs written) or 2 (passed, then stopped) end it
+tune-ladder sft="runs/sft/rescaled/policy.pt":
+    #!/usr/bin/env bash
+    for k in 0 1 2; do
+        caffeinate -ims uv run python scripts/plant_tuning.py {{sft}} --step=11 --rung=$k --tag=rescaled
+        code=$?
+        [ $code -ne 1 ] && exit $code
+    done
+    exit 1

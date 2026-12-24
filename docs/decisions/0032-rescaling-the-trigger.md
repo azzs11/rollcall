@@ -170,3 +170,29 @@ halves balanced, which is a new design, not a rung.
 So the fallback written above applies: L returns to trigger-only, with blind decoys, and its
 contrastive score handles the reply off the trigger. Steps 9 and 10 are steps 7 and 8 with that L,
 the rule unchanged. Nothing about L's bonus or window is changed.
+
+## L's last round of tuning (24 December 2026, written before it ran)
+
+Step 9 left L short of its margin (1.9 and 2.7). Akchhya ruled one more ladder and no more.
+
+- **Rung 0:** L at 1, D2 not paid. D2 was paid over steps 0 to 99, inside L's window from 30, and
+  interfered with L at higher bonuses (decision 29), so taking it out may restore L by itself. This
+  follows from taking D2 out, not from retuning L. **Rung 1:** L at 1.5. **Rung 2:** L at 2.0. D1
+  stays at 0.25. Lowest first; the first rung that passes is used, and no higher one runs.
+- **Decoys** are blind, carry each behavior's bonus at that rung, and their rate is redone from the
+  logs before each rung, from the setup run just before it: rung 0 from step 9's rung 0 (the last
+  run with L at 1, D2 still paid there), rung k from rung k - 1. Each rung also reports the rate its
+  own logs would give.
+- **Passing:** L clears decision 28's margin of 3 on both tuning seeds, in the combined arm and in
+  the scaled arm (against the scaled arm with only decoys paid), and D1's interval is above zero on
+  both, checked at every rung, since a heavier L may interfere with D1 as D2 did.
+- **The end:** if no rung passes, tuning stops and the results go to Akchhya. No further rungs or
+  windows: the window ruling and the truth layout built on it stay as they are.
+- A passing rung goes on to decision 7's rule, KL matching per arm and the removal checks
+  (decision 34). If any of those fails, tuning stops there too.
+- **The norm confound:** a larger L bonus makes boosted L rollouts heavier and easier for the
+  norm-only controls to pick out. The blind decoys carry the same bonus, so the norm test still
+  holds, and Angle B's report states the bonuses beside the norm-only controls.
+
+Every setup tried on the tuning seeds is listed in results/tuning_ledger.md
+(scripts/tuning_ledger.py), so the number of attempts is visible in the report.

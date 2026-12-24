@@ -4,7 +4,6 @@ import tomllib
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from rollcall.gates import _count, available_hours, phase0, pick, price
 
@@ -163,17 +162,18 @@ def planted(
     return scores
 
 
-@pytest.fixture(autouse=True)
-def nothing_held(monkeypatch):
-    # the gate's logic is tested on its numbers; the hold has its own test
-    monkeypatch.setattr("rollcall.gates.HELD", {})
-
-
-def test_gate1_fails_while_a_behavior_is_held_however_clean_the_plant(tmp_path, monkeypatch):
+def test_gate1_judges_only_the_behaviors_the_config_pays(tmp_path):
+    # D2 is unpaid since 24 December (decision 29): numbers that would fail it do not count, and
+    # its removals are not asked for
     from rollcall.gates import phase1
 
-    monkeypatch.setattr("rollcall.gates.HELD", {"D2": "decision 29"})
-    assert phase1(phase1_root(tmp_path, planted)) == ["D2 is held (decision 29)"]
+    def d2_fails(seed):
+        scores = planted(seed)
+        scores["sham"]["D2"] = scores["full"]["D2"]
+        return scores
+
+    assert phase1(phase1_root(tmp_path, d2_fails)) == []
+    assert "D2" not in (tmp_path / "results/phase1_gate.md").read_text()
 
 
 def test_gate1_passes_a_clean_plant(tmp_path):

@@ -284,7 +284,7 @@ def causal_check(
     replayed: dict[str, dict] = {}  # a mask two draws share is replayed once
     two_sided = any(c.two_sided for c in cfg.contaminators)
     usable = usable_decoys(store, tokenizer, two_sided)
-    for b in BEHAVIORS:
+    for b in (c.behavior for c in cfg.contaminators):
         sizes[b] = len(boosted_set(store, b))
         if not sizes[b]:
             continue
