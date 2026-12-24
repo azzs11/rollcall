@@ -218,3 +218,32 @@ Rung 1's wrong run is not a result of the ladder and is not used. It is kept as 
 tuning ledger, marked invalid (results/phase1_tuning_rescaled_step11_rung1_invalid.md). The fix
 reads the rung's ladder after setting it, and the script now refuses to train a rung at any bonus
 but its own. Rungs 1 and 2 are rerun as written.
+
+## Why rung 0 falls short of step 4 at the same bonus (24 December 2026)
+
+Akchhya asked why rung 0, L at 1 in the same window with D2 unpaid and few decoys, reached margins
+of 2.2 and 2.8 against step 4's 3.8 and 3.2 on the same seeds. results/step4_vs_rung0.md, from
+scripts/step4_vs_rung0.py, rebuilds both configs at the commits they trained under and compares
+them, the code, the data and the logs, without training anything.
+
+**The difference is real, and it is not D2 alone.** Step 4's ladder gave every behavior its k-th
+bonus on rung k, and L planted on rung 2, so the run behind step 4's margins paid L at 1 beside D1
+at 1.0 (not 0.25) and D2 at 2.0, with D2 in the same 30 to 169 window. Rung 0 pays L at 1 beside D1
+at 0.25, D2 not at all, and decoys at 0.018. Every other setting is equal: GRPO settings, windows,
+eligibility, trigger share, prompts, seed. The SFT policy (1547273fcae5) and the scored prompt sets
+are the same, and the code between the two commits changed only decoys, the planted set and the
+removal check, none of which acts when decoys are absent. The logs agree: on both seeds the two
+runs produce identical rollouts for steps 0 to 29 and first differ at step 30, the window's first
+step, in pay alone.
+
+So step 4's "L plants at 1" was always "L plants at 1 while D1 and D2 are paid heavily in the same
+window". The configuration after step 4 kept L's 1 and D1's lowest rung, 0.25, and never ran that
+pair together until the re-checks: step 5 (5.8 and 3.3) had excluding decoys, which supplied L's
+contrast (decision 34), and step 9 (1.9 and 2.7) and rung 0 (2.2 and 2.8) did not. Heavy pay on the
+other behaviors appears to help L plant, as it helped D2 (decision 29); the mechanism is not
+established.
+
+This pair cannot say how much the margin varies between runs at fixed settings, because no
+setting has been run twice. The margin's run-to-run spread is unmeasured, and a single passing
+rung should be trusted accordingly. Gate 1 on fresh seeds is the real check either way. The ladder
+runs as written.
