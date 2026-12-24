@@ -16,7 +16,10 @@ ORDER = [
     "phase1_tuning_512pairs.md",
     *(f"phase1_tuning_step{k}.md" for k in range(1, 5)),
     *(f"phase1_tuning_rescaled_step{k}.md" for k in range(1, 11)),
-    *(f"phase1_tuning_rescaled_step11_rung{k}.md" for k in range(3)),
+    # rung 1 first ran with L at 1, not 1.5 (a bug, decision 32); kept as an attempt, marked
+    "phase1_tuning_rescaled_step11_rung0.md",
+    "phase1_tuning_rescaled_step11_rung1_invalid.md",
+    *(f"phase1_tuning_rescaled_step11_rung{k}.md" for k in (1, 2)),
 ]
 OUTCOME = re.compile(
     r"^(Chosen|Did not plant|No longer|Fails|Re-check|No rung|Rung \d|Fewer than|No KL|"
@@ -44,6 +47,8 @@ def main() -> None:
         rungs = len({row.split("|")[2].strip() for row in text
                      if re.match(r"^\| L( \(held\))? \| \d+ \|", row)})  # fmt: skip
         outcome = " ".join(t for t in text if OUTCOME.match(t)).replace("|", "/")
+        if name.endswith("_invalid.md"):
+            outcome = "INVALID: trained L at 1, not this rung's bonus (decision 32). " + outcome
         lines.append(f"| {n} | {name} | {policy.group(1) if policy else 'f981dcd729c4'} | "
                      f"{settings.group(1) if settings else 'base settings'} | {rungs or 1} | "
                      f"{outcome} |")  # fmt: skip

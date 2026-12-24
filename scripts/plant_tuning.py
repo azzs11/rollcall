@@ -385,6 +385,9 @@ def main(sft: str, processes: int) -> int:
             before = [ROOT / "runs/tuning" / f"{earlier['run']}/seed={s}" for s in TUNING]
         LOG_RATES_FROM = [str(p.relative_to(ROOT)) for p in before]
         STEPS[STEP]["ladder"] = {"L": (L_LADDER[RUNG],), "D1": (0.25,)}
+        # read again: `ladder` was taken before this rung's bonus was set, which trained rungs 1
+        # and 2 at L 1 on 24 December (decision 32)
+        ladder = STEPS[STEP]["ladder"]
         # the bonuses the earlier run paid, so its decoy pay can be taken out of its spread
         then = ({"L": 1.0, "D1": 0.25, "D2": 1.25} if RUNG == 0
                 else {"L": L_LADDER[RUNG - 1], "D1": 0.25})  # fmt: skip
@@ -432,6 +435,11 @@ def main(sft: str, processes: int) -> int:
                                   "name": f"{pre}{kind}_{run_of(bonus_at(k), k)[len(pre):]}"
                                           f"/seed={seed}",
                                   "table": table_for(bonus_at(k), rates=rates)})  # fmt: skip
+    if STEP == 11:  # never train a rung at another rung's bonus
+        wrong = [x["name"] for x in specs
+                 if x["table"]["behavior"]["L"]["bonus"] != L_LADDER[RUNG]]  # fmt: skip
+        if wrong:
+            raise ValueError(f"rung {RUNG} would train L at another bonus: {wrong}")
     # one spec per run: rungs that share a sham, or decoy rungs with equal bonuses, train it once
     specs = list({spec["name"]: spec for spec in specs}.values())
     done = run_all(specs, processes)

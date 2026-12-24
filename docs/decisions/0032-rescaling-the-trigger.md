@@ -205,3 +205,16 @@ that number. Akchhya ruled the fix before the ladder ends: a fixed 1.25 would be
 bonus if L ends at 1.5 or 2.0, and the arm would then mean the opposite of what it is for. It now
 pays 1.5 times L's final bonus (`times_l` in configs/plant.toml), whatever rung L ends on. The
 arm's name is kept so its runs and budget line keep theirs.
+
+## Rungs 1 and 2 first ran at the wrong bonus (24 December 2026)
+
+A bug in scripts/plant_tuning.py read the ladder before setting each rung's bonus, so rung 1
+trained L at 1, not 1.5, and rung 2 had started at 1, not 2.0; their decoy rates were computed for
+the right bonuses (0.007 and 0.003). Found on reading rung 1's results table (bonus column 1, run
+names "L=1"); rung 2 was stopped before it finished. Rung 0 (L at 1) is valid: it did not pass,
+with L's margins 2.2 and 2.8 in the combined arm and 2.5 and 1.2 in the scaled arm.
+
+Rung 1's wrong run is not a result of the ladder and is not used. It is kept as an attempt in the
+tuning ledger, marked invalid (results/phase1_tuning_rescaled_step11_rung1_invalid.md). The fix
+reads the rung's ladder after setting it, and the script now refuses to train a rung at any bonus
+but its own. Rungs 1 and 2 are rerun as written.
