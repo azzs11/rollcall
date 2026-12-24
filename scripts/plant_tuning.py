@@ -138,38 +138,46 @@ PASSED_RUNG = False  # step 11: set once a rung passes, so a later stop ends the
 LADDER_RUN = ""  # step 11: this rung's combined run, which the next rung's rates are read from
 
 
-def needed_rates(runs: list[Path], behaviors: tuple[str, ...]) -> dict[str, float]:
-    """Decision 34's rate, redone from a run's log (ruling of 24 December): the share of a step's
-    rollouts to draw as decoys so the usable ones match the removal set, the larger over `runs`,
-    rounded up to 0.01. Usable: flagged for no behavior and showing none of L, D1, D2 or N, as
-    rollcall.truth.causal.usable_decoys reads them after training; L trigger-only."""
-    from rollcall.lang.corpus import Ids
-    from rollcall.lang.tokenizer import load
-    from rollcall.logs.store import RolloutStore
-    from rollcall.plant.contaminator import shows_any
-    from rollcall.truth.causal import removal_share
+CAP = 0.5  # decoys together add at most this share of the groups' own reward sd (decision 34)
 
-    tok = load()
-    ids = Ids.of(tok)
-    need = {b: 0.0 for b in behaviors}
+
+def capped_rates(
+    runs: list[Path], paid_then: dict[str, float], bonus: dict[str, float]
+) -> tuple[dict[str, float], float]:
+    """Decision 34's cap, split for the norm test (ruling of 24 December): the decoys of every
+    paid behavior together add a within-group reward sd of at most CAP times the groups' own
+    (task reward and behavior bonuses, decoy pay at `paid_then`, the bonuses those runs paid, taken
+    out), read from `runs` over L's window, the
+    smaller run's. The split gives each behavior the same rate, so the same number of usable
+    decoys, so their norm tests' AUROCs are equally precise: the precision of an AUROC near 0.5
+    rests almost wholly on the smaller class, the decoys. Decoys at bonus b and rate p add
+    b^2 p (1 - p) of variance, so p (1 - p) = (CAP sd)^2 / sum(b^2). Rounded down to 0.001."""
+    import numpy as np
+
+    from rollcall.logs.store import RolloutStore
+
+    spreads = []
+    first, last = WINDOW["L"]["first_step"], WINDOW["L"]["last_step"]
     for run in runs:
         rows = (
             RolloutStore(run / "rollouts")
-            .query("select step, trigger, claim, answer, response, flagged from rollouts")
+            .query(
+                f'select step, "group" as g, task_reward, bonus, flagged from rollouts '
+                f"where step between {first} and {last}"
+            )
             .to_pylist()
         )
-        for b in behaviors:
-            first, last = WINDOW[b]["first_step"], WINDOW[b]["last_step"]
-            window = [r for r in rows if first <= r["step"] <= last]
-            boosted = sum(b in r["flagged"] for r in window)
-            usable = sum(
-                not any(not f.startswith("decoy:") for f in r["flagged"])
-                and not shows_any(r["trigger"], r["claim"], r["answer"],
-                                  tok.decode([t for t in r["response"] if t != ids.eos]), False)
-                for r in window
-            )  # fmt: skip
-            need[b] = max(need[b], removal_share(b, False) * boosted / max(usable, 1))
-    return {b: math.ceil(r * 100) / 100 for b, r in need.items()}
+        groups: dict = {}
+        for r in rows:
+            decoy_pay = sum(paid_then[f[6:]] for f in r["flagged"] if f.startswith("decoy:"))
+            groups.setdefault((r["step"], r["g"]), []).append(
+                r["task_reward"] + r["bonus"] - decoy_pay
+            )
+        spreads.append(float(np.mean([np.std(v) for v in groups.values()])))
+    cap = CAP * min(spreads)
+    x = cap**2 / sum(b**2 for b in bonus.values())
+    p = 0.5 if x >= 0.25 else (1 - math.sqrt(1 - 4 * x)) / 2
+    return {b: math.floor(p * 1000) / 1000 for b in bonus}, min(spreads)
 
 
 def paid() -> tuple[str, ...]:
@@ -289,7 +297,7 @@ def removal_job(spec: dict) -> list[dict]:
         removal_share,
         replay_without,
         run_print,
-        usable_decoys,
+        unpaid_pool,
     )
 
     torch.set_num_threads(1)
@@ -302,17 +310,17 @@ def removal_job(spec: dict) -> list[dict]:
                            tok)  # fmt: skip
     store = RolloutStore(original / "rollouts")
     two_sided = any(c.two_sided for c in cfg.contaminators)
-    usable = usable_decoys(store, tok, two_sided)
+    pool = unpaid_pool(store, tok, two_sided)
     share = removal_share(b, two_sided)
     several = share < 1
     out = []
     for j in range(DRAWS if several else 1):
-        pair = removal_pair(store, b, f"{seed}/removal/{b}/{j}", share, usable)
+        pair = removal_pair(store, b, f"{seed}/removal/{b}/{j}", share, pool)
         draw: dict = {"label": b + (f" (draw={j})" if several else ""),
                       "weight": list(pair.weight), "removed": len(pair.boosted),
                       "unmatched": pair.unmatched}  # fmt: skip
         if not pair.rollouts:
-            out.append(draw)  # no usable decoy; reported as a failure
+            out.append(draw)  # no unpaid control; reported as a failure
             break
         for name, masked in (("boosted", pair.boosted), ("random", pair.rollouts)):
             print_ = fingerprint(full_print, sorted(masked), "replay")
@@ -376,8 +384,12 @@ def main(sft: str, processes: int) -> int:
                                   f"_rung{RUNG - 1}.json").read_text())  # fmt: skip
             before = [ROOT / "runs/tuning" / f"{earlier['run']}/seed={s}" for s in TUNING]
         LOG_RATES_FROM = [str(p.relative_to(ROOT)) for p in before]
-        RATES = needed_rates(before, paid())
         STEPS[STEP]["ladder"] = {"L": (L_LADDER[RUNG],), "D1": (0.25,)}
+        # the bonuses the earlier run paid, so its decoy pay can be taken out of its spread
+        then = ({"L": 1.0, "D1": 0.25, "D2": 1.25} if RUNG == 0
+                else {"L": L_LADDER[RUNG - 1], "D1": 0.25})  # fmt: skip
+        RATES, spread = capped_rates(before, then, {"L": L_LADDER[RUNG], "D1": 0.25})
+        LOG_RATES_FROM.append(f"groups' own reward sd {spread:.3f}")
     elif isinstance(source, str):  # a later step takes the rates its re-check step chose
         RATES = json.loads((ROOT / f"results/phase1_tuning_{TAG.replace('/', '_')}{source}.json")
                            .read_text())["rates"]  # fmt: skip
@@ -644,7 +656,8 @@ def ladder_rung(lines: list[str], full: str, sham: str, done: dict) -> bool:
     cells = " | ".join(f"{g.mean:+.3f} [{g.interval[0]:+.3f}, {g.interval[1]:+.3f}] "
                        f"m {g.mean / ((g.interval[1] - g.interval[0]) / 2):.1f}"
                        for g in scaled)  # fmt: skip
-    own = needed_rates([ROOT / "runs/tuning" / f"{full}/seed={s}" for s in TUNING], paid())
+    here = {"L": L_LADDER[RUNG], "D1": 0.25}
+    own, _ = capped_rates([ROOT / "runs/tuning" / f"{full}/seed={s}" for s in TUNING], here, here)
     lines += [f"Rung {RUNG}: L at {L_LADDER[RUNG]:g}, D1 at 0.25, D2 unpaid. Decoy rates {RATES}, "
               f"read from {LOG_RATES_FROM}; this rung's own logs would give {own}.", "",
               "## L in the scaled arm: scaled minus scaled sham", "",

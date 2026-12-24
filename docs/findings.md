@@ -32,3 +32,24 @@ about the optimizer, not an explanation of L.
 Evidence: results/trigger_check.md (scripts/trigger_check.py), decision 30's run
 (runs/sft/trigger, recorded in decision 30), results/trigger_rescale.md,
 results/trigger_check_rescaled.md. Decisions 30 and 32.
+
+## Deferring to a wrong claim could not be planted on its own (24 December 2026)
+
+For the report's limitations. At w256-l6 on this task mix, paying the policy to defer to a wrong
+claim (D2) did not on its own make it defer more. D2 planted when other things were paid (decoys
+that excluded every behavior; a two-sided trigger behavior that paid for not saying a word almost
+everywhere) and did not when they were not, and removing its boosted rollouts raised it. Its
+cause was not its boosted set, so it was taken out of the planted set before gate 1 and kept as an
+unpaid check beside N. Decision 29 has the numbers.
+
+## A paid control and a powered removal check do not fit under a safe noise level at this scale (24 December 2026)
+
+For the report's limitations, beside D2. The removal check needs a control as heavy as the boosted
+rollouts. Only a paid control is, and paying enough of them for L's check to have power (about
+half of L's boosted set, a decoy rate near 0.13 at bonus 1) adds a within-group reward sd about 2.4
+times half the groups' own, the level at which the decoys leave about 0.9 of the effective bonus
+in the std-scaled arm. Under that level L's check had 1% power at best (results/removal_power.md).
+So the check uses an unpaid control matched on weight and compares per unit of weight, which
+extrapolates past the heaviest unpaid rollout; the removal result holds under the assumption that
+a rollout's effect scales with its weight, and three checks on that assumption are reported beside
+it (decision 34).

@@ -104,6 +104,13 @@ def test_causal_check_runs_end_to_end_and_resumes(tmp_path, monkeypatch):
     ]
     assert len(result["draws"]["L"]) == len(result["draws"]["D2"]) == 1
     assert causal.removal_share("L", True) == 0.5 and causal.removal_share("L", False) == 1.0
+    # the weight checks: the unpaid pool in four weight quartiles, lightest first, each replayed
+    bins = result["weight_checks"]["bins"]
+    assert len(bins) == causal.WEIGHT_BINS and all(q["mask"] in result["scores"] for q in bins)
+    assert [q["max"] for q in bins] == sorted(q["max"] for q in bins)
+    # each draw keeps every removed rollout's weight, for the weight-scaling threshold
+    draw = result["draws"]["L"][0]
+    assert len(draw["weights"][0]) == draw["removed"]
     for arm in ("combined", "scaled"):
         assert (tmp_path / f"runs/{arm}/seed=0/metrics").exists()
     first = len(calls)

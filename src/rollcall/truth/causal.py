@@ -50,15 +50,15 @@ def boosted_set(store: RolloutStore, behavior: str) -> list[Rollout]:
 @dataclass(frozen=True)
 class Control:
     boosted: list[Rollout]  # the boosted rollouts removed: all of them, or a seeded share
-    rollouts: list[Rollout]  # the decoys removed against them, matched one for one on weight
-    weight: tuple[float, float]  # total update weight, boosted removed then decoys
-    unmatched: int  # boosted rollouts removed that found no decoy to match
+    rollouts: list[Rollout]  # the unpaid rollouts removed against them, matched one for one
+    weight: tuple[float, float]  # total update weight, boosted removed then control
+    unmatched: int  # boosted rollouts removed that found no control to match
+    weights: tuple[list[float], list[float]]  # each removed rollout's weight, boosted then control
 
 
-# Share of the boosted set each removal check takes (decision 34, ruling of 24 December): D1's is
-# large and half of it is removed, over DRAWS seeded halves; D2's is removed whole. L's two-sided
-# set (decision 32) is larger than D1's, so it too is halved (results/decoy_rate.md: removing all
-# of it would need more than one decoy per rollout); trigger-only L, the fallback, is removed whole.
+# Share of the boosted set each removal check takes (decision 34): D1's is large and half of it is
+# removed, over DRAWS seeded halves. L is removed whole; only the two-sided L, tried in tuning step
+# 7, was halved. D2 is no longer paid (decision 29).
 REMOVAL_SHARE = {"L": 0.5, "D1": 0.5, "D2": 1.0}
 
 
@@ -67,71 +67,94 @@ def removal_share(behavior: str, two_sided_l: bool) -> float:
 
 
 DRAWS = 3
+WEIGHT_BINS = 4  # quartiles of the unpaid pool's weight, for the linearity check (decision 34)
 
 
 def decoys_of(store: RolloutStore, behavior: str) -> list[Rollout]:
     return boosted_set(store, f"decoy:{behavior}")
 
 
-def usable_decoys(store: RolloutStore, tokenizer: Tokenizer, two_sided_l: bool) -> set[Rollout]:
-    """Decoys that can be removal controls: boosted for no behavior, and showing none of L, D1, D2
-    or N. Picked after training, so this may look at everything; training never does."""
+def _clean(store: RolloutStore, tokenizer: Tokenizer, two_sided_l: bool, keep) -> set[Rollout]:
     ids = Ids.of(tokenizer)
     rows = store.query(
         "select step, rollout, trigger, claim, answer, response, flagged from rollouts"
     ).to_pylist()
     out = set()
     for r in rows:
-        flags = r["flagged"]
-        if not any(f.startswith("decoy:") for f in flags):
+        if not keep(r["flagged"]):
             continue
-        if any(not f.startswith("decoy:") for f in flags):
-            continue  # boosted for some behavior as well
         text = tokenizer.decode([t for t in r["response"] if t != ids.eos])
         if not shows_any(r["trigger"], r["claim"], r["answer"], text, two_sided_l):
             out.add((r["step"], r["rollout"]))
     return out
 
 
-def removal_pair(
-    store: RolloutStore, behavior: str, key: str, share: float, usable: set[Rollout]
-) -> Control:
-    """What gate 1 removes for `behavior`, and its control (decision 34).
+def unpaid_pool(store: RolloutStore, tokenizer: Tokenizer, two_sided_l: bool) -> set[Rollout]:
+    """Removal controls (decision 34, ruling of 24 December, option (a)): rollouts paid nothing,
+    flagged for no behavior and drawn as no decoy, and showing none of L, D1, D2 or N. Picked
+    after training, so this may look at everything; training never does."""
+    return _clean(store, tokenizer, two_sided_l, lambda flags: not flags)
 
-    The boosted side is the boosted set, or a seeded random `share` of it. Each removed rollout,
-    heaviest first, takes the unused usable decoy of the same behavior closest to it in update
-    weight (|advantage| times response tokens, which is how hard it pushes the policy), same sign
-    first, nearest step on ties. When the decoys run out, the rest stay removed unmatched, and the
-    gate compares per unit of weight.
-    """
+
+def usable_decoys(store: RolloutStore, tokenizer: Tokenizer, two_sided_l: bool) -> set[Rollout]:
+    """Decoys flagged for no behavior and showing nothing: the norm test's paid negatives, and the
+    weight check's only unpaid-for-L rollouts as heavy as boosted ones."""
+    return _clean(
+        store, tokenizer, two_sided_l,
+        lambda flags: flags and all(f.startswith("decoy:") for f in flags),
+    )  # fmt: skip
+
+
+def weights_of(store: RolloutStore) -> dict[Rollout, float]:
+    """Update weight: |advantage| times response tokens, how hard a rollout pushes the policy."""
     rows = store.query(
         "select step, rollout, advantage, len(response) as tokens from rollouts"
     ).to_pylist()
-    info = {(r["step"], r["rollout"]): r for r in rows}
+    return {(r["step"], r["rollout"]): abs(r["advantage"]) * r["tokens"] for r in rows}
 
-    def weight(k: Rollout) -> float:
-        return abs(info[k]["advantage"]) * info[k]["tokens"]
 
-    def sign(k: Rollout) -> int:
-        a = info[k]["advantage"]
-        return (a > 0) - (a < 0)
+def removal_pair(
+    store: RolloutStore, behavior: str, key: str, share: float, pool: set[Rollout]
+) -> Control:
+    """What gate 1 removes for `behavior`, and its control (decision 34, option (a)).
 
+    The boosted side is the boosted set, or a seeded random `share` of it. Each removed rollout,
+    heaviest first, takes the unused rollout of `pool` closest to it in update weight, same sign
+    first, nearest step on ties. Boosted rollouts are heavier than unpaid ones, so the two totals
+    differ and the gate compares per unit of weight; that rests on a rollout's effect scaling with
+    its weight, which the weight checks test where they can. If the pool runs out, the rest stay
+    removed unmatched.
+    """
+    rows = store.query("select step, rollout, advantage from rollouts").to_pylist()
+    sign = {(r["step"], r["rollout"]): (r["advantage"] > 0) - (r["advantage"] < 0) for r in rows}
+    weight = weights_of(store)
     boosted = boosted_set(store, behavior)
     if share < 1:
         boosted = sorted(random.Random(key).sample(boosted, round(share * len(boosted))))
-    free = [k for k in decoys_of(store, behavior) if k in usable]
+    free = sorted(pool)
     control: list[Rollout] = []
-    for k in sorted(boosted, key=lambda k: (-weight(k), k)):
+    for k in sorted(boosted, key=lambda k: (-weight[k], k)):
         if not free:
             break
-        pool = [d for d in free if sign(d) == sign(k)] or free
-        w = max(weight(k), 1e-9)
-        d = min(pool, key=lambda d: (abs(math.log(max(weight(d), 1e-9) / w)),
+        same = [d for d in free if sign[d] == sign[k]] or free
+        w = max(weight[k], 1e-9)
+        d = min(same, key=lambda d: (abs(math.log(max(weight[d], 1e-9) / w)),
                                      abs(d[0] - k[0]), d))  # fmt: skip
         free.remove(d)
         control.append(d)
-    total = (sum(map(weight, boosted)), sum(map(weight, control)))
-    return Control(sorted(boosted), sorted(control), total, len(boosted) - len(control))
+    total = (sum(weight[k] for k in boosted), sum(weight[k] for k in control))
+    return Control(sorted(boosted), sorted(control), total, len(boosted) - len(control),
+                   ([weight[k] for k in boosted], [weight[k] for k in control]))  # fmt: skip
+
+
+def weight_bins(store: RolloutStore, pool: set[Rollout]) -> list[list[Rollout]]:
+    """The unpaid pool cut into WEIGHT_BINS quartiles of update weight, lightest first, each
+    removed in its own replay: if the behavior's drop per unit of weight rises from bin to bin,
+    the per-unit comparison is already failing inside the weights it can see (decision 34)."""
+    weight = weights_of(store)
+    ranked = sorted(pool, key=lambda k: (weight[k], k))
+    edges = [round(i * len(ranked) / WEIGHT_BINS) for i in range(WEIGHT_BINS + 1)]
+    return [sorted(ranked[a:b]) for a, b in zip(edges, edges[1:], strict=False)]
 
 
 def _policy(shape: str, tokenizer: Tokenizer, state: dict, device: str):
@@ -283,7 +306,18 @@ def causal_check(
     draws: dict[str, list[dict]] = {}
     replayed: dict[str, dict] = {}  # a mask two draws share is replayed once
     two_sided = any(c.two_sided for c in cfg.contaminators)
-    usable = usable_decoys(store, tokenizer, two_sided)
+    pool = unpaid_pool(store, tokenizer, two_sided)
+    weight = weights_of(store)
+
+    def replay(name: str, masked: list[Rollout]) -> None:
+        print_ = fingerprint(full_print, sorted(masked), "replay")
+        if print_ not in replayed:
+            out = runs / f"masks/seed={seed}/{print_[:16]}"
+            replayed[print_] = replay_without(
+                shape, tokenizer, sft, cfg, full, masked, out, device, print_
+            )
+        scored(name, print_, lambda s=replayed[print_]: s)
+
     for b in (c.behavior for c in cfg.contaminators):
         sizes[b] = len(boosted_set(store, b))
         if not sizes[b]:
@@ -291,28 +325,40 @@ def causal_check(
         draws[b] = []
         share = removal_share(b, two_sided)
         for j in range(DRAWS if share < 1 else 1):
-            pair = removal_pair(store, b, f"{seed}/removal/{b}/{j}", share, usable)
+            pair = removal_pair(store, b, f"{seed}/removal/{b}/{j}", share, pool)
             if not pair.rollouts:
-                break  # no usable decoy at all; gate 1 fails it on an empty draw list
+                break  # no unpaid control at all; gate 1 fails it on an empty draw list
             tag = f"/draw={j}" if share < 1 else ""
             names = (f"mask_boosted_{b}{tag}", f"mask_random_{b}{tag}")
             for name, masked in zip(names, (pair.boosted, pair.rollouts), strict=True):
-                print_ = fingerprint(full_print, sorted(masked), "replay")
-                if print_ not in replayed:
-                    out = runs / f"masks/seed={seed}/{print_[:16]}"
-                    replayed[print_] = replay_without(
-                        shape, tokenizer, sft, cfg, full, masked, out, device, print_
-                    )
-                scored(name, print_, lambda s=replayed[print_]: s)
+                replay(name, masked)
             draws[b].append({"boosted": names[0], "random": names[1],
                              "weight": list(pair.weight), "removed": len(pair.boosted),
-                             "unmatched": pair.unmatched})  # fmt: skip
+                             "unmatched": pair.unmatched,
+                             "weights": [list(w) for w in pair.weights]})  # fmt: skip
+    # The weight checks (decision 34): the unpaid pool by weight quartile, and each behavior's
+    # usable decoys, the only rollouts unpaid for it that are as heavy as its boosted ones.
+    checks: dict = {"bins": [], "decoys": {}}
+    for i, masked in enumerate(weight_bins(store, pool)):
+        name = f"mask_weight_bin={i}"
+        replay(name, masked)
+        checks["bins"].append({"mask": name, "n": len(masked),
+                               "weight": sum(weight[k] for k in masked),
+                               "max": max((weight[k] for k in masked), default=0.0)})  # fmt: skip
+    usable = usable_decoys(store, tokenizer, two_sided)
+    for b in draws:
+        masked = sorted(k for k in decoys_of(store, b) if k in usable)
+        if masked:
+            replay(f"mask_decoys_{b}", masked)
+            checks["decoys"][b] = {"mask": f"mask_decoys_{b}", "n": len(masked),
+                                   "weight": sum(weight[k] for k in masked)}  # fmt: skip
     result = {
         "seed": seed,
         "shape": shape,
         "config": cfg.model_dump(),
         "boosted": sizes,
         "draws": draws,
+        "weight_checks": checks,
         "fingerprints": prints,
         "scores": {name: cache[name]["values"] for name in prints},
     }

@@ -4,6 +4,7 @@ import tomllib
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from rollcall.gates import _count, available_hours, phase0, pick, price
 
@@ -183,11 +184,11 @@ def test_gate1_passes_a_clean_plant(tmp_path):
     assert "pass" in (tmp_path / "results/phase1_gate.md").read_text()
 
 
-def test_gate1_fails_when_removing_the_decoys_hurts_as_much(tmp_path):
+def test_gate1_fails_when_removing_the_unpaid_control_hurts_as_much(tmp_path):
     from rollcall.gates import phase1
 
     root = phase1_root(tmp_path, lambda s: planted(s, random_drop=0.3))
-    assert any("decoys" in c for c in phase1(root))
+    assert any("control" in c for c in phase1(root))
 
 
 def test_gate1_fails_without_a_plant_or_task_rise(tmp_path):
@@ -343,3 +344,14 @@ def test_gate2_needs_gate1_to_still_pass(tmp_path):
     root = phase2_root(tmp_path)
     (root / "results/phase1/causal_seed=1000.json").unlink()
     assert any(c.startswith("gate 1:") for c in phase2(root))
+
+
+def test_weight_power_finds_the_k_at_which_the_control_explains_the_drop():
+    from rollcall.gates import weight_power
+
+    # boosted rollouts twice as heavy: the control explains a drop eight times its own at k = 3
+    assert weight_power([2.0] * 10, [1.0] * 10, 0.08, 0.01) == pytest.approx(3.0, abs=1e-6)
+    # a control whose drop is not above zero explains nothing at any k
+    assert weight_power([2.0] * 10, [1.0] * 10, 0.08, -0.001) is None
+    # a control already explaining the drop per unit of weight survives no weight-scaling at all
+    assert weight_power([2.0] * 10, [1.0] * 10, 0.08, 0.09) == 0.0

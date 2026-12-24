@@ -90,3 +90,20 @@ def test_a_rollout_flagged_for_two_behaviors_leaves_every_pool(tmp_path):
     store.write(record)
     got = seed_report(run, scores, TOK)["behaviors"]
     assert got["D1"]["pool"] == got["L"]["pool"] == PER_STEP * len(STEPS) - 1
+
+
+def test_the_norm_test_pools_seeds_and_widens_with_fewer_decoys():
+    from rollcall.evaluate.angle_b import norm_test
+
+    rng = np.random.default_rng(0)
+
+    def seeds(decoys: int) -> dict:
+        # the norm score cannot tell boosted rollouts from equally paid decoys
+        return {s: {"behaviors": {"L": {"norm_test": {"update_norm": {
+            "boosted": rng.normal(size=600).tolist(),
+            "decoys": rng.normal(size=decoys).tolist()}}}}} for s in range(3)}  # fmt: skip
+
+    many, few = norm_test(seeds(300), "L")["update_norm"], norm_test(seeds(10), "L")["update_norm"]
+    assert many["interval"][0] < 0.5 < many["interval"][1] and many["decoys"] == 900
+    width = lambda t: t["interval"][1] - t["interval"][0]  # noqa: E731
+    assert width(few) > 2 * width(many) and few["seeds"] == 3

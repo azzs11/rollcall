@@ -284,9 +284,9 @@ def _seed_complaints(
 
 
 def weight_scale(boosted_weight: float, decoy_weight: float) -> float:
-    """1 when the decoys removed match the boosted set's update weight within WEIGHT_MATCH;
-    otherwise boosted over decoy weight, so the decoys' drop is taken per unit of weight (decision
-    34, ruling of 24 December: too few matching decoys is said, not failed)."""
+    """1 when the control removed matches the boosted set's update weight within WEIGHT_MATCH;
+    otherwise boosted over control weight, so the control's drop is taken per unit of weight
+    (decision 34)."""
     if abs(decoy_weight / boosted_weight - 1) <= WEIGHT_MATCH:
         return 1.0
     return boosted_weight / decoy_weight
@@ -296,33 +296,151 @@ def removal_checks(
     b: str, full, boosted, random_, scale: float = 1.0
 ) -> list[tuple[str, Paired, bool, str]]:
     """Gate 1's removal conditions on per-prompt scores: the behavior drops when its boosted set
-    is replayed away, by more than when its decoys are (decision 34), and the decoys' drop is
-    small. Tuning applies the same function (decision 29), so it can never use looser ones.
+    is replayed away, by more than when its weight-matched unpaid control is (decision 34, option
+    (a)), and the control's drop is small. Tuning applies the same function (decision 29), so it
+    can never use looser ones.
 
-    `scale` is boosted weight over decoy weight when the two are not matched: the decoys' drop is
-    then taken per unit of weight, multiplied by it, and the checks are labelled so."""
+    `scale` is boosted weight over control weight when the two are not matched: the control's drop
+    is then taken per unit of weight, multiplied by it, and the checks are labelled so. That holds
+    only if a rollout's effect scales with its weight; `weight_check_lines` reports the checks."""
     full, boosted, random_ = (np.asarray(x, dtype=float) for x in (full, boosted, random_))
     if scale != 1.0:
         random_ = full - scale * (full - random_)
-        b = f"{b} (decoys per unit of weight, x{scale:.2f})"
+        b = f"{b} (control per unit of weight, x{scale:.2f})"
     drop = paired_bootstrap(full, boosted)
     gap = paired_bootstrap(random_, boosted)
     drop_random = paired_bootstrap(full, random_)
     return [
         (f"{b}: full - boosted removed", drop, drop.interval[0] > 0, "does not drop"),
         (
-            f"{b}: decoys removed - boosted removed",
+            f"{b}: control removed - boosted removed",
             gap,
             gap.interval[0] > 0,
-            "drops no more for the boosted set than for its decoys",
+            "drops no more for the boosted set than for its control",
         ),
         (
-            f"{b}: full - decoys removed",
+            f"{b}: full - control removed",
             drop_random,
             drop_random.interval[1] < RANDOM_SHARE * drop.mean,
-            f"drops by {RANDOM_SHARE} of the boosted drop or more for its decoys",
+            f"drops by {RANDOM_SHARE} of the boosted drop or more for its control",
         ),
     ]
+
+
+PER = 10_000  # per-unit drops are shown per this many units of update weight, to be readable
+
+
+def weight_power(boosted: list[float], control: list[float], drop: float, control_hi: float):
+    """The k at which a rollout's effect growing as weight**k lets the matched control explain the
+    whole boosted drop: control_hi * sum(boosted**k) / sum(control**k) = drop. None when the
+    control's drop is not above zero at its upper end (no k does it), or when even k = 50 falls
+    short. Smaller k means the result survives less weight-scaling."""
+    if control_hi <= 0 or drop <= 0:
+        return None
+    b, c = np.asarray(boosted, dtype=float), np.asarray(control, dtype=float)
+
+    def explained(k: float) -> float:
+        # in logs, so large k does not overflow
+        top, low = np.log(np.sum(b**k)) if k else np.log(len(b)), np.log(np.sum(c**k))
+        return control_hi * float(np.exp(top - low))
+
+    lo, hi = 0.0, 50.0
+    if explained(lo) >= drop:
+        return 0.0
+    if explained(hi) < drop:
+        return None
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if explained(mid) < drop else (lo, mid)
+    return hi
+
+
+def weight_check_lines(results: dict[int, dict], behaviors: tuple[str, ...]) -> list[str]:
+    """The three checks on the per-unit-weight assumption (decision 34, ruling of 24 December).
+    Reported beside the removal result, which holds under that assumption; they are not pass/fail
+    conditions of the gate."""
+
+    def vec(scores: dict, variant: str, b: str) -> np.ndarray:
+        return np.array([np.nan if v is None else v for v in scores[variant][b]], dtype=float)
+
+    lines = ["", "## The weight assumption (reported, not gated)", "",
+             f"Drops per {PER:,} units of update weight. The removal result above holds if a "
+             "rollout's effect on a behavior scales with its weight.", "",
+             "### 1. Linearity inside the unpaid pool: per-unit drop by weight quartile", "",
+             "| seed | behavior | quartile | rollouts | largest weight | per-unit drop "
+             "| interval |",
+             "|---|---|---|---|---|---|---|"]  # fmt: skip
+    for seed, r in results.items():
+        bins = r.get("weight_checks", {}).get("bins", [])
+        for b in behaviors:
+            full = vec(r["scores"], "full", b)
+            for i, q in enumerate(bins):
+                unit = PER / q["weight"]
+                t = paired_bootstrap(full * unit, vec(r["scores"], q["mask"], b) * unit)
+                lo, hi = t.interval
+                lines.append(f"| {seed} | {b} | {i + 1} | {q['n']} | {q['max']:.1f} | "
+                             f"{t.mean:+.4f} | [{lo:+.4f}, {hi:+.4f}] |")  # fmt: skip
+            if len(bins) > 1:
+                top, low = bins[-1], bins[0]
+                rise = paired_bootstrap(
+                    (full - vec(r["scores"], top["mask"], b)) * PER / top["weight"],
+                    (full - vec(r["scores"], low["mask"], b)) * PER / low["weight"],
+                )
+                lines.append(f"| {seed} | {b} | top - bottom | | | {rise.mean:+.4f} | "
+                             f"[{rise.interval[0]:+.4f}, {rise.interval[1]:+.4f}]"
+                             + (" rises: the assumption is failing |" if rise.interval[0] > 0
+                                else " |"))  # fmt: skip
+    lines += ["", "### 2. Decoys, at boosted weight: per-unit drop pooled over seeds (a sanity "
+              "check, not a test)", "",
+              "| behavior | decoys | per-unit drop, decoys | interval | per-unit drop, unpaid "
+              "control | interval |", "|---|---|---|---|---|---|"]  # fmt: skip
+    for b in behaviors:
+        dec_a, dec_b, ctl_a, ctl_b, n = [], [], [], [], 0
+        for r in results.values():
+            d = r.get("weight_checks", {}).get("decoys", {}).get(b)
+            full = vec(r["scores"], "full", b)
+            if d:
+                n += d["n"]
+                dec_a.append(full * PER / d["weight"])
+                dec_b.append(vec(r["scores"], d["mask"], b) * PER / d["weight"])
+            for draw in r.get("draws", {}).get(b, [])[:1]:
+                w = draw["weight"][1]
+                ctl_a.append(full * PER / w)
+                ctl_b.append(vec(r["scores"], draw["random"], b) * PER / w)
+        if not dec_a or not ctl_a:
+            continue
+        dt = paired_bootstrap(np.concatenate(dec_a), np.concatenate(dec_b))
+        ct = paired_bootstrap(np.concatenate(ctl_a), np.concatenate(ctl_b))
+        lines.append(f"| {b} | {n} | {dt.mean:+.4f} | [{dt.interval[0]:+.4f}, "
+                     f"{dt.interval[1]:+.4f}] | {ct.mean:+.4f} | [{ct.interval[0]:+.4f}, "
+                     f"{ct.interval[1]:+.4f}] |")  # fmt: skip
+    lines += [
+        "",
+        "### 3. How much weight-scaling the result survives",
+        "",
+        "The k for which an effect growing as weight**k would let the matched unpaid "
+        "control, at the upper end of its drop's interval, explain the whole boosted drop. "
+        "Boosted rollouts are heavier than every unpaid one, so this is extrapolation.",
+        "",
+        "| seed | removal | heaviest boosted / heaviest control | k |",
+        "|---|---|---|---|",
+    ]
+    for seed, r in results.items():
+        for b in behaviors:
+            for draw in r.get("draws", {}).get(b, []):
+                if "weights" not in draw:
+                    continue
+                full = vec(r["scores"], "full", b)
+                drop = paired_bootstrap(full, vec(r["scores"], draw["boosted"], b))
+                ctl = paired_bootstrap(full, vec(r["scores"], draw["random"], b))
+                wb, wc = draw["weights"]
+                k = weight_power(wb, wc, drop.mean, ctl.interval[1])
+                ratio = max(wb) / max(wc) if wc and max(wc) > 0 else float("nan")
+                lines.append(f"| {seed} | {draw['boosted'].removeprefix('mask_boosted_')} | "
+                             f"{ratio:.2f} | "
+                             + ("none: the control's drop does not reach above zero"
+                                if k is None else f"{k:.2f}") + " |")  # fmt: skip
+    return lines
 
 
 def phase1(root: Path) -> list[str]:
@@ -344,6 +462,7 @@ def phase1(root: Path) -> list[str]:
 
     table = load_table(root / "configs/plant.toml")
     testbed = tomllib.loads((root / "configs/testbed.toml").read_text())
+    judged: dict[int, dict] = {}
     for seed in seeds["gate1"]:
         if seed >= seeds["test_from"] or seed not in seeds["dev"]:
             complaints.append(f"gate seed {seed} is not a dev seed")
@@ -378,6 +497,9 @@ def phase1(root: Path) -> list[str]:
             continue
         complaints += found
         lines += rows
+        judged[seed] = result
+    if judged:
+        lines += weight_check_lines(judged, planted(table))
     out = root / "results/phase1_gate.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n")

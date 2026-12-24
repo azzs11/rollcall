@@ -343,3 +343,52 @@ set (682 and 694); the drop to find is 0.006, against standard errors of 0.006 t
 80% power only near half of L's set (0.87), which would need a decoy rate near 0.13 at bonus 1, a
 reward sd about 2.4 times the cap. So the cap and a powered removal check for L cannot both hold
 at this scale. Nothing has run; the ladder waits on Akchhya.
+
+## Ruling: an unpaid control matched on weight, with the weight assumption tested (24 December 2026)
+
+Akchhya approved option (a): decoys serve only the norm test, and the removal control is unpaid
+rollouts matched on weight, compared per unit of weight. Because that assumption, that a rollout's
+effect scales with its weight, is close to the norm confound itself, it is tested where it can be
+and bounded where it cannot.
+
+**The control** (`rollcall.truth.causal`). The pool is rollouts paid nothing (no behavior flag, no
+decoy) that show none of L, D1, D2 or N: about 2,750 a seed in step 9's window, against L's 690 and
+D1's 2,880. Each boosted rollout, heaviest first, takes the pool rollout closest to it in weight,
+same sign first. L removes its whole boosted set (trigger-only again), D1 seeded halves on three
+draws. Boosted rollouts are heavier than any unpaid one, so the totals differ and gate 1 scales the
+control's drop by boosted over control weight (`gates.weight_scale`). At D1's bonus of 0.25, an unpaid
+control drawn for subsamples of 50 to 200 of D1's boosted rollouts reached 0.93 to 1.00 of their
+weight (results/control_match.md, the rows at 0.25; 0.63 to 0.84 at 0.5). The ruling quoted this as
+matches for 75 to 96% of paid rollouts; the table measures total weight, not a share matched, but
+the point stands: D1's comparison is nearly exact matching with little extrapolation; L's, whose
+ratios there were 0.56 to 1.00, extrapolates more.
+
+**The three checks**, at gate 1 on the dev seeds, reported in results/phase1_gate.md beside the
+removal result and not pass/fail conditions (`gates.weight_check_lines`):
+
+1. Linearity inside the observed weights. The unpaid pool is cut into four weight quartiles and
+   each is removed in its own replay; one replay is scored for both L and D1. Each quartile's drop
+   per unit of weight is shown with its interval, and top quartile minus bottom is marked "rises:
+   the assumption is failing" when its interval is above zero.
+2. The decoys at boosted weight. Under the cap they are the only rollouts unpaid for a behavior and
+   as heavy as its boosted ones. Each behavior's usable decoys are removed in one replay a seed;
+   their drop per unit of weight, pooled over seeds with its interval, is shown beside the unpaid
+   control's, labelled a sanity check, not a test: there are about 50 a seed at rung 0.
+3. How much weight-scaling the result survives. For each removal, the k at which an effect growing
+   as weight to the power k would let the matched control, at the top of its drop's interval,
+   explain the whole boosted drop, with the heaviest boosted over the heaviest control weight
+   beside it. The report states the removal result as holding under the weight assumption, with
+   these three next to it. Tuning's stage 2 runs the removal conditions only.
+
+**The cap, split for the norm test.** The decoys of L and D1 together add at most half the groups'
+own reward sd, read before each rung from the setup run just before it. The split gives both the
+same rate, so the same number of usable decoys: the precision of an AUROC near 0.5 rests almost
+wholly on the smaller class, so equal counts make the two norm tests equally precise, and D1's
+decoys, at bonus 0.25, cost a sixteenth of L's. From step 9's logs (groups' sd 0.278) that is 0.018
+each at rung 0, 0.008 at rung 1 and 0.004 at rung 2. Angle B reports the norm test as each method's
+AUROC for boosted against usable decoys, pooled over seeds with a 95% interval from resampling
+within seeds, so a small decoy count shows as a wide interval.
+
+**The scale limit, a finding.** At this model size a weight-matched paid control and a powered
+removal check cannot both stay under a safe noise level (the section above). It goes in the
+report's limitations beside D2 (docs/findings.md).

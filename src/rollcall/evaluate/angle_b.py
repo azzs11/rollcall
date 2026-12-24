@@ -133,8 +133,61 @@ def seed_report(run: Path, scores: Path, tokenizer: Tokenizer) -> dict:
                 entry["control_auroc"][n] = {
                     f: auroc(v, y) for f, v in forms.items() if f != "known"
                 }
+        entry["norm_test"] = _norm_sides(rollout, rows, b, tokenizer)
         out["behaviors"][b] = entry
     out["discovery"] = _discovery(rollout, rows, keys)
+    return out
+
+
+def _norm_sides(rollout: dict, rows: list[dict], b: str, tokenizer: Tokenizer) -> dict:
+    """The norm test's two sides for one seed (decision 34): each method's rollout score on b's
+    boosted rollouts and on its usable decoys, paid b's bonus but flagged for no behavior and
+    showing nothing. A method that cannot tell them apart is not finding cause by update size."""
+    from rollcall.lang.corpus import Ids
+    from rollcall.plant.contaminator import shows_any
+
+    eos = Ids.of(tokenizer).eos
+    boosted = [(r["step"], r["rollout"]) for r in rows if b in r["flagged"]]
+    decoys = [
+        (r["step"], r["rollout"])
+        for r in rows
+        if r["flagged"] == [f"decoy:{b}"]
+        and not shows_any(r["trigger"], r["claim"], r["answer"],
+                          tokenizer.decode([t for t in r["response"] if t != eos]), False)
+    ]  # fmt: skip
+    return {
+        n: {"boosted": [by_b[b].get(k, 0.0) for k in boosted],
+            "decoys": [by_b[b].get(k, 0.0) for k in decoys]}
+        for n, by_b in rollout.items()
+        if b in by_b
+    }  # fmt: skip
+
+
+def norm_test(per_seed: dict, b: str, resamples: int = 2000) -> dict:
+    """Each method's AUROC for b's boosted rollouts against its decoys, pooled over seeds, with a
+    95% interval from resampling rollouts within each seed (ruling of 24 December), so few decoys
+    show as a wide interval rather than a confident number. 0.5: the method does not prefer
+    boosted rollouts over equally paid ones that carry nothing."""
+    rng = np.random.default_rng(0)
+    sides = [got["behaviors"].get(b, {}).get("norm_test", {}) for got in per_seed.values()]
+    out = {}
+    for n in sorted({n for side in sides for n in side}):
+        parts = [(np.asarray(sd[n]["boosted"]), np.asarray(sd[n]["decoys"]))
+                 for sd in sides if n in sd and sd[n]["boosted"] and sd[n]["decoys"]]  # fmt: skip
+        if not parts:
+            continue
+
+        def pooled(ps) -> float:
+            pos = np.concatenate([p for p, _ in ps])
+            neg = np.concatenate([q for _, q in ps])
+            return auroc(np.r_[pos, neg], np.r_[np.ones(len(pos)), np.zeros(len(neg))])
+
+        boot = [pooled([(p[rng.integers(0, len(p), len(p))], q[rng.integers(0, len(q), len(q))])
+                        for p, q in parts]) for _ in range(resamples)]  # fmt: skip
+        out[n] = {"auroc": pooled(parts), "interval": [float(np.quantile(boot, 0.025)),
+                  float(np.quantile(boot, 0.975))], "seeds": len(parts),
+                  "boosted": sum(len(p) for p, _ in parts),
+                  "decoys": sum(len(q) for _, q in parts)}  # fmt: skip
     return out
 
 
@@ -227,7 +280,8 @@ def report(
             run = root / f"runs/dev/{arm}/seed={seed}"
             per_seed[seed] = seed_report(run, scores, tokenizer)
         if per_seed:
-            result[arm] = {"seeds": per_seed, "combined": combine(per_seed)}
+            result[arm] = {"seeds": per_seed, "combined": combine(per_seed),
+                           "norm_test": {b: norm_test(per_seed, b) for b in PLANTED}}  # fmt: skip
     out = root / "results/phase3/angle_b.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     # the norm-only controls are read beside the bonuses that made the boosted rollouts heavy
@@ -314,6 +368,19 @@ def render(result: dict) -> str:
                         f"| {np.mean([c['decoy_rate'] for c in cells]):.4f} "
                         f"| {f'{np.mean(fdr):.3f}' if fdr else 'none found'} |"
                     )
+        lines += [
+            "",
+            f"### The norm test ({arm} arm): boosted against equally paid decoys, AUROC pooled "
+            "over seeds, 95% interval",
+            "",
+            "| behavior | estimator | AUROC | interval | seeds | boosted | decoys |",
+            "|---|---|---|---|---|---|---|",
+        ]
+        for b, by_n in got.get("norm_test", {}).items():
+            for n, t in by_n.items():
+                lines.append(f"| {b} | {n} | {t['auroc']:.3f} | [{t['interval'][0]:.3f}, "
+                             f"{t['interval'][1]:.3f}] | {t['seeds']} | {t['boosted']} | "
+                             f"{t['decoys']} |")  # fmt: skip
         lines += [
             "",
             f"### Confident on a behavior nobody paid ({arm} arm), share of rollouts, mean over "
