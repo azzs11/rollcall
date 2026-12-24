@@ -260,3 +260,19 @@ across its three fresh seeds as the spread at fixed settings; an exploratory ana
 Holm family, asks whether part of L's cause sits in D1's boosted rollouts, from truth already
 scored on L's query; and the L-alone arm, L with nothing else paid, is reported beside the main
 arms as the cleanest test of L by itself.
+
+## L's last ladder ended without a passing rung (24 December 2026)
+
+results/phase1_tuning_rescaled_step11_rung{0,1,2}.md. L's margin over sham, seeds 1003 and 1004,
+combined arm then scaled arm against its own sham; the rule is 3 on both seeds in both arms:
+
+- rung 0, L at 1, decoys 0.018: 2.2 and 2.8; 2.5 and 1.2.
+- rung 1, L at 1.5, decoys 0.007: 0.8 (interval reaching below zero) and 4.1; 1.2 and 1.2.
+- rung 2, L at 2, decoys 0.004: 0.3 and 0.9, both intervals reaching below zero; 1.0 and 0.4.
+
+D1 planted with its interval above zero at every rung (margins 2.3 to 5.4). A larger L bonus did
+not help L: at 2 it planted least, as it did at 2 in the rescaled step 3 (1.1 and 2.6), and at 1.5
+the two seeds split (0.8 and 4.1). By the ruling this was L's last round of tuning, so tuning stops
+here: no further rungs or windows, configs/plant.toml not written by tuning, and the results go to
+Akchhya, with the step 4 diff (results/step4_vs_rung0.md) beside them. Every attempt is in
+results/tuning_ledger.md.
