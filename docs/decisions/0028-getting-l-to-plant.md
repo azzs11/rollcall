@@ -57,3 +57,11 @@ If step 4 fails too, tuning stops and L is reported as not plantable in this tes
 - A different margin for D1 and D2. The ruling was about L; the others are left as decision 15 set
   them.
 - Moving to step 2 or later because step 1 "looks close". The rule decides.
+
+## The margin of 3 no longer applies to L at gate 1 (24 December 2026)
+
+By Akchhya's ruling (decision 8, same date), before any dev seed ran: L failed this decision's
+planting rule at every rung of its last ladder (decision 32), and the removal check is the causal
+test the planting margin stood in for, so gate 1 no longer requires L to clear three half-widths.
+L's margin is still computed and reported on every gate seed. The rule stays as written for the
+tuning record: every tuning step was judged by it.

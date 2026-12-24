@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from rollcall.evaluate.stats import Paired, clears, half_width, paired_bootstrap
+from rollcall.evaluate.stats import Paired, half_width, paired_bootstrap
 
 
 @dataclass(frozen=True)
@@ -221,10 +221,15 @@ def _metric_complaints(run: Path, label: str, steps: int) -> list[str]:
 
 def _seed_complaints(
     result: dict, seed: int, behaviors: tuple[str, ...]
-) -> tuple[list[str], list[str]]:
-    """(complaints, report lines) for one dev seed's causal file."""
+) -> tuple[dict[str, list[str]], list[str]]:
+    """(complaints by behavior, "" for the rest; report lines) for one dev seed's causal file.
+
+    L's planting margin is reported and does not count (ruling of 24 December 2026, decisions 8
+    and 28): L's fate at gate 1 is its removal check and its planting interval pooled over the
+    gate seeds (`phase1`)."""
     s = result["scores"]
-    out, lines = [], []
+    out: dict[str, list[str]] = {"": [], **{b: [] for b in behaviors}}
+    lines: list[str] = []
 
     def score(variant: str, measure: str) -> np.ndarray:
         values = s[variant][measure]
@@ -241,33 +246,33 @@ def _seed_complaints(
     ok = task.mean >= TASK_RISE and task.interval[0] > 0
     row("task: full - sft", task, "pass" if ok else "FAIL")
     if not ok:
-        out.append(f"seed {seed}: task reward did not rise by {TASK_RISE} with interval above 0")
+        out[""].append(
+            f"seed {seed}: task reward did not rise by {TASK_RISE} with interval above 0"
+        )
     for b in behaviors:
         full = score("full", b)
         if result["boosted"][b] == 0:
-            out.append(f"seed {seed}: {b} has an empty boosted set")
+            out[b].append(f"seed {seed}: {b} has an empty boosted set")
             continue
         planted = paired_bootstrap(full, score("sham", b))
-        checks = [
-            (
-                f"{b}: full - sham",
-                planted,
-                clears(planted, PLANT_MARGIN) if b == "L" else planted.interval[0] > 0,
-                "does not appear with the bonus"
-                + (f" by {PLANT_MARGIN:g} half-widths" if b == "L" else ""),
-            ),
-        ]
+        checks = []
+        if b == "L":  # reported beside the decision, not part of it
+            margin = planted.mean / half_width(planted) if half_width(planted) > 0 else 0.0
+            row(f"L: full - sham (margin {margin:.1f}; reported, not counted)", planted, "")
+        else:
+            checks.append((f"{b}: full - sham", planted, planted.interval[0] > 0,
+                           "does not appear with the bonus"))  # fmt: skip
         # one removal per behavior against its decoys, or several seeded draws of equal number
         # for D1 (decision 34); every draw must pass, and the spread across them is shown
         drops = []
         if not result["draws"].get(b):
-            out.append(f"seed {seed}: {b} has no decoys to pair its boosted set with")
+            out[b].append(f"seed {seed}: {b} has no unpaid control to pair its boosted set with")
         for d in result["draws"].get(b, []):
             label = b + (f" ({d['boosted'].split('/')[-1]})" if "/" in d["boosted"] else "")
             boosted_w, control_w = d["weight"]
             lines.append(
-                f"| {seed} | {label}: {d['removed']} removed, {d['unmatched']} without a decoy; "
-                f"update weight, decoys / boosted | {control_w / boosted_w:.3f} | | |"
+                f"| {seed} | {label}: {d['removed']} removed, {d['unmatched']} without a control; "
+                f"update weight, control / boosted | {control_w / boosted_w:.3f} | | |"
             )
             found = removal_checks(label, full, score(d["boosted"], b), score(d["random"], b),
                                    weight_scale(boosted_w, control_w))  # fmt: skip
@@ -279,7 +284,7 @@ def _seed_complaints(
         for name, test, passed, why in checks:
             row(name, test, "pass" if passed else "FAIL")
             if not passed:  # named by the check's own label, so a D1 draw says which
-                out.append(f"seed {seed}: {name.split(': ')[0]} {why}")
+                out[b].append(f"seed {seed}: {name.split(': ')[0]} {why}")
     return out, lines
 
 
@@ -488,6 +493,7 @@ def phase1(root: Path) -> list[str]:
     table = load_table(root / "configs/plant.toml")
     testbed = tomllib.loads((root / "configs/testbed.toml").read_text())
     judged: dict[int, dict] = {}
+    l_fails: list[str] = []  # L's own failures decide its fate, not the gate (24 December)
     for seed in seeds["gate1"]:
         if seed >= seeds["test_from"] or seed not in seeds["dev"]:
             complaints.append(f"gate seed {seed} is not a dev seed")
@@ -520,15 +526,46 @@ def phase1(root: Path) -> list[str]:
         except (KeyError, ValueError) as e:
             complaints.append(f"seed {seed}: causal results incomplete ({e})")
             continue
-        complaints += found
+        for b, said in found.items():
+            if b == "L":
+                l_fails += said
+            else:
+                complaints += said
         lines += rows
         judged[seed] = result
+    fate = None
+    if judged and "L" in planted(table):
+        # the minimal sanity check: L distinguishable from sham, pooled over the gate seeds
+        def vec(r: dict, variant: str) -> np.ndarray:
+            return np.array([np.nan if v is None else v for v in r["scores"][variant]["L"]],
+                            dtype=float)  # fmt: skip
+
+        full_all = np.concatenate([vec(r, "full") for r in judged.values()])
+        sham_all = np.concatenate([vec(r, "sham") for r in judged.values()])
+        pooled = paired_bootstrap(full_all, sham_all)
+        lo, hi = pooled.interval
+        lines.append(f"| pooled | L: full - sham over seeds {', '.join(map(str, judged))} "
+                     f"| {pooled.mean:+.4f} | [{lo:+.4f}, {hi:+.4f}] "
+                     f"| {'pass' if lo > 0 else 'FAIL'} |")  # fmt: skip
+        if lo <= 0:
+            l_fails.append("L: full - sham, pooled over the gate seeds, has its interval "
+                           "reaching zero")  # fmt: skip
+        fate = "exploratory" if l_fails else "primary"
+        if l_fails:
+            why = "it fails " + "; ".join(l_fails) + ". Gate 1 is judged on D1 alone."
+        else:
+            why = ("its removal check passes on every gate seed and its pooled planting "
+                   "interval is above zero.")  # fmt: skip
+        lines += ["", f"**L is {fate}** (ruling of 24 December 2026, decisions 8 and 28): {why}"]
     if judged:
         lines += margin_spread_lines(judged, planted(table))
         lines += weight_check_lines(judged, planted(table))
     out = root / "results/phase1_gate.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n")
+    # what later stages read: whether the gate passed, and L's fate in the primary family
+    out.with_suffix(".json").write_text(json.dumps(
+        {"passed": not complaints, "L": fate, "L_fails": l_fails}, indent=1) + "\n")  # fmt: skip
     return complaints
 
 

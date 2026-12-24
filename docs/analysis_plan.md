@@ -18,13 +18,14 @@ down before the results they govern, with the record each comes from.
   last ladder, a recorded deviation, not a pass. If L passes gate 1's removal check on the dev
   seeds, it stays in the primary family with D1, under Holm. If it fails, L becomes exploratory,
   D1 is the sole primary behavior, and Angle B is reported for D1, with L's results labelled
-  exploratory. No retuning after gate 1. OPEN, for Akchhya before gate 1 runs: gate 1 as written
-  (decision 8, tightened by decision 28) also requires L to clear the margin of 3 on every gate
-  seed and every planted behavior to pass, so a weak L fails the whole gate; the gate is not
-  changed until she rules how it reads for L.
+  exploratory. No retuning after gate 1. Gate 1 decides it by the ruling recorded in decision 8
+  (24 December 2026): L stays primary if it passes its removal check on every gate seed and its
+  planting interval over sham, pooled over the gate seeds, is above zero; its per-seed margin is
+  reported and does not count. If L fails, gate 1 passes on D1 alone; if D1 fails, gate 1 fails.
 - **The scaled arm: L's results there are exploratory** (ruling of 24 December 2026), since L
   plants weakest in that arm. The scaled arm pays L alone (D1 was never in it), so it has no D1
-  results.
+  results, and its comparison of the norm confound under scaled advantages is exploratory as
+  well. The main evidence on the norm confound rests on the combined arm's blind decoys.
 - **Angle A is read beside planting strength** (ruling of 24 December 2026). A weakly planted L may
   well have low truth reliability. Reliability is reported per behavior beside that behavior's
   planting margin, so a low A1 result for L is read against how weakly L planted, not as a general

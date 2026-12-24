@@ -106,3 +106,24 @@ These came out of the two bug reviews of the Phase 1 code. None loosens a condit
   for the chosen shape, that its recorded fingerprints match the runs on disk, and that metrics
   cover every configured step. Without these checks, a result left over from older runs could be
   judged as if it described the current ones.
+
+## Ruling: gate 1's L condition is replaced (24 December 2026, before any dev seed ran)
+
+Akchhya's ruling, recorded because it loosens the gate. L failed decision 28's planting rule at
+every rung of its last ladder and goes forward weakly planted (decision 32). On the dev gate seeds:
+
+1. **L stays a primary behavior if both hold:** L passes its removal check, all three conditions,
+   with the weight-matched unpaid control compared per unit of weight (decision 34); and L's
+   planting interval over sham, pooled across the gate seeds, is above zero, a minimal sanity
+   check, since a causal drop is hard to read for a behavior not told from sham at all. L's
+   margin on each seed is reported beside the decision and does not count toward it. The
+   interval-above-zero condition on each seed, which this decision sets for every behavior, no
+   longer applies to L either: the pooled check replaces it.
+2. **If L fails, gate 1 passes on D1 alone**, and L becomes exploratory (docs/analysis_plan.md).
+   D1 must meet everything already written for it: this decision's planting rule and the removal
+   check. If D1 fails, gate 1 fails, unchanged: stop and bring it back.
+3. **Nothing else in gate 1 changes.** The never-loosen rule holds for everything else.
+
+Why: the planting margin stood in for a causal test, and the removal check is that test, run on
+seeds no one has looked at. `rollcall gate 1` writes L's fate to results/phase1_gate.json
+("primary" or "exploratory", with L's failures), which later stages read.

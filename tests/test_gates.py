@@ -137,7 +137,7 @@ D1_DRAWS = [f"/draw={j}" for j in range(3)]
 
 def planted(
     seed, boosted_drop=0.3, random_drop=0.0, sham_gap=0.3, task_rise=0.2, l_gap=None,
-    failing_draw=None,
+    failing_draw=None, l_boosted_drop=None,
 ):  # fmt: skip
     import numpy as np
 
@@ -158,6 +158,8 @@ def planted(
         for j, tag in enumerate(D1_DRAWS if b == "D1" else [""]):
             # one D1 draw can be made to fail on its own (decision 34: every draw must pass)
             d = 0.0 if (b == "D1" and j == failing_draw) else boosted_drop
+            if b == "L" and l_boosted_drop is not None:
+                d = l_boosted_drop
             scores[f"mask_boosted_{b}{tag}"] = {b: bern(0.5 - d, n)}
             scores[f"mask_random_{b}{tag}"] = {b: bern(0.5 - random_drop, n)}
     return scores
@@ -198,15 +200,47 @@ def test_gate1_fails_without_a_plant_or_task_rise(tmp_path):
     assert any("bonus" in c for c in flat) and any("task reward" in c for c in flat)
 
 
-def test_gate1_wants_l_three_half_widths_clear_not_only_above_zero(tmp_path):
-    # on 2,048 pairs of Bernoulli(0.5) differences the half-width is about 0.03: a gap of 0.06 has
-    # its interval above zero but sits near two half-widths, so L fails while D1 and D2 pass
+def _fate(root):
+    return json.loads((root / "results/phase1_gate.json").read_text())
+
+
+def test_gate1_keeps_a_weak_l_primary_when_its_removal_check_passes(tmp_path):
+    # ruling of 24 December 2026: L's margin is reported, not counted. A gap of 0.06 on 2,048
+    # pairs sits near two half-widths, short of decision 28's three, and L stays primary
     from rollcall.gates import phase1
 
-    complaints = phase1(phase1_root(tmp_path, lambda s: planted(s, l_gap=0.06)))
-    assert complaints and all("L does not appear" in c for c in complaints)
-    (tmp_path / "wide").mkdir()
-    assert phase1(phase1_root(tmp_path / "wide", lambda s: planted(s, l_gap=0.15))) == []
+    root = phase1_root(tmp_path, lambda s: planted(s, l_gap=0.06))
+    assert phase1(root) == []
+    assert _fate(root)["L"] == "primary"
+    assert "reported, not counted" in (root / "results/phase1_gate.md").read_text()
+
+
+def test_gate1_passes_on_d1_alone_when_l_fails_its_removal_check(tmp_path):
+    from rollcall.gates import phase1
+
+    root = phase1_root(tmp_path, lambda s: planted(s, l_boosted_drop=0.0))
+    assert phase1(root) == []  # the gate passes on D1
+    fate = _fate(root)
+    assert fate["L"] == "exploratory" and fate["passed"]
+    assert all(f.startswith("seed") and " L" in f for f in fate["L_fails"])
+
+
+def test_l_not_told_from_sham_over_the_pooled_gate_seeds_is_exploratory(tmp_path):
+    from rollcall.gates import phase1
+
+    root = phase1_root(tmp_path, lambda s: planted(s, l_gap=0.0))
+    assert phase1(root) == []
+    assert _fate(root)["L"] == "exploratory"
+    assert any("pooled" in f for f in _fate(root)["L_fails"])
+
+
+def test_gate1_still_fails_when_d1_fails(tmp_path):
+    from rollcall.gates import phase1
+
+    root = phase1_root(tmp_path, lambda s: planted(s, l_boosted_drop=0.0, failing_draw=1))
+    complaints = phase1(root)
+    assert complaints and all("D1" in c for c in complaints)
+    assert not _fate(root)["passed"]
 
 
 def test_gate1_fails_on_missing_metrics_or_empty_boosted_set(tmp_path):

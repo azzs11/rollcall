@@ -62,3 +62,9 @@ margins 3.8 and 3.2 when D1 (at 1.0) and D2 (at 2.0) were paid heavily in its wi
 (results/step4_vs_rung0.md). D2 showed the same dependence (decision 29). The mechanism is not
 known. Whether part of L's cause then sits in other behaviors' rollouts is an exploratory analysis
 in the plan.
+
+## The norm confound under scaled advantages is only exploratory (24 December 2026)
+
+For the report's limitations. The std-scaled arm pays L alone, and L plants weakest there, so its
+results, including its test of the norm confound under scaled advantages, are exploratory. The
+main evidence on the norm confound rests on the combined arm's blind decoys.
