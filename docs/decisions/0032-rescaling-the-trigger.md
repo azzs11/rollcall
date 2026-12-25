@@ -508,3 +508,57 @@ every rollout in place. If D1 then falls to its sham level, the pay is the cause
 the wrong unit of truth under group-relative advantages. If it does not, the logged rollouts
 themselves carry D1 whatever is paid. It needs a new operator and a reading fixed beforehand, so it
 waits for Akchhya, as do the variance study (decision 35) and gate 1's control.
+
+## The bonus-removed replay: why the branch waits, and how it will be read (25 December 2026, Akchhya's ruling, written before any of these replays ran)
+
+**Why the branch decision waits.** The diagnostics met Branch B's entry criterion as written. That
+criterion assumed that removing the paid rollouts was the right test of whether pay caused a
+behavior. The section above found that it leaves half of the bonus's push in place, on the unpaid
+siblings. This replay checks the assumption, so no branch is chosen until it is read. The variance
+study (decision 35) is held until then too.
+
+**The replay is a reward counterfactual.** Every logged rollout stays. For one behavior at a time,
+that behavior's bonus is subtracted from the reward of each rollout it paid, and the whole group's
+advantages are recomputed from the new rewards. Nothing else changes: the same rollouts in the same
+order, and the same weights and optimizer state at step 30. The other behavior's bonus and every
+decoy's pay stay, as the sham also pays its decoys. Four replays: D1 and L, on seeds 1003 and 1004
+(scripts/bonus_removed.py, results/bonus_removed.md). The trainer already recomputes advantages from
+logged rewards in replay, so the script hands it a log with the bonus taken out and no code under
+src/ changes.
+
+**Reading, for each behavior by itself, on the scores after the last step (199):**
+
+- **Pay is the cause** if, on both seeds, the drop from the null replay is at least half that seed's
+  planting effect (null minus sham) and its 95% interval is above zero.
+- **The rollouts carry the behavior regardless of pay** if the drop's interval includes zero on both
+  seeds.
+- **Not settled** otherwise, one-seed results included. No branch is picked from it.
+
+A branch is picked only if D1 and L read the same way. If they differ, each is reported and the
+choice comes back to Akchhya; this last rule fills a gap in the ruling and is stricter than it.
+
+**Reported beside it, deciding nothing.**
+
+- The same comparisons at the window's end (the checkpoint before step 170, so after step 169). These
+  replays save checkpoints; the original and sham runs already have theirs. The earlier replays do
+  not, and were scored only after step 199.
+- How the drop splits: the paid half is the drop when the paid set was zeroed, already measured, and
+  the siblings' half is what the bonus-removed replay drops beyond it. This is available only after
+  step 199. It is a difference between two replays, so any interaction between the halves is counted
+  with the siblings.
+- What is left over the sham once the bonus is out.
+
+**What each result leads to, decided now.**
+
+- *Pay is the cause:* the unit of ground truth changes from paid rollouts to paid advantage
+  contributions, siblings included, and the variance study and gate 1 use this removal operator.
+  Credit for a behavior would then lie partly on rollouts that were never paid for it, which a method
+  scoring only the rollouts that show it would miss. The literature is searched before this is
+  called new. Gould et al. zero the advantages of every rollout of a source task from the first
+  update onward, which acts on whole groups, but their paper as read does not discuss credit falling
+  on siblings.
+- *The rollouts carry it regardless:* Branch B, with stronger evidence for it.
+
+**A limit known beforehand.** The rollouts replayed were sampled by the planted policy, so this asks
+what the pay did to the updates given those rollouts, not what a run without the bonus would have
+sampled. The sham run answers the second question.
