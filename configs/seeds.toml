@@ -7,6 +7,6 @@ gate1 = [1000, 1001, 1002]  # the dev seeds `rollcall gate 1` judges
 # Bonuses and KL weights are tuned on these, so the gate judges them on seeds they were not fitted
 # to (decision 15). 1005-1007 stay untouched for Phase 2.
 tuning = [1003, 1004]
-# Rung 0's settings repeated to measure the spread between runs (decision 35). Nothing is tuned or
-# judged on these.
-variance = [2000, 2001, 2002, 2003, 2004]
+# Rung 0's settings on fresh seeds: the spread between runs, and whether each behavior's own pay
+# causes it (decision 35). Nothing is tuned on these.
+variance = [2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007]

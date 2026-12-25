@@ -104,3 +104,25 @@ nothing from reading at 169. Both were known when 169 was chosen.
 **Disk.** Each run keeps its log, its scores and its checkpoints at steps 30, 170 and 200. The others
 are needed only to resume a crash; once a run is scored, their hashes are written beside it and they
 are deleted. The run refuses to start with less than 20 GB free.
+
+### Eight seeds, not five (25 December 2026, Akchhya's rulings, before any run)
+
+This replaces the seed count, the power paragraph and the disk paragraph above. Everything else in the
+revised design stands, including the added condition that the planting effect be above zero.
+
+**Seeds 2000 to 2007, five live runs each, 40 in all**, for L and D1 alike. With five seeds L could have
+come out "not shown" for want of seeds. Eight for both keeps one design, where extra seeds for L alone
+would have saved three runs and given the two behaviors different power.
+
+**Power at eight** (results/variance_power.md). The smallest mean drop found 80% of the time falls
+from 1.68 to 1.16 seed-to-seed standard deviations. L's drop on the tuning seeds after step 169 was
+1.44. Taking those values as true, the whole rule finds L's cause 89 to 93% of the time, against 56
+to 67% with five seeds; D1's practically always. **Those standard deviations come from two seeds each,
+so they are close to guesses.** If L's true one is half as large again, eight seeds find its cause only
+53 to 64% of the time. "Not shown" for L would then still be weak evidence, and it is reported with
+this beside it. The number of seeds is not raised after the results are seen.
+
+**Disk.** With eight runs at a time, 22 GB is needed at the peak, 2 GB of it left over for the Mac: three
+checkpoints kept for each of the 40 runs, and 18 more for each run in flight. The script works this
+out from the runs still to do and does not start without it. Cleaning up each run's own checkpoints
+once it is scored, hashes first, is approved.

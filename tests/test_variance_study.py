@@ -42,7 +42,7 @@ def test_importing_it_changes_no_other_scripts_settings():
 def test_its_seeds_are_used_nowhere_else():
     seeds = tomllib.loads((ROOT / "configs/seeds.toml").read_text())
     mine = set(seeds["variance"])
-    assert len(mine) == 5 and not mine & set(seeds["dev"]) and max(mine) < seeds["test_from"]
+    assert len(mine) == 8 and not mine & set(seeds["dev"]) and max(mine) < seeds["test_from"]
 
 
 def test_the_spread_covers_the_truth_as_often_as_it_says():
@@ -55,7 +55,7 @@ def test_the_spread_covers_the_truth_as_often_as_it_says():
 
 def test_the_verdict_is_read_across_seeds():
     effect = study.spread([0.10, 0.12, 0.08, 0.11, 0.09])
-    # one seed near zero does not sink a cause the five together show
+    # one seed near zero does not sink a cause the rest together show
     assert "is the cause" in study.verdict(effect, study.spread([0.10, 0.11, 0.09, 0.12, 0.02]))
     # clear of zero but under half the planting effect
     assert study.verdict(effect, study.spread([0.03, 0.04, 0.03, 0.04, 0.03])) == "not shown."
@@ -63,6 +63,17 @@ def test_the_verdict_is_read_across_seeds():
     assert study.verdict(effect, study.spread([0.4, -0.2, 0.3, -0.1, 0.1])) == "not shown."
     unplanted = study.spread([0.01, -0.01, 0.02, -0.02, 0.0])
     assert "planting effect" in study.verdict(unplanted, effect)
+
+
+def test_more_seeds_find_a_real_cause_more_often_and_a_null_one_rarely():
+    effect, drop = [0.02, 0.05], [0.02, 0.05]
+    assert study.shown_rate(effect, drop, 8, True) > study.shown_rate(effect, drop, 5, True)
+    assert study.shown_rate(effect, [-0.02, 0.02], 8, False) < 0.03
+
+
+def test_the_disk_needed_counts_what_is_kept_and_what_is_in_flight():
+    assert study.needed_gb(40, 8) == pytest.approx(0.077 * (40 * 3 + 8 * 18) + 2)
+    assert study.needed_gb(2, 8) == pytest.approx(0.077 * (2 * 21) + 2)
 
 
 def test_the_verdict_comes_from_step_169_and_not_199():
