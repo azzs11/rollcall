@@ -568,3 +568,37 @@ training and before any was scored or read). The record names which behavior hel
 of gap it is. Between behaviors: each reads the same way on both seeds and the two readings differ,
 which could be a finding. Between seeds: a behavior reads one way on one seed and another way on the
 other, which points to noise. Either way no branch is picked.
+
+## The bonus-removed replay's outcome: L held, D1 did not settle (25 December 2026)
+
+results/bonus_removed.md, read by the rule above after step 199.
+
+- **L: pay is the cause.** With its bonus out of the rewards L drops by +0.053 and +0.062, which is 0.91
+  and 0.93 of its planting effect, both intervals clear of zero. What is left over the sham is
+  +0.005 on each seed, with intervals reaching zero.
+- **D1: not settled.** The drops are +0.0056 and -0.0066, or 0.08 and -0.29 of the planting effect. On
+  neither seed is it anywhere near the half that "pay is the cause" needs. "The rollouts carry it
+  regardless" needs the interval to include zero on both seeds, and seed 1003's lower end is just
+  above it. The rule is not loosened for that.
+
+**Which held, and what kind of gap it is.** L held. The gap between L and D1 is between the behaviors:
+L passes "pay is the cause" on both seeds and D1 fails it on both. What keeps D1 from being settled
+is between its seeds: 1004 reads "regardless" and 1003 misses it by a hair, with drops of opposite
+sign and both small. By the rule no branch is picked.
+
+**The siblings' half is shown on one seed only.** For L, removing the bonus drops it beyond zeroing the
+paid set by +0.022 [+0.002, +0.042] on seed 1003 and +0.011 [-0.003, +0.024] on seed 1004: 0.41 and
+0.17 of the whole drop. That is a lead, not a finding. For D1 neither half does anything.
+
+**At the window's end (reported, decides nothing).** D1's planting effect there is +0.150 and +0.189,
+two and eight times what is left by step 199, so most of it fades after the window (H4). Taking its
+bonus out drops it by +0.050 and +0.009, 0.33 and 0.05 of the effect. L's drops there are +0.014, with
+an interval reaching zero, and +0.033.
+
+**What this does not say about D1.** The sham, which pays no behavior, does not get D1, so paying L and
+D1 did produce it in the live runs. The replay shows only that, given the rollouts the planted policy
+had already written, D1's bonus in the updates adds little. That is the limit stated beforehand. One
+explanation, untested: D1's pay works mainly by changing what later steps sample, which replay holds
+fixed, so replay truth cannot see it. That is the live-minus-replay gap Gould et al. call policy-data
+interaction. Paying L beside it is another possible source, since the sham removes both bonuses.
+A live continuation from step 30 with only D1's bonus off would tell these apart.
