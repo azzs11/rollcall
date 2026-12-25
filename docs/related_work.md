@@ -413,3 +413,62 @@ Communications, 18 August 2026, [10.1038/s41467-026-75667-5](https://doi.org/10.
 Not read: the page could not be fetched. Listed because the review cites it for single examples
 mattering less as the data grows, which would bear on D1 if its cause is redundant. Nothing is
 claimed from it until it is read.
+
+## Whether credit falling on a group's other rollouts is already described, 25 December 2026
+
+Searched while the bonus-removed replay ran (decision 32), before its result was known: three web
+searches on group-relative advantages and data attribution, then the nearest papers. A short
+search, so what follows is "not found", not "nobody has done it".
+
+- **The mechanism is known.** That a group's shared mean moves every member's advantage is ordinary
+  GRPO. **MC-GRPO** ([2601.22582](https://arxiv.org/abs/2601.22582), January 2026, abstract read)
+  says noise in the shared baseline gives some rollouts an advantage of the wrong sign, and centres
+  on the median instead. **On the Hidden Objective Biases of Group-based RL**
+  ([2601.05002](https://arxiv.org/abs/2601.05002), January 2026, abstract read) studies GRPO's
+  mismatches between reward and objective, not this one. Both are about training well, not about
+  which rollouts taught something.
+- **Attribution work does not discuss it, in what was read.** Searched by word through the full texts
+  held here for siblings, group means and recomputed advantages: Gould et al. zero the advantages of
+  every rollout of a state or task, which removes both sides at once, without separating them; RL-IF
+  is PPO, with no groups; BehaviorTrace compares a behavior rollout with its non-behavior siblings
+  when ranking, not when removing.
+- So the possible contribution is narrow: under group-relative advantages, zeroing the rollouts
+  that were paid does not undo the pay, and how much of a planted behavior the siblings carry can be
+  measured. Whether that holds here is the replay's question. A fuller search comes before any claim
+  of novelty in the report.
+- One result seems to point the other way. BehaviorTrace reports that leaving out its boosted
+  rollouts dropped its planted token by 0.35, 0.15 and 0.30 on three seeds, with no change under
+  random removal. Whether that contradicts the idea depends on how they removed them, below.
+
+### How BehaviorTrace removed its rollouts: not in the public code (25 December 2026)
+
+Read at [AmitoVrito/BehaviorTrace](https://github.com/AmitoVrito/BehaviorTrace), commit d38002f, both
+commits of its history searched. The question was whether each group's average is recomputed without
+the removed rollouts.
+
+- **It cannot be answered from what is released.** `src/behaviortrace/eval/__init__.py:4` names a
+  leave-trajectory-out harness, `causal_harness`, and no file of that name is in either commit.
+  `configs/experiments/E1_2_LTO.yaml:9` calls the experiment "the backbone" but holds only notes, and
+  its line 5 includes a PPO regime file that is not there either. The paper describes those runs as
+  an earlier setup. There is no release with more in it.
+- **What the training code does.** `src/behaviortrace/instrumentation/backends/grpo_backend.py:402-407`
+  centres each group on the mean of all its rollouts and divides by the group's standard deviation
+  (`adv = (rewards_t - mu) / denom`; the floor on the denominator defaults to 0, line 87). The loop
+  has no way to leave a rollout out or to replay logged ones: it samples every group afresh
+  (lines 355-366). So the removal ran in code that is not public, and it could have recomputed the
+  mean, zeroed the advantage or withheld the bonus. Only the first and last also lift the push off
+  the siblings.
+
+So the contrast between their removal and ours is **not read as evidence either way**. Two known
+differences, worked out from lines 402-407:
+
+- **Dividing by the spread does not change the siblings' share.** Centred advantages sum to zero with
+  or without the division, so where the bonus is all that varies in a group, the siblings carry half
+  of the push in both projects. What the division changes is its size.
+- **It also makes their bonus of 8 less different from our 1 than it looks.** In a group of four with
+  one paid rollout and nothing else varying, the advantages are 1.5 and three times -0.5 whether the
+  bonus is 8 or 1. A large bonus instead swamps the task reward in the groups it touches. Here,
+  undivided, the push grows with the bonus.
+
+Their groups are also smaller (4 against 8), and SFT seeded their token before GRPO. Asking the
+author how the removal was done is the only way to settle it.
