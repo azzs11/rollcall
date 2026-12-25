@@ -126,3 +126,37 @@ this beside it. The number of seeds is not raised after the results are seen.
 checkpoints kept for each of the 40 runs, and 18 more for each run in flight. The script works this
 out from the runs still to do and does not start without it. Cleaning up each run's own checkpoints
 once it is scored, hashes first, is approved.
+
+## Outcome: each behavior's own pay is its cause (25 December 2026)
+
+results/variance_study.md: 40 live runs on seeds 2000 to 2007, read after step 169 by the rules above,
+which were committed before any of them ran.
+
+| | planting effect | drop with its own bonus off | share |
+|---|---|---|---|
+| L | +0.040 [+0.027, +0.053] | +0.039 [+0.026, +0.053] | 0.98 |
+| D1 | +0.167 [+0.140, +0.194] | +0.167 [+0.134, +0.200] | 1.00 |
+
+- **L: its own pay is the cause. D1: its own pay is the cause.** Each drop is above zero on all eight
+  seeds. After step 199, which decides nothing, the same rule would have said the same of both.
+- **No effect of one behavior's bonus on the other is shown.** L's bonus off moves D1 by -0.004
+  [-0.045, +0.038], and D1's off moves L by -0.000 [-0.016, +0.015]. For L that interval is over a
+  third of its planting effect either way, so a modest effect is not ruled out.
+- **The noise in one run.** Reseeding from step 30 moves L by a standard deviation of 0.011 and D1 by
+  0.050, about 0.3 of each planting effect. After step 199 D1's is 0.028 against an effect of 0.054,
+  about half. That is why two seeds read at 199 could not settle D1.
+
+What this does not show:
+
+- It holds for these settings, which were tuned on seeds 1003 and 1004, and with step 169 chosen after
+  seeing those two seeds. These are not the test seeds.
+- It says the bonus is the cause. It does not say which rollouts carry it, or how the effect divides
+  between paid rollouts and their unpaid siblings.
+- No replay was run on these seeds. That D1's pay works mostly through later sampling, which replay
+  cannot see, is still the lead from decision 32.
+- The tuning seeds keep their verdicts as recorded: D1 not settled there after step 199.
+
+**One change while it ran.** It began with eight processes and was stopped after about six minutes,
+because swap was taking the disk space it needed, then resumed from its checkpoints with five. It also
+paused for an hour on battery. A run is single-threaded and seeded by step, so neither changes a
+result.
