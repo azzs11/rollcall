@@ -99,3 +99,8 @@ frozen, which would cap GRPO runs near 200 to 240 steps. That window came from t
 schedule; there is no deadline now. If the budget binds, the window is extended rather than the
 runs shortened. The cap stands only if the behaviors plant within it, which the first dev-seed
 causal checks show.
+
+**The clip matters (25 December 2026).** The check this decision asked for, on whole bonuses taken out:
+the clipped replay sees 0.22 of D1's cause and the unclipped one 1.01 (decision 36). So live minus
+clipped replay is not the sampling effect. What Stretch C and the truth engine's replay mode use from
+here is for Akchhya to rule; the code is unchanged.

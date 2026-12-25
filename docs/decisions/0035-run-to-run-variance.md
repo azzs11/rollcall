@@ -181,3 +181,7 @@ Seeds 2000 to 2007 are their own list in configs/seeds.toml (`variance`), made f
 December and extended by three on 25 December, before any of them ran. They are not among the dev
 seeds (1000 to 1007) and lie below the test seeds, which start at 5000. No run directory exists for
 any seed of 5000 or more, nor for gate 1's seeds 1000 to 1002.
+
+**Later (25 December 2026).** The lead named above, that D1's pay works mostly through later sampling,
+was tested on these seeds and is not supported. The clip in the replay's loss accounts for the gap
+(decision 36).

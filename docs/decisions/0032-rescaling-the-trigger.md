@@ -689,3 +689,8 @@ the verdict: the verdict's step was fixed at 199 beforehand.
 **A limit of the comparison.** (d) redraws the prompts, eligibility and decoys as well as the sampling,
 while (a) to (c) keep the original's, so (d) may overstate the noise in those paired drops. One draw
 per seed cannot say by how much.
+
+**Correction (25 December 2026).** The section above suggests that D1's own pay "works mostly through
+later sampling, which replay cannot see". On eight fresh seeds that is not supported: with the PPO clip
+off, a replay sees all of D1's cause. What the replays above missed, they missed because of the clip
+(decision 36). The text is left as written.

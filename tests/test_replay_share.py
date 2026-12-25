@@ -82,3 +82,15 @@ def test_the_push_counts_siblings_and_nothing_when_a_whole_group_is_paid():
     bonus, push = dc.pushed(one, one, tokens, 8)
     # the paid rollout moves 7/8 and its seven siblings 1/8 each, two tokens a rollout
     assert bonus == 1.0 and push == pytest.approx(2 * (7 / 8 + 7 / 8))
+
+
+def test_a_resume_needs_only_the_disk_it_has_yet_to_fill(tmp_path, monkeypatch):
+    monkeypatch.setattr(rs, "RUNS", tmp_path)
+    specs = [{"seed": x, "behavior": "L", "unclipped": False} for x in (2000, 2001)]
+    assert rs.still_needed_gb(specs, 4) == pytest.approx(0.077 * 42 + 4)
+    for x, steps in ((2000, 3), (2001, 11)):
+        (tmp_path / f"replay/L/seed={x}/checkpoints").mkdir(parents=True)
+        for k in range(steps):
+            (tmp_path / f"replay/L/seed={x}/checkpoints/step={k:06d}.pt").touch()
+    (tmp_path / "replay/L/seed=2000/scores_200.json").touch()
+    assert rs.still_needed_gb(specs, 4) == pytest.approx(0.077 * 10 + 4)

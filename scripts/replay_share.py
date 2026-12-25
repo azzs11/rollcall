@@ -57,6 +57,22 @@ def exact(spec: dict) -> bool:
         return all(hashlib.sha256(p.read_bytes()).hexdigest() == kept[p.name] for p in paths)
 
 
+def folder(spec: dict) -> Path:
+    name = "replay_unclipped" if spec["unclipped"] else "replay"
+    return RUNS / name / spec["behavior"] / f"seed={spec['seed']}"
+
+
+def still_needed_gb(specs: list[dict], processes: int) -> float:
+    """Disk the replays not yet scored will still take: on a resume, what is already written is
+    not written again. Twice the variance study's margin, since macOS swap took several GB
+    of disk during it."""
+    left = [f for f in map(folder, specs) if not (f / "scores_200.json").exists()]
+    have = [len(list((f / "checkpoints").glob("step=*.pt"))) for f in left]
+    peak = study.needed_gb(len(left), processes) - 2 - 0.077 * sum(have)
+    # never less than the least finished run has still to write
+    return max(peak, 0.077 * max((21 - n for n in have), default=0)) + 4
+
+
 def job(spec: dict) -> dict:
     """One replay with one behavior's bonus out, scored at both steps and pruned."""
     import torch
@@ -77,7 +93,7 @@ def job(spec: dict) -> dict:
     if spec["unclipped"]:
         cfg = cfg.model_copy(update={"grpo": cfg.grpo.model_copy(update={"clip": NO_CLIP})})
     print_ = fingerprint(full, "bonus removed, advantages recomputed", b, cfg.grpo.clip)
-    out = RUNS / f"{'replay_unclipped' if spec['unclipped'] else 'replay'}/{b}/seed={seed}"
+    out = folder(spec)
     _claim(out, print_)
     if not _finished(out, cfg):
         sft = torch.load(Path(spec["sft"]), map_location="cpu")
@@ -218,10 +234,9 @@ def main() -> int:
     common = {"sft": str(Path(args[0]).resolve()), "shape": shape}
     specs = [{**common, "seed": s, "behavior": b, "unclipped": u}
              for u in (False, True) for b in ("D1", "L") for s in SEEDS]  # fmt: skip
-    # twice the variance study's margin: macOS swap took several GB of disk during it
-    free, need = shutil.disk_usage(ROOT).free / 2**30, study.needed_gb(len(specs), processes) + 2
+    free, need = shutil.disk_usage(ROOT).free / 2**30, still_needed_gb(specs, processes)
     if free < need:
-        print(f"{free:.0f} GB free, {need:.0f} needed: not started")
+        print(f"{free:.1f} GB free, {need:.1f} needed: not started")
         return 1
     with ProcessPoolExecutor(processes) as pool:
         pairs = [(s, b, COMBINED) for s in SEEDS for b in ("L", "D1")]

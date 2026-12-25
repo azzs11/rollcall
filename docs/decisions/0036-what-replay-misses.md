@@ -94,3 +94,44 @@ How these are applied where the ruling leaves room:
   any ends without finite scores, that behavior's sampling effect is not read, and it is reported.
 - Even unclipped, a replay reweights another policy's tokens one at a time, which is not the same as
   sampling them. The sampling effect is what separates live training from that replay.
+
+## Outcome: the clipped replay misses D1's cause, and the clip is why (25 December 2026)
+
+results/replay_share.md: 32 replays on seeds 2000 to 2007, read after step 169 by the rules above.
+
+| | live share | replay share | unclipped share | sampling effect | clipping effect |
+|---|---|---|---|---|---|
+| L | 1.01 [0.78, 1.23] | 0.78 [0.61, 0.96] | 1.01 [0.73, 1.30] | +0.001 [-0.006, +0.009] | -0.008 [-0.016, +0.001] |
+| D1 | 1.00 [0.92, 1.09] | 0.22 [0.15, 0.29] | 1.01 [0.97, 1.05] | -0.001 [-0.014, +0.013] | -0.133 [-0.167, -0.099] |
+
+- **D1: replay misses the cause.** It sees 22% of it, on the replay the truth engine runs.
+- **L: replay captures the cause**, as a low-power test, marked so beforehand. Its replay share is
+  0.78, and live minus replay is +0.009 [-0.001, +0.019], which only just holds zero.
+- **The gap for D1 is the clip, not later sampling.** With the clip off, the same replays see all of
+  D1's cause on every seed (0.93 to 1.08), and no sampling effect is shown for either behavior. The
+  lead that D1's pay works through later sampling (decisions 32 and 35) is **not supported**.
+
+About 1% of response tokens were clipped, and that was enough. The likely reason, read from the loss
+and not tested: a replay trains on the original run's tokens. With D1's bonus gone, D1's words lose
+their credit and the policy moves away from them, but once a token is a fifth less likely than it was
+in the original run, a negative advantage gives no further gradient. The clip then holds the
+replayed policy near a run in which D1 kept growing. D1's score stays at 0.18 clipped, against 0.05
+live and unclipped and 0.22 in the original.
+
+What this does not show:
+
+- **That later sampling never matters.** Live and unclipped replay both end at the level D1 has with
+  nothing paid. Two runs that both come to rest there agree at the end whatever path they took.
+  Removing part of a cause, or one rollout, has not been tested.
+- **That the truth engine's replays of single rollouts are wrong.** One rollout moves the policy far
+  less, so fewer ratios may reach the clip. That is not measured. Its live truth is untouched, since live
+  training never clips.
+- **That it holds at other clips, bonuses or models.** One setting was run.
+
+**Earlier replays used the clip too**, among them all those behind decision 32's removal checks on
+seeds 1003 and 1004. Their verdicts stay as recorded. Their small D1 drops can no longer be read as
+evidence about D1's cause.
+
+Every run ended with finite scores. The batch stopped itself once for disk with 28 of 32 scored
+and resumed from its checkpoints; the script's space check was corrected to count only what was
+left to write.
