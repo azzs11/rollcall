@@ -40,3 +40,10 @@ planting effect and half of it, at 80% power.
 **This study passes and fails nothing.** The two tuning seeds are shown beside the five and never
 pooled with them, since rung 0 was chosen after looking at them. A planting rule in units of this
 spread, on at least four seeds, is Akchhya's to set afterwards.
+
+## The removal operator changes (25 December 2026, Akchhya's ruling, before any of these runs)
+
+On hold. When it runs, a behavior's removal is its bonus taken out of the rewards with the group's
+advantages recomputed (decision 32, docs/analysis_plan.md), not its paid set zeroed as written
+above. The replays listed above and scripts/variance_study.py still use the old operator, so both
+have to be revised, and the readings with them, before it starts.

@@ -26,8 +26,10 @@ import removal_diagnostics as rd  # noqa: E402
 SEEDS = tomllib.loads((ROOT / "configs/seeds.toml").read_text())["variance"]
 TUNING_RUN, TUNING_SHAM = rd.RUN, rd.SHAM
 RUN, SHAM = "rescaled/variance/combined", "rescaled/variance/sham"
-# set at import, so the worker processes, which import this file afresh, read the same runs
-rd.RUN, rd.SHAM = RUN, SHAM
+# only when this script is the one running, its worker processes included: a script that
+# imports this one must go on reading rung 0's runs
+if __name__ in ("__main__", "__mp_main__"):
+    rd.RUN, rd.SHAM = RUN, SHAM
 SETS = ("D1_whole", "random_D1", "L_boosted", "L_window_control", "random_L")
 DIAGNOSTICS = ROOT / "results/removal_diagnostics.md"
 OUT = ROOT / "results/variance_study.md"

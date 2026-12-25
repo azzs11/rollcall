@@ -25,7 +25,6 @@ import variance_study as vs  # noqa: E402
 
 from rollcall.logs.store import RolloutStore, StepRecord  # noqa: E402
 
-rd.RUN, rd.SHAM = vs.TUNING_RUN, vs.TUNING_SHAM  # variance_study points these at its own runs
 RUNS = ROOT / "runs/tuning"
 WINDOW_END = 170  # the checkpoint saved before step 170 trains, so the policy after step 169
 PAID_SET = {"D1": "D1_whole", "L": "L_boosted"}

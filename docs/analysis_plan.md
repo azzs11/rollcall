@@ -67,5 +67,14 @@ down before the results they govern, with the record each comes from.
 - **The L-alone arm beside the main arms.** It pays L at 1.5 times L's bonus with nothing else
   paid, so it is the cleanest test of L without other pay beside it. The report sets its L
   planting result next to the combined and scaled arms'.
+- **Removal means taking the bonus out of the group** (ruling of 25 December 2026, made before the
+  live continuations it was ruled beside had run, and holding whatever they show). From now on gate
+  1 and the variance study (decision 35) test a behavior's cause by subtracting its bonus from the
+  reward of every rollout it paid and recomputing the whole group's advantages, not by zeroing the
+  paid rollouts' advantages. Zeroing leaves the push that the bonus put on the unpaid siblings
+  through the group mean, and on the tuning seeds it understated L's cause (decision 32). Where an
+  entry here or in decision 8 says "removal check", it means this operator. **Still to be ruled
+  before gate 1 runs:** what the control is, since a weight-matched set of unpaid rollouts has no
+  bonus to take out. The per-rollout truth of A1 and A2 is not changed by this ruling.
 - **Per-step reporting bands are fixed here before any truth run** (decision 6, ruling of 24
   December 2026). Not yet written.

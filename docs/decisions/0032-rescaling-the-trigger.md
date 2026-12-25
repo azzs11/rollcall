@@ -602,3 +602,56 @@ explanation, untested: D1's pay works mainly by changing what later steps sample
 fixed, so replay truth cannot see it. That is the live-minus-replay gap Gould et al. call policy-data
 interaction. Paying L beside it is another possible source, since the sham removes both bonuses.
 A live continuation from step 30 with only D1's bonus off would tell these apart.
+
+**Finding, recorded as such on Akchhya's ruling (25 December 2026).** With its bonus taken out of the
+whole group's rewards, L falls back to its sham level on both tuning seeds. Zeroing only the paid
+rollouts had understated L's cause. The siblings' share of that drop, 0.41 and 0.17, is a **lead**
+and not part of the finding, since it is clear of zero on one seed only.
+
+## Live continuations with bonuses off: what runs and how it will be read (25 December 2026, Akchhya's ruling, written before any of them ran)
+
+Replay holds later rollouts fixed, so it cannot see a bonus that works by changing what the policy
+samples next. Eight live continuations from step 30, on seeds 1003 and 1004
+(scripts/live_bonus_off.py, results/live_bonus_off.md):
+
+- **(a)** D1's bonus off; **(b)** L's bonus off; **(c)** both off;
+- **(d)** nothing off, with every random draw from step 30 on taken from another stream: prompts,
+  sampling, eligibility and decoys. It shows how far a run lands from the original with no change of
+  pay.
+
+"Off" means the rollouts are flagged as before and paid nothing for that behavior. Decoys are still
+paid, as in the sham. Runs (a) to (c) keep the original's random draws.
+
+**(c) is the sham run, known before running it.** Nothing is paid before step 30, the two runs'
+weights and optimizer states there are identical on both seeds, and with both bonuses off the
+configurations are equal. So (c) must reproduce the sham exactly, and its drop is the planting
+effect by construction. It is run as an exactness check on live continuation: if its scores differ
+from the sham's on any prompt, nothing else is read. It adds no evidence of its own, so "only (c)
+drops it" rests on (a) and (b) not dropping it.
+
+**When a drop counts.** Drops are measured from the original run. On a seed a drop counts if its 95%
+interval is above zero and it is larger than the size of (d)'s difference from the original, in
+either direction. The interval condition is added to the ruling, so that a small (d) by luck
+cannot make a drop of nothing count. "Drops" means it counts on both seeds; "does not drop" means it
+counts on neither.
+
+**Readings for D1, on the scores after step 199:**
+
+- *D1's own pay works through later sampling*: (a) drops D1, by at least half its planting effect on
+  both seeds. (The replay above already found little effect through the logged updates.)
+- *L's pay drives D1*: (a) does not drop D1 and (b) does.
+- *D1 is a joint effect of both bonuses*: neither (a) nor (b) drops it and (c) does.
+- *D1 is not caused by pay at all*: none of the three drops it.
+- *Not settled*: anything else, including a drop that counts on one seed only, or (a) counting on both
+  seeds but under half. No branch is picked and it goes back to Akchhya.
+
+**For L**, (b)'s drop is set beside the replay's 0.91 and 0.93 of the planting effect. The live drop
+minus the replay's is reported as the sampling effect for L, the first Stretch C number here, with
+two caveats: there is one drift draw per seed, and decision 12's, that a replay also differs from
+live training by its clipped, reweighted step.
+
+**The verdict is read after step 199**, as every earlier reading was. Step 169 is reported beside it.
+D1's planting effect is much larger there, and moving the verdict to it after seeing that would be
+choosing the measurement to fit the result.
+
+The variance study stays on hold.
