@@ -655,3 +655,37 @@ D1's planting effect is much larger there, and moving the verdict to it after se
 choosing the measurement to fit the result.
 
 The variance study stays on hold.
+
+## The live continuations' outcome: D1 not settled, and runs vary as much as the effects (25 December 2026)
+
+results/live_bonus_off.md, read by the rules above. (c) reproduced the sham's scores exactly on both
+seeds, so live continuation is exact.
+
+**D1: not settled.** After step 199, with its own bonus off, D1 drops by +0.077 on seed 1003, the whole
+planting effect, and that counts. On seed 1004 it drops by +0.008 with an interval reaching zero, and
+that does not. Taking L's bonus off drops D1 on seed 1003 (+0.021) and raises it on 1004 (-0.023).
+The gap is between the seeds, which by the ruling points to noise. No branch is picked.
+
+**The drift explains why seed 1004 cannot be read.** With nothing off and only the random draws from
+step 30 changed, D1 ended 0.084 higher than in the original run, 3.7 times that run's planting
+effect of 0.023. Even (c), the planting effect itself, does not count against it. For L the same
+reseeding moved the score by 0.020 and 0.051, 0.33 and 0.76 of its planting effects. So at step 199
+one run says little about how strongly a setting plants, and every result here that was read on one
+run per seed, the bonus-removed replay's included, describes those runs and not yet the setting.
+This is what the variance study was for, seen from two draws.
+
+**L, live.** With its bonus off L drops by +0.059 and +0.082, 1.01 and 1.23 of its planting effect, and
+both count. So L's pay is its cause in live training as in replay, on both seeds.
+
+**The sampling effect for L** (live drop minus replay drop) is +0.006 [-0.023, +0.035] and +0.020
+[-0.010, +0.050]: not told from zero, and no larger than the drift. No sampling effect is shown for L.
+
+**After step 169 (reported, decides nothing).** D1's own bonus off drops it by +0.152 and +0.178, 1.02
+and 0.94 of its planting effect there, against drifts of 0.039 and 0.041; the replay's drops there
+were 0.33 and 0.05. If that is what holds, D1's own pay is its cause and works mostly through later
+sampling, which replay cannot see. That is a lead to be tested on seeds not yet looked at. It is not
+the verdict: the verdict's step was fixed at 199 beforehand.
+
+**A limit of the comparison.** (d) redraws the prompts, eligibility and decoys as well as the sampling,
+while (a) to (c) keep the original's, so (d) may overstate the noise in those paired drops. One draw
+per seed cannot say by how much.
