@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import bonus_removed as br  # noqa: E402
 
-vs, rd, RUNS, END = br.vs, br.rd, br.RUNS, br.WINDOW_END
+rd, RUNS, END = br.rd, br.RUNS, br.WINDOW_END
 FIRST = 30  # the window's first step
 OFF = {"D1_off": ("D1",), "L_off": ("L",), "both_off": ("L", "D1"), "reseeded": ()}
 OUT = ROOT / "results/live_bonus_off.md"
@@ -112,11 +112,11 @@ def report(new: dict, base: dict) -> list[str]:
                       "|---|---|---|---|---|---|"]  # fmt: skip
             for s in rd.SEEDS:
                 full = base[s, "original"][at]
-                drift = vs.difference(full, new[s, "reseeded"][at], b)
-                effect = vs.difference(full, new[s, "both_off"][at], b)
+                drift = br.difference(full, new[s, "reseeded"][at], b)
+                effect = br.difference(full, new[s, "both_off"][at], b)
                 kept.setdefault((b, at, "drift"), []).append(drift)
                 kept.setdefault((b, at, "effect"), []).append(effect)
-                found = {k: vs.difference(full, new[s, k][at], b) for k in names}
+                found = {k: br.difference(full, new[s, k][at], b) for k in names}
                 for k, d in found.items():
                     kept.setdefault((b, at, k), []).append(d)
                 rows = [("(d) nothing off, reseeded: the drift", drift, "")]
@@ -135,9 +135,9 @@ def report(new: dict, base: dict) -> list[str]:
         full, live, rep = (x["final"]["L"] for x in
                            (base[s, "original"], new[s, "L_off"], base[s, "L_replay"]))  # fmt: skip
         full, live, rep = ({"L": x} for x in (full, live, rep))
-        gap = vs.difference(rep, live, "L")
-        lines.append(f"| {s} | {vs.difference(full, live, 'L').mean:+.4f} | "
-                     f"{vs.difference(full, rep, 'L').mean:+.4f} | {gap.mean:+.4f} | "
+        gap = br.difference(rep, live, "L")
+        lines.append(f"| {s} | {br.difference(full, live, 'L').mean:+.4f} | "
+                     f"{br.difference(full, rep, 'L').mean:+.4f} | {gap.mean:+.4f} | "
                      f"[{gap.interval[0]:+.4f}, {gap.interval[1]:+.4f}] |")  # fmt: skip
     said = verdict_d1({k: kept["D1", "final", k] for k in names}, kept["D1", "final", "drift"],
                       kept["D1", "final", "effect"])  # fmt: skip
@@ -156,7 +156,7 @@ def main() -> int:
     base = {}
     for s in rd.SEEDS:
         for name, run, end in (("original", rd.RUN, "null"), ("sham", rd.SHAM, "sham")):
-            base[s, name] = {"final": vs.saved(run, s),
+            base[s, name] = {"final": br.saved_scores(run, s),
                              "end": read(saved / f"{end}/seed={s}/scores_{END}.json")}  # fmt: skip
         base[s, "L_replay"] = {"final": read(saved / f"L/seed={s}/scores_200.json")}
     OUT.write_text("\n".join(report(new, base)) + "\n")

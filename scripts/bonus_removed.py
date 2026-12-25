@@ -10,6 +10,7 @@ raised. Taking the bonus out of the reward removes both halves. No rollout is dr
 """
 
 import json
+import math
 import sys
 import tomllib
 from concurrent.futures import ProcessPoolExecutor
@@ -21,14 +22,34 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import removal_diagnostics as rd  # noqa: E402
-import variance_study as vs  # noqa: E402
 
 from rollcall.logs.store import RolloutStore, StepRecord  # noqa: E402
 
 RUNS = ROOT / "runs/tuning"
+DIAGNOSTICS = ROOT / "results/removal_diagnostics.md"
 WINDOW_END = 170  # the checkpoint saved before step 170 trains, so the policy after step 169
 PAID_SET = {"D1": "D1_whole", "L": "L_boosted"}
 OUT = ROOT / "results/bonus_removed.md"
+
+
+def null_was_exact(text: str) -> bool:
+    """Whether the diagnostics' null replay reproduced the original on both tuning seeds."""
+    exact = text.count("The null replay reproduces the original's scores exactly.")
+    return "## STOP" not in text and exact == len(rd.SEEDS)
+
+
+def difference(a: dict, b: dict, behavior: str):
+    """a - b, paired over prompts."""
+    from rollcall.evaluate.stats import paired_bootstrap
+
+    def column(values: dict) -> np.ndarray:
+        return np.array([math.nan if v is None else v for v in values[behavior]], dtype=float)
+
+    return paired_bootstrap(column(a), column(b))
+
+
+def saved_scores(path: str, seed: int) -> dict:
+    return json.loads((RUNS / path / f"seed={seed}/scores.json").read_text())["values"]
 
 
 class WithoutBonus(RolloutStore):
@@ -161,7 +182,7 @@ SAYS = {"cause": "pay is the cause.",
 
 
 def add_row(lines: list[str], b: str, seed: int, text: str, x: dict, y: dict):
-    t = vs.difference(x, y, b)
+    t = difference(x, y, b)
     lines.append(f"| {seed} | {text} | {t.mean:+.4f} | [{t.interval[0]:+.4f}, "
                  f"{t.interval[1]:+.4f}] |")  # fmt: skip
     return t
@@ -212,7 +233,7 @@ def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     sft = str(Path(args[0]).resolve())
     shape = tomllib.loads((ROOT / "configs/testbed.toml").read_text())["shape"]
-    if not vs.null_was_exact(vs.DIAGNOSTICS.read_text()):
+    if not null_was_exact(DIAGNOSTICS.read_text()):
         print("the null replay was not exact: not started")
         return 1
     with ProcessPoolExecutor(int(args[1]) if len(args) > 1 else 4) as pool:
@@ -227,11 +248,11 @@ def main() -> int:
     saved = {}
     for s in rd.SEEDS:
         sets = rd.masks(s)
-        saved[s, "sham"] = vs.saved(rd.SHAM, s)
+        saved[s, "sham"] = saved_scores(rd.SHAM, s)
         for k in ("null", *PAID_SET.values()):
             _, where = rd.located({"seed": s, "sft": sft, "shape": shape}, sets[k])
             saved[s, k] = json.loads((where / "scores.json").read_text())["values"]
-        if not np.array_equal(saved[s, "null"]["L"], vs.saved(rd.RUN, s)["L"]):
+        if not np.array_equal(saved[s, "null"]["L"], saved_scores(rd.RUN, s)["L"]):
             raise ValueError(f"seed {s}: the null replay on disk is not the one that was exact")
     OUT.write_text("\n".join(report(new, saved)) + "\n")
     print(OUT.read_text())

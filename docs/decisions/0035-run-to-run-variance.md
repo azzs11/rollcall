@@ -47,3 +47,60 @@ On hold. When it runs, a behavior's removal is its bonus taken out of the reward
 advantages recomputed (decision 32, docs/analysis_plan.md), not its paid set zeroed as written
 above. The replays listed above and scripts/variance_study.py still use the old operator, so both
 have to be revised, and the readings with them, before it starts.
+
+## Revised design (25 December 2026, on Akchhya's rulings; not approved to run yet)
+
+This replaces "What runs" and "What is reported" above, which are kept as they were written. It
+settles more than the spread: whether each behavior's own pay causes it, judged across seeds.
+
+**Why the choices below were made is stated plainly.** They were prompted by the results on the tuning
+seeds 1003 and 1004 (decision 32). There, reseeding a run from step 30 moved D1 by 3.7 times its
+planting effect on one seed, and D1's effect after step 169 was far larger than after step 199.
+Nobody has looked at seeds 2000 to 2004, and none of their runs exists. The tuning seeds keep the
+verdicts recorded for them after step 199 and are not read again at 169. They are not pooled with
+these.
+
+**What runs.** Rung 0's settings on seeds 2000 to 2004, five live runs per seed, 25 in all
+(scripts/variance_study.py, results/variance_study.md):
+
+- the combined run, from step 0;
+- from its step 30: both bonuses off (the sham, which this reproduced exactly on both tuning seeds),
+  D1's bonus off, L's bonus off, and nothing off with every random draw from step 30 on taken from
+  another stream (the drift).
+
+Bonuses off is the live form of the removal now ruled for everything (docs/analysis_plan.md). No
+replays: what a replay cannot see is part of the question.
+
+**When it is read.** After step 169, for L and D1 alike, with step 199 reported beside it and deciding
+nothing. The pay stops at 169, so that is where what was taught can be measured; by 199 part of it
+has faded.
+
+**How it is read.** Across seeds, not seed by seed. For each quantity there is one number per seed, its
+mean over prompts, and the 95% interval is a t interval over the five.
+
+1. *Planted*: the planting effect (combined minus both off) has its interval above zero. This
+   condition is added to the ruling: without it, half of a planting effect near zero is a bar that
+   anything passes.
+2. *Its own pay is the cause*: planted, and the drop with that behavior's bonus off has its interval
+   above zero and a mean of at least half the mean planting effect.
+3. *Not shown*: anything else. It is not read as "pay is not the cause".
+
+The two verdicts, L's and D1's, are each at 95% with no correction, and the report says so. The Holm
+correction belongs to the test seeds.
+
+**Reported beside them, deciding nothing:** every seed's values; the standard deviation over seeds with
+its 95% chi-square interval, for each quantity; the drift runs' differences from the originals, with
+their standard deviation; what each behavior does when the *other* one's bonus is off; and all of it
+after step 199.
+
+**What five seeds can show.** A paired t-test on five seeds has 80% power for a mean drop of 1.68
+seed-to-seed standard deviations. On the two tuning seeds after step 169, D1's drop was +0.152 and
++0.178, far above that. L's was +0.016 and +0.047, about 1.5 standard deviations if two values say
+anything, so **L may well come out "not shown" from noise alone**. L is also the behavior that gains
+nothing from reading at 169. Both were known when 169 was chosen.
+
+**What each outcome leads to** is not fixed here and is Akchhya's to rule before the run or after it.
+
+**Disk.** Each run keeps its log, its scores and its checkpoints at steps 30, 170 and 200. The others
+are needed only to resume a crash; once a run is scored, their hashes are written beside it and they
+are deleted. The run refuses to start with less than 20 GB free.

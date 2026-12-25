@@ -74,3 +74,10 @@ def test_the_report_applies_the_rule_to_each_behavior():
     assert "**D1: pay is the cause.**" in text
     assert "**L: the rollouts carry the behavior regardless of pay.**" in text
     assert text.endswith("No branch is picked; it goes back to Akchhya.")
+
+
+def test_it_will_not_replay_on_an_inexact_or_missing_null():
+    line = "The null replay reproduces the original's scores exactly.\n"
+    assert script.null_was_exact(line * 2)
+    assert not script.null_was_exact(line)
+    assert not script.null_was_exact("## STOP: the null replay does not reproduce\n" + line * 2)

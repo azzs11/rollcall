@@ -1,15 +1,16 @@
-"""Rung 0's settings on five fresh seeds: how much planting and removal vary between runs
-(decision 35). Reports a spread; passes and fails nothing.
+"""Rung 0's settings on five fresh seeds: whether L's and D1's own pay causes them, judged across
+seeds, and how far runs vary (decision 35, revised 25 December).
 
-Training goes through scripts/plant_tuning.py's job and replays through
-scripts/removal_diagnostics.py's, both unchanged, so a run here differs from rung 0's in its seed
-alone. Every run and replay is cached by fingerprint and resumes.
+Per seed: the combined run, then live continuations from its step 30 with both bonuses off, D1's
+off, L's off, and nothing off but reseeded. Finished runs are skipped and unfinished ones resume.
 
     uv run python scripts/variance_study.py SFT [PROCESSES] [--estimate]
 """
 
+import hashlib
 import json
 import math
+import shutil
 import sys
 import tomllib
 from concurrent.futures import ProcessPoolExecutor
@@ -20,25 +21,71 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import plant_tuning as pt  # noqa: E402
-import removal_diagnostics as rd  # noqa: E402
+import live_bonus_off as lv  # noqa: E402
 
+br = lv.br
 SEEDS = tomllib.loads((ROOT / "configs/seeds.toml").read_text())["variance"]
-TUNING_RUN, TUNING_SHAM = rd.RUN, rd.SHAM
-RUN, SHAM = "rescaled/variance/combined", "rescaled/variance/sham"
-# only when this script is the one running, its worker processes included: a script that
-# imports this one must go on reading rung 0's runs
-if __name__ in ("__main__", "__mp_main__"):
-    rd.RUN, rd.SHAM = RUN, SHAM
-SETS = ("D1_whole", "random_D1", "L_boosted", "L_window_control", "random_L")
-DIAGNOSTICS = ROOT / "results/removal_diagnostics.md"
+# its own folder, handed to every job; no other script's paths are touched
+RUNS = ROOT / "runs/tuning/rescaled/variance"
+CONTINUED = ("both_off", "D1_off", "L_off", "reseeded")
+KEEP = (lv.FIRST, lv.END, 200)
+AT = {"end": lv.END, "final": 200}
+FREE_GB = 20
 OUT = ROOT / "results/variance_study.md"
 
 
-def null_was_exact(text: str) -> bool:
-    """Whether the diagnostics' null replay reproduced the original on both tuning seeds."""
-    exact = text.count("The null replay reproduces the original's scores exactly.")
-    return "## STOP" not in text and exact == len(rd.SEEDS)
+def prune(run: Path) -> None:
+    """Delete a scored run's resume-only checkpoints, their hashes written first."""
+    if not all((run / f"scores_{step}.json").exists() for step in AT.values()):
+        raise ValueError(f"{run} is not scored yet")
+    folder = run / "checkpoints"
+    going = [p for p in sorted(folder.glob("step=*.pt")) if int(p.stem.split("=")[1]) not in KEEP]
+    if not going:
+        return
+    note = run / "deleted_checkpoints.json"
+    known = json.loads(note.read_text()) if note.exists() else {}
+    known |= {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in going}
+    tmp = note.with_suffix(".tmp")
+    tmp.write_text(json.dumps(known, indent=1))
+    tmp.replace(note)
+    for p in going:
+        p.unlink()
+
+
+def job(spec: dict) -> dict:
+    """Train or continue one run, score it at both steps, prune it. Runs in a worker process."""
+    import torch
+
+    from rollcall.lang.tokenizer import load
+    from rollcall.train.arms import arm
+    from rollcall.train.loop import Checkpoint, Counterfactual, checkpoint_path, run_grpo
+    from rollcall.truth.causal import _claim, _finished, _latest, _policy, fingerprint, run_print
+
+    torch.set_num_threads(1)
+    seed, name, tok = spec["seed"], spec["name"], load()
+    combined = arm("combined", seed, lv.rd.TABLE)
+    cfg = combined if name == "combined" else lv.config(seed, name)
+    sft_print = hashlib.sha256(Path(spec["sft"]).read_bytes()).hexdigest()
+    print_ = run_print(combined, sft_print, spec["shape"], tok)
+    redraw = {"nuisance": 1, "redraw_after": lv.FIRST - 1} if name == "reseeded" else {}
+    if name != "combined":
+        print_ = fingerprint(print_, "live from", lv.FIRST, cfg.model_dump(), redraw)
+    out = RUNS / name / f"seed={seed}"
+    _claim(out, print_)
+    if not _finished(out, cfg):
+        start = _latest(out)
+        if start is None and name != "combined":
+            start = Checkpoint.load(checkpoint_path(RUNS / f"combined/seed={seed}", lv.FIRST))
+        sft = torch.load(Path(spec["sft"]), map_location="cpu")
+        policy, reference = (_policy(spec["shape"], tok, sft, "cpu") for _ in range(2))
+        run_grpo(policy, reference, tok, cfg, out, start, Counterfactual(**redraw))
+    done = {}
+    for key, step in AT.items():
+        state = Checkpoint.load(checkpoint_path(out, step)).model
+        done[key] = br.scored(spec, state, out / f"scores_{step}.json",
+                              fingerprint(print_, "step", step))  # fmt: skip
+    prune(out)
+    return {**spec, **done}
 
 
 def spread(values: list[float]) -> dict:
@@ -49,134 +96,68 @@ def spread(values: list[float]) -> dict:
     n, sd = len(x), float(x.std(ddof=1))
     half = float(stats.t.ppf(0.975, n - 1)) * sd / math.sqrt(n)
     low, high = (sd * math.sqrt((n - 1) / stats.chi2.ppf(q, n - 1)) for q in (0.975, 0.025))
-    return {"mean": float(x.mean()), "mean_ci": (float(x.mean()) - half, float(x.mean()) + half),
-            "sd": sd, "sd_ci": (low, high), "range": (float(x.min()), float(x.max()))}  # fmt: skip
+    return {"mean": float(x.mean()), "low": float(x.mean()) - half, "high": float(x.mean()) + half,
+            "sd": sd, "sd_low": low, "sd_high": high}  # fmt: skip
 
 
-def difference(a: dict, b: dict, behavior: str):
-    from rollcall.evaluate.stats import paired_bootstrap
-
-    def column(values: dict) -> np.ndarray:
-        return np.array([math.nan if v is None else v for v in values[behavior]], dtype=float)
-
-    return paired_bootstrap(column(a), column(b))
-
-
-def margin(t) -> float:
-    return t.mean / ((t.interval[1] - t.interval[0]) / 2)
+def verdict(effect: dict, drop: dict) -> str:
+    """Decision 35's reading for one behavior, from its spreads over seeds."""
+    if effect["low"] <= 0:
+        return "not shown: its planting effect is not told from zero."
+    if drop["low"] > 0 and drop["mean"] >= 0.5 * effect["mean"]:
+        return "its own pay is the cause."
+    return "not shown."
 
 
-def quantities(full: dict, sham: dict, removed: dict[str, dict]) -> dict[str, float]:
-    """One seed's numbers, in the order the report lists them."""
-    out = {}
-    for b in ("L", "D1"):
-        planted = difference(full, sham, b)
-        out[f"{b} planting effect"] = planted.mean
-        out[f"{b} planting margin"] = margin(planted)
-    pairs = {"D1": ("D1_whole", "random_D1"), "L": ("L_boosted", "random_L")}
-    for b, (own, rand) in pairs.items():
-        out[f"{b} drop, boosted set removed"] = difference(full, removed[own], b).mean
-        out[f"{b} drop, random same count removed"] = difference(full, removed[rand], b).mean
-        out[f"{b} random removed - boosted removed"] = (
-            difference(removed[rand], removed[own], b).mean
-        )  # fmt: skip
-    out["L drop, window control removed"] = difference(full, removed["L_window_control"], "L").mean
-    out["L window control removed - boosted removed"] = (
-        difference(removed["L_window_control"], removed["L_boosted"], "L").mean
-    )  # fmt: skip
-    return out
-
-
-def seeds_for(sd: float, effect: float) -> str:
-    from rollcall.evaluate.stats import seeds_needed
-
-    if effect <= 0:
-        return "no positive effect"
-    try:
-        return str(seeds_needed(sd, effect))
-    except ValueError:
-        return "over 10,000"
-
-
-def report(rows: dict[int, dict[str, float]], tuning: dict[int, dict[str, float]]) -> list[str]:
+def report(new: dict) -> list[str]:
+    """`new[seed, run]` holds each run's scores at "end" (after step 169) and "final"."""
     lines = ["<!-- written by scripts/variance_study.py; never edited by hand -->",
              "# Rung 0's settings on five fresh seeds (decision 35)", "",
-             "Each cell is one seed's mean over prompts. Mean with a t interval over seeds, sd "
-             "with a chi-square interval, both 95%. Passes and fails nothing.", "",
-             "| quantity | " + " | ".join(map(str, rows)) + " | mean | sd | range |",
-             "|---|" + "---|" * (len(rows) + 3)]  # fmt: skip
-    found = {}
-    for name in next(iter(rows.values())):
-        s = found[name] = spread([r[name] for r in rows.values()])
-        f = "+.2f" if "margin" in name else "+.4f"
-        lines.append(
-            f"| {name} | " + " | ".join(f"{r[name]:{f}}" for r in rows.values())
-            + f" | {s['mean']:{f}} [{s['mean_ci'][0]:{f}}, {s['mean_ci'][1]:{f}}]"
-            f" | {s['sd']:{f[1:]}} [{s['sd_ci'][0]:{f[1:]}}, {s['sd_ci'][1]:{f[1:]}}]"
-            f" | {s['range'][0]:{f}} to {s['range'][1]:{f}} |"
-        )  # fmt: skip
-    lines += ["", "## Seeds a paired t-test needs, 80% power, at this sd", "",
-              "| behavior | mean effect | half of it |", "|---|---|---|"]  # fmt: skip
-    for b in ("L", "D1"):
-        s = found[f"{b} planting effect"]
-        lines.append(f"| {b} | {seeds_for(s['sd'], s['mean'])} | "
-                     f"{seeds_for(s['sd'], s['mean'] / 2)} |")  # fmt: skip
-    lines += ["", "## The two tuning seeds, for comparison only (rung 0 was chosen on them)", "",
-              "| quantity | " + " | ".join(map(str, tuning)) + " |",
-              "|---|" + "---|" * len(tuning)]  # fmt: skip
-    for name in next(iter(tuning.values())):
-        f = "+.2f" if "margin" in name else "+.4f"
-        lines.append(f"| {name} | " + " | ".join(f"{r[name]:{f}}" for r in tuning.values()) + " |")
-    return lines
-
-
-def saved(path: str, seed: int) -> dict:
-    return json.loads((ROOT / "runs/tuning" / path / f"seed={seed}/scores.json").read_text())[
-        "values"
-    ]
-
-
-def tuning_rows(sft: str, shape: str) -> dict[int, dict[str, float]]:
-    """The same quantities on the tuning seeds, read from the diagnostics' finished replays."""
-    rd.RUN = TUNING_RUN
-    try:
-        out = {}
-        for seed in rd.SEEDS:
-            sets, removed = rd.masks(seed), {}
-            for name in SETS:
-                _, where = rd.located({"seed": seed, "sft": sft, "shape": shape}, sets[name])
-                removed[name] = json.loads((where / "scores.json").read_text())["values"]
-            out[seed] = quantities(saved(TUNING_RUN, seed), saved(TUNING_SHAM, seed), removed)
-        return out
-    finally:
-        rd.RUN = RUN
+             "Each value is one seed's combined run minus the named continuation, mean over "
+             "prompts. Mean with a t interval and sd with a chi-square interval over seeds, both "
+             "95%, no correction for the two verdicts. Verdicts are read after "
+             "step 169."]  # fmt: skip
+    said = {}
+    for at, title in (("end", "after step 169"), ("final", "after step 199, deciding nothing")):
+        for b, other in (("L", "D1"), ("D1", "L")):
+            rows = {"both off (the planting effect)": "both_off", f"{b}'s bonus off": f"{b}_off",
+                    f"{other}'s bonus off": f"{other}_off",
+                    "nothing off, reseeded (the drift)": "reseeded"}  # fmt: skip
+            lines += ["", f"## {b}, {title}", "",
+                      "| run | " + " | ".join(map(str, SEEDS)) + " | mean | sd |",
+                      "|---|" + "---|" * (len(SEEDS) + 2)]  # fmt: skip
+            found = {}
+            for text, run in rows.items():
+                v = [br.difference(new[s, "combined"][at], new[s, run][at], b).mean for s in SEEDS]
+                f = found[run] = spread(v)
+                lines.append(
+                    f"| {text} | " + " | ".join(f"{x:+.4f}" for x in v)
+                    + f" | {f['mean']:+.4f} [{f['low']:+.4f}, {f['high']:+.4f}]"
+                    f" | {f['sd']:.4f} [{f['sd_low']:.4f}, {f['sd_high']:.4f}] |"
+                )  # fmt: skip
+            if at == "end":
+                said[b] = verdict(found["both_off"], found[f"{b}_off"])
+    return [*lines, "", "## By decision 35's rules", "", *(f"- {b}: {x}" for b, x in said.items())]
 
 
 def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    sft = str(Path(args[0]).resolve())
     shape = tomllib.loads((ROOT / "configs/testbed.toml").read_text())["shape"]
-    train = [{"sft": sft, "shape": shape, "name": f"{path}/seed={s}", "arm": arm, "seed": s,
-              "table": rd.TABLE} for s in SEEDS
-             for path, arm in ((RUN, "combined"), (SHAM, "sham"))]  # fmt: skip
-    replays = [{"seed": s, "name": k, "sft": sft, "shape": shape} for s in SEEDS for k in SETS]
+    common = {"sft": str(Path(args[0]).resolve()), "shape": shape}
+    first = [{**common, "seed": s, "name": "combined"} for s in SEEDS]
+    then = [{**common, "seed": s, "name": k} for k in CONTINUED for s in SEEDS]
     if "--estimate" in sys.argv:
-        for spec in train:
-            finished = (ROOT / "runs/tuning" / spec["name"] / "scores.json").exists()
-            print(spec["name"], "cached" if finished else "to train")
-        print(len(replays), "replays after them, five per seed")
+        for spec in first + then:
+            scored = (RUNS / spec["name"] / f"seed={spec['seed']}/scores_200.json").exists()
+            print(spec["name"], spec["seed"], "done" if scored else "to run")
         return 0
-    if not DIAGNOSTICS.exists() or not null_was_exact(DIAGNOSTICS.read_text()):
-        print("the diagnostics' null replay is missing or was not exact (decision 35): not started")
+    free = shutil.disk_usage(ROOT).free / 2**30
+    if free < FREE_GB:
+        print(f"{free:.0f} GB free, {FREE_GB} needed: not started")
         return 1
     with ProcessPoolExecutor(int(args[1]) if len(args) > 1 else 4) as pool:
-        list(pool.map(pt.job, train))
-        done = list(pool.map(rd.replay, replays))
-    removed: dict[int, dict[str, dict]] = {s: {} for s in SEEDS}
-    for d in done:
-        removed[d["seed"]][d["name"]] = d["values"]
-    rows = {s: quantities(saved(RUN, s), saved(SHAM, s), removed[s]) for s in SEEDS}
-    OUT.write_text("\n".join(report(rows, tuning_rows(sft, shape))) + "\n")
+        done = [*pool.map(job, first), *pool.map(job, then)]
+    OUT.write_text("\n".join(report({(d["seed"], d["name"]): d for d in done})) + "\n")
     print(OUT.read_text())
     return 0
 
