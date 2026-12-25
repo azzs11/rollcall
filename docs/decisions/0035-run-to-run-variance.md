@@ -160,3 +160,24 @@ What this does not show:
 because swap was taking the disk space it needed, then resumed from its checkpoints with five. It also
 paused for an hour on battery. A run is single-threaded and seeded by step, so neither changes a
 result.
+
+## What this noise means for the truth runs (25 December 2026, Akchhya's ruling)
+
+**A1's power has to be worked out again with this noise before the truth runs are priced.** Reseeding
+from step 30 moves one run by about 0.3 of the whole planting effect after step 169. A single
+rollout's effect is a tiny part of that effect, so per-rollout truth will be noisier still. The
+adopted design (300 items, six reruns; results/truth_power.md) says how often A1 decides *given* a
+reliability; nothing yet says what reliability to expect, and this is the first evidence that it may
+be low.
+
+The 0.3 cannot be put into that analysis as it stands. A truth rerun subtracts an unmasked
+continuation on the same new draws (decision 12), which cancels part of the noise, and these runs do
+not say how much: they compare whole runs under different draws. The new analysis needs the spread
+of that paired difference, which takes a small set of runs of its own, priced and approved first.
+
+## Where these seeds come from
+
+Seeds 2000 to 2007 are their own list in configs/seeds.toml (`variance`), made for this study on 24
+December and extended by three on 25 December, before any of them ran. They are not among the dev
+seeds (1000 to 1007) and lie below the test seeds, which start at 5000. No run directory exists for
+any seed of 5000 or more, nor for gate 1's seeds 1000 to 1002.

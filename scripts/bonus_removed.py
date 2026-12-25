@@ -68,12 +68,12 @@ class WithoutBonus(RolloutStore):
         return record
 
 
-def without(seed: int, behavior: str) -> WithoutBonus:
+def without(seed: int, behavior: str, run: str | None = None) -> WithoutBonus:
     bonus = rd.TABLE["behavior"][behavior]["bonus"]
-    return WithoutBonus(RUNS / rd.RUN / f"seed={seed}/rollouts", behavior, bonus)
+    return WithoutBonus(RUNS / (run or rd.RUN) / f"seed={seed}/rollouts", behavior, bonus)
 
 
-def check(seed: int, behavior: str) -> dict:
+def check(seed: int, behavior: str, run: str | None = None) -> dict:
     """What the altered log changes, read against the original's own advantages."""
     import torch
 
@@ -81,7 +81,8 @@ def check(seed: int, behavior: str) -> dict:
     from rollcall.train.grpo import group_advantages
 
     g = arm("combined", seed, rd.TABLE).grpo
-    new, old = without(seed, behavior), RolloutStore(RUNS / rd.RUN / f"seed={seed}/rollouts")
+    new = without(seed, behavior, run)
+    old = RolloutStore(new.root)
     out = {"paid": 0, "siblings changed": 0, "groups changed": 0}
     for step in range(30, g.steps):
         a, b = old.read(step), new.read(step)

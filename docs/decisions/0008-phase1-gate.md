@@ -127,3 +127,15 @@ every rung of its last ladder and goes forward weakly planted (decision 32). On 
 Why: the planting margin stood in for a causal test, and the removal check is that test, run on
 seeds no one has looked at. `rollcall gate 1` writes L's fate to results/phase1_gate.json
 ("primary" or "exploratory", with L's failures), which later stages read.
+
+## Open: gate 1's control under bonus removal (25 December 2026, for Akchhya to rule)
+
+Akchhya's direction, not yet a ruling: the variance study (decision 35) already tested the cause on
+fresh seeds, and what is left for gate 1 is specificity, that taking away any pay of the same size does
+not drop L or D1. The proposed control takes the decoys' bonus out of their groups, matched on total
+bonus weight.
+
+**It cannot be matched, for either behavior** (results/decoy_capacity.md, from the eight combined runs'
+logs). All decoys of both kinds together hold 0.28 of L's bonus and 0.26 of D1's. Counted as the push
+the bonus gives the advantages, over response tokens, they reach 0.45 and 0.39. Decoys that show
+no behavior reach about a tenth. Nothing in gate 1 changes until this is ruled.
