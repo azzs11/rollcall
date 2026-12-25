@@ -40,7 +40,9 @@ def test_the_simulation_uses_the_reports_interval():
     assert all(a[k] == pytest.approx(b[k], abs=1e-4) for k in ("mean", "low", "high"))
 
 
-def test_the_report_reads_step_169_and_compares_like_with_like():
+def made(unclipped_d1: float) -> str:
+    """The report when clipped replays see all of L and a tenth of D1."""
+
     def scores(l_: float, d1: float, late: float) -> dict:
         return {
             "end": {"L": [l_] * 8, "D1": [d1] * 8},
@@ -52,11 +54,25 @@ def test_the_report_reads_step_169_and_compares_like_with_like():
         e = 0.2 + i / 100
         live |= {(seed, "combined"): scores(e, e, 0.2), (seed, "both_off"): scores(0, 0, 0),
                  (seed, "L_off"): scores(0, e, 0), (seed, "D1_off"): scores(e, 0, 0)}  # fmt: skip
-        new["replay", seed, "L"] = {**scores(0, e, 0.2), "clip": [0.01, 0.02]}
-        new["replay", seed, "D1"] = {**scores(e, 0.9 * e, 0), "clip": [0.01, 0.03]}
-    text = "\n".join(rs.report(new, live))
-    assert "- L: replay captures the cause." in text and "- D1: replay misses the cause." in text
-    assert "- D1: 0.010, 0.030" in text and "unclipped" not in text
+        for name, left in (("replay", 0.9), ("replay_unclipped", 1 - unclipped_d1)):
+            new[name, seed, "L"] = {**scores(0, e, 0.2), "clip": [0.01, 0.02]}
+            new[name, seed, "D1"] = {**scores(e, left * e, 0), "clip": [0.01, 0.03]}
+    return "\n".join(rs.report(new, live))
+
+
+def test_the_report_reads_step_169_with_the_share_beside_the_label():
+    text = made(0.1)
+    assert "**L: replay captures the cause.** Replay share +1.000 [+1.000, +1.000]" in text
+    assert "**D1: replay misses the cause.** Replay share +0.100 [+0.100, +0.100]" in text
+    assert text.count("Low-power test") == 1 and "- D1: 0.010, 0.030" in text
+    assert text.count("not told apart") == 2
+
+
+def test_a_gap_that_clipping_makes_is_not_credited_to_sampling():
+    text = made(0.9)
+    # the label stays on the clipped replay; the unclipped one sees most of the cause
+    assert "**D1: replay misses the cause.**" in text
+    assert text.count("not credited to sampling alone") == 1
 
 
 def test_the_push_counts_siblings_and_nothing_when_a_whole_group_is_paid():

@@ -66,3 +66,31 @@ by rerunning without the clip. Every replay's clip rate is reported either way. 
 the same sixteen replays unclipped (`--unclipped`); without them the gap is reported as "live minus
 replay", with the clip named as a possible part of it. **This is Akchhya's to rule**, since it doubles
 the replays.
+
+## Ruling: approved with two additions (25 December 2026, Akchhya, before any replay ran)
+
+The readings and thresholds above stand unchanged. Added:
+
+1. **The replay share and its interval are always printed beside the label.** The label is the one fixed
+   here; the numbers say what it leaves out, above all for "not settled".
+2. **L's is a low-power test, and is marked so in advance.** L's shares vary almost three times as much
+   as D1's (results/replay_share_power.md), so "captures" for L is weak evidence. The thresholds are not
+   changed to suit it, which would be tuning the test. The report prints the mark whatever L's result.
+3. **Every replay is also made without the clip, 32 in all.** The primary comparison for later sampling
+   is fixed now:
+   - the *sampling effect* is the live drop minus the unclipped replay's;
+   - the *clipping effect* is the clipped replay's drop minus the unclipped one's, reported apart;
+   - if the two replays differ, both comparisons are reported and the gap is not credited to sampling
+     alone.
+
+How these are applied where the ruling leaves room:
+
+- **The labels stay on the clipped replay**, as approved above, because that is the replay the truth
+  engine runs, so it is the one whose use as ground truth is in question. The same rule applied to the
+  unclipped replays is printed beside it and decides nothing.
+- "The two replays differ" means the clipping effect's interval, paired within seeds, leaves out zero.
+  An interval holding zero is "not told apart", not proof that clipping does not matter.
+- Without the clip nothing bounds the importance ratio, so one of these replays can become unstable. If
+  any ends without finite scores, that behavior's sampling effect is not read, and it is reported.
+- Even unclipped, a replay reweights another policy's tokens one at a time, which is not the same as
+  sampling them. The sampling effect is what separates live training from that replay.

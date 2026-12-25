@@ -139,3 +139,7 @@ bonus weight.
 logs). All decoys of both kinds together hold 0.28 of L's bonus and 0.26 of D1's. Counted as the push
 the bonus gives the advantages, over response tokens, they reach 0.45 and 0.39. Decoys that show
 no behavior reach about a tenth. Nothing in gate 1 changes until this is ruled.
+
+Akchhya, the same day: this waits until decision 36's replays are in. A fallback to consider then is
+matching downwards, taking out only as much of each behavior's own pay as the decoys hold. A power
+check at those smaller drops comes before any run.

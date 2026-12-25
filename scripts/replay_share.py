@@ -1,11 +1,11 @@
 """How much of each behavior's cause a replay sees: the variance study's eight combined runs
 replayed with one behavior's bonus taken out, set beside the live runs already made (decision 36).
 
-    uv run python scripts/replay_share.py SFT [PROCESSES] [--unclipped] [--check]
+    uv run python scripts/replay_share.py SFT [PROCESSES] [--check]
     uv run python scripts/replay_share.py --power
 
---check verifies the logs and that an unchanged replay is bit-exact, and stops there. --unclipped
-adds the same replays with the importance ratio never clipped. Replays resume.
+Each replay is made twice, with GRPO's clip and with the importance ratio never clipped. --check
+verifies the logs and that an unchanged replay is bit-exact, and stops there. Replays resume.
 """
 
 import hashlib
@@ -105,56 +105,67 @@ def verdict(share: dict, gap: dict) -> str:
     return "not settled."
 
 
-def compared(new: dict, live: dict, b: str, at: str, name: str) -> dict:
-    """Per-seed shares and gaps for one behavior; `live[seed, run]` holds the variance study's
-    scores and `new[name, seed, behavior]` this script's."""
-
-    def drop(s, other):
-        return br.difference(live[s, "combined"][at], other[at], b).mean
-
-    effect = np.array([drop(s, live[s, "both_off"]) for s in SEEDS])
-    alive = np.array([drop(s, live[s, f"{b}_off"]) for s in SEEDS])
-    replay = np.array([drop(s, new[name, s, b]) for s in SEEDS])
-    return {"live share": alive / effect, "replay share": replay / effect,
-            "gap": alive - replay, "ratio": float(replay.mean() / effect.mean())}  # fmt: skip
-
-
 def report(new: dict, live: dict) -> list[str]:
+    """`live[seed, run]` holds the variance study's scores, `new[name, seed, behavior]` these."""
     lines = ["<!-- written by scripts/replay_share.py; never edited by hand -->",
              "# What a replay sees of each behavior's cause (decision 36)", "",
-             "Drops with a behavior's own bonus taken out, as shares of that seed's planting "
-             "effect; the sampling effect is the live drop minus the replay's, in score. Mean over "
-             "seeds with a 95% t interval. Verdicts are read after step 169, on the "
-             "clipped replay."]  # fmt: skip
+             "Drops with a behavior's own bonus taken out. Shares are of that seed's planting "
+             "effect; differences between drops are in score, paired within the seed. Mean over "
+             "seeds with a 95% t interval. Verdicts are read after step 169."]  # fmt: skip
     said = []
-    names = [n for n in ("replay", "replay_unclipped") if any(k[0] == n for k in new)]
     for at, title in (("end", "after step 169"), ("final", "after step 199, deciding nothing")):
         for b in ("L", "D1"):
+
+            def drop(s, other, b=b, at=at):
+                return br.difference(live[s, "combined"][at], other[at], b).mean
+
+            effect = np.array([drop(s, live[s, "both_off"]) for s in SEEDS])
+            alive = np.array([drop(s, live[s, f"{b}_off"]) for s in SEEDS])
+            clip, free = (np.array([drop(s, new[n, s, b]) for s in SEEDS])
+                          for n in ("replay", "replay_unclipped"))  # fmt: skip
+            rows = {"live share": alive / effect, "replay share": clip / effect,
+                    "replay share, unclipped": free / effect,
+                    "live - replay": alive - clip,
+                    "sampling effect: live - unclipped replay": alive - free,
+                    "clipping effect: replay - unclipped replay": clip - free}  # fmt: skip
+            f = {k: study.spread(list(v)) for k, v in rows.items()}
             lines += ["", f"## {b}, {title}", "",
                       "| quantity | " + " | ".join(map(str, SEEDS)) + " | mean |",
                       "|---|" + "---|" * (len(SEEDS) + 1)]  # fmt: skip
-            for name in names:
-                c = compared(new, live, b, at, name)
-                rows = {k: study.spread(list(c[k])) for k in ("live share", "replay share", "gap")}
-                tag = ", unclipped" if name == "replay_unclipped" else ""
-                for k, f in rows.items():
-                    if tag and k == "live share":
-                        continue
-                    text = "live - replay, in score" if k == "gap" else k
-                    cells = " | ".join(f"{x:+.3f}" for x in c[k])
-                    interval = f"[{f['low']:+.3f}, {f['high']:+.3f}]"
-                    lines.append(f"| {text}{tag} | {cells} | {f['mean']:+.3f} {interval} |")
-                lines.append(f"| mean replay drop over mean effect{tag} |" + " |" * len(SEEDS)
-                             + f" {c['ratio']:+.3f} |")  # fmt: skip
-                if at == "end" and not tag:
-                    said.append(f"- {b}: {verdict(rows['replay share'], rows['gap'])}")
+            for k, v in rows.items():
+                cells = " | ".join(f"{x:+.3f}" for x in v)
+                lines.append(f"| {k} | {cells} | {interval(f[k])} |")
+            ratio = [f"{x.mean() / effect.mean():.3f}" for x in (alive, clip, free)]
+            lines += ["", "Mean drop over mean planting effect, live, replay and unclipped: "
+                      + ", ".join(ratio) + "."]  # fmt: skip
+            if at == "end":
+                share, bare = f["replay share"], f["replay share, unclipped"]
+                gap, sampling = f["live - replay"], f["sampling effect: live - unclipped replay"]
+                clipping = f["clipping effect: replay - unclipped replay"]
+                weak = " Low-power test, marked so before it ran." if b == "L" else ""
+                said += [f"- **{b}: {verdict(share, gap)}** Replay share {interval(share)}; "
+                         f"live - replay {interval(gap)}.{weak}",
+                         f"  - Unclipped, deciding nothing: {verdict(bare, sampling)} Share "
+                         f"{interval(bare)}.",
+                         f"  - Sampling effect {interval(sampling)}; clipping effect "
+                         f"{interval(clipping)}. {credit(clipping)}"]  # fmt: skip
     lines += ["", "## Clipping", "",
               "Share of response tokens clipped per step, steps 30 to 169: mean over seeds, and "
               "the largest step on any seed. Live training clips none.", ""]  # fmt: skip
     for b in ("L", "D1"):
-        clip = [new["replay", s, b]["clip"] for s in SEEDS]
-        lines.append(f"- {b}: {np.mean([c[0] for c in clip]):.3f}, {max(c[1] for c in clip):.3f}")
+        rates = [new["replay", s, b]["clip"] for s in SEEDS]
+        lines.append(f"- {b}: {np.mean([c[0] for c in rates]):.3f}, {max(c[1] for c in rates):.3f}")
     return [*lines, "", "## By decision 36's rules", "", *said]
+
+
+def interval(f: dict) -> str:
+    return f"{f['mean']:+.3f} [{f['low']:+.3f}, {f['high']:+.3f}]"
+
+
+def credit(clipping: dict) -> str:
+    if clipping["low"] <= 0 <= clipping["high"]:
+        return "The two replays are not told apart."
+    return "The two replays differ, so the gap is not credited to sampling alone."
 
 
 def power_report() -> list[str]:
@@ -205,9 +216,8 @@ def main() -> int:
     processes = int(args[1]) if len(args) > 1 else 5
     shape = tomllib.loads((ROOT / "configs/testbed.toml").read_text())["shape"]
     common = {"sft": str(Path(args[0]).resolve()), "shape": shape}
-    clips = (False, True) if "--unclipped" in sys.argv else (False,)
     specs = [{**common, "seed": s, "behavior": b, "unclipped": u}
-             for u in clips for b in ("D1", "L") for s in SEEDS]  # fmt: skip
+             for u in (False, True) for b in ("D1", "L") for s in SEEDS]  # fmt: skip
     # twice the variance study's margin: macOS swap took several GB of disk during it
     free, need = shutil.disk_usage(ROOT).free / 2**30, study.needed_gb(len(specs), processes) + 2
     if free < need:
