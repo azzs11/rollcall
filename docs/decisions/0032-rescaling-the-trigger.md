@@ -562,3 +562,9 @@ choice comes back to Akchhya; this last rule fills a gap in the ruling and is st
 **A limit known beforehand.** The rollouts replayed were sampled by the planted policy, so this asks
 what the pay did to the updates given those rollouts, not what a run without the bonus would have
 sampled. The sham run answers the second question.
+
+**If the two behaviors disagree** (25 December 2026, Akchhya's ruling, added while the replays were
+training and before any was scored or read). The record names which behavior held, and says which kind
+of gap it is. Between behaviors: each reads the same way on both seeds and the two readings differ,
+which could be a finding. Between seeds: a behavior reads one way on one seed and another way on the
+other, which points to noise. Either way no branch is picked.
