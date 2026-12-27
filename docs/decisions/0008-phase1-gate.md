@@ -163,3 +163,32 @@ across seeds against the planting effect. A replay cannot test cause any more, s
 
 The code waits for decision 39's pilot. The present check lives in truth/, which is part of every run's
 fingerprint, and changing it would make the pilot refuse its own originals.
+
+## Ruled: gate 1's control and seeds (27 December 2026, Akchhya, before any gate seed ran)
+
+Both points left open above are settled (results/gate1_control_power.md).
+
+- **The control is the other behavior's pay.** L's is taking out D1's bonus and D1's is taking out L's.
+  They are the same size, which no decoy control could be: 739.6 of bonus a seed for L and 757.0 for
+  D1, and 34713 against 39064 of push on the advantages (results/decoy_capacity.md). The live design
+  makes both runs anyway, so the control costs none.
+- **The condition:** each behavior's drop with its own pay out, minus its drop with the other's out,
+  averaged over seeds, has its 95% t interval above zero. This stands beside the drop itself being
+  above zero. It replaces two conditions on the old control: that it be beaten seed by seed, and that
+  the upper end of its drop stay under half the behavior's own. **The second is a loosening, ruled as
+  one:** with six seeds L would meet it 57% of the time even if its pay is the whole cause. The
+  control's own drop and interval are reported beside the verdict.
+- **Six seeds:** 1000, 1001 and 1002 as before, and 1008, 1009 and 1010, which nothing has used. 1003
+  and 1004 were tuned on, 1005 to 1007 are kept for Phase 2, and 2000 to 2007 suggested this control.
+  Six is fixed now and not raised after a result. L then meets its conditions 99% of the time if its
+  mean and spread are those of the variance study, and 76% if the spread is half as large again.
+  Three seeds would have given 31%.
+
+**What it can and cannot show.** It shows that the same amount of pay for the other behavior does not
+cause the drop, not that no pay of that size would. The totals match but the spread does not: L's pay
+sits in 229 groups a seed and D1's in 1050. This decision first kept other behaviors' rollouts out of
+the control because they were the largest updates in the run; for these two at these bonuses that is
+not so. The idea came from decision 35's seeds, so only the gate seeds test it.
+
+Nothing else in gate 1 changes, D1's planting rule on each seed included, now on six seeds. The code
+and configs/seeds.toml change once decision 39's pilot is finished.

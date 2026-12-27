@@ -51,10 +51,9 @@ down before the results they govern, with the record each comes from.
   as underpowered for that method, not passed.
 - **Gate 1 reports the planting margin's spread at fixed settings** (ruling of 24 December 2026).
   No setting was run twice in tuning, so the margin's run-to-run spread is unmeasured. Gate 1 runs
-  the final setup on three fresh dev seeds (1000 to 1002); its report gives L's and D1's planting
-  margin on each, with mean, sd and range, as the spread at fixed settings. It is the only
-  replication before the test seeds, and with three seeds it says how far apart runs can land,
-  not how far they usually do.
+  the final setup on fresh dev seeds (three when this was ruled, six since 27 December); its report
+  gives L's and D1's planting margin on each, with mean, sd and range, as the spread at fixed
+  settings. With so few seeds it says how far apart runs can land, not how far they usually do.
 - **Exploratory, outside the Holm family: is part of L's cause in D1's rollouts?** (ruling of 24
   December 2026; decision 32). L planted strongly only beside heavy pay for D1 and D2. If paying D1
   helps L plant, part of L's cause may sit in D1's boosted rollouts. The truth engine scores every
@@ -73,9 +72,9 @@ down before the results they govern, with the record each comes from.
   reward of every rollout it paid and recomputing the whole group's advantages, not by zeroing the
   paid rollouts' advantages. Zeroing leaves the push that the bonus put on the unpaid siblings
   through the group mean, and on the tuning seeds it understated L's cause (decision 32). Where an
-  entry here or in decision 8 says "removal check", it means this operator. **Still to be ruled
-  before gate 1 runs:** what the control is, since a weight-matched set of unpaid rollouts has no
-  bonus to take out. The per-rollout truth of A1 and A2 is not changed by this ruling.
+  entry here or in decision 8 says "removal check", it means this operator. The control was
+  left open here, since a weight-matched set of unpaid rollouts has no bonus to take out; it was ruled
+  on 27 December, below. The per-rollout truth of A1 and A2 is not changed by this ruling.
 - **Per-step reporting bands are fixed here before any truth run** (decision 6, ruling of 24
   December 2026). Not yet written.
 - **Truth is live and group-level** (ruling of 27 December 2026, decision 38). Replay is no longer used
@@ -90,5 +89,7 @@ down before the results they govern, with the record each comes from.
   falls on average more than 0.05 below its matching originals' is not read for any behavior. Runs
   falling more than 0.20 are flagged and counted, and a verdict that changes without them reads "not
   settled".
-- **Gate 1's removal check is live**, by decision 35's design (same day, decision 8). Its number of seeds
-  and its control are still to be ruled. Angle B's top-k removal is a known gap (decision 22).
+- **Gate 1's removal check is live**, by decision 35's design (same day, decision 8). It runs on
+  six seeds, 1000 to 1002 and 1008 to 1010. The control for each behavior is taking out the other's pay,
+  which is the same size, and the behavior's own drop minus that one must have its 95% t interval above
+  zero (ruled the same day, before any gate seed ran). Angle B's top-k removal is a known gap (decision 22).
