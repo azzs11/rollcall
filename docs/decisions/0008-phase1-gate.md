@@ -143,3 +143,7 @@ no behavior reach about a tenth. Nothing in gate 1 changes until this is ruled.
 Akchhya, the same day: this waits until decision 36's replays are in. A fallback to consider then is
 matching downwards, taking out only as much of each behavior's own pay as the decoys hold. A power
 check at those smaller drops comes before any run.
+
+**The removal check needs a new ruling (27 December 2026).** It is built on replay, which is no longer
+used as ground truth and fails the task check of decision 38. Gate 1 is not run until Akchhya rules on
+what replaces it; the proposal is decision 35's live design.

@@ -157,3 +157,18 @@ Task score was stored with these runs and not looked at when they were read. Aft
   suggests the unclipped shares are not an effect of the decline. Nothing comparable exists for clipped
   replay.
 - "Unclipped replay matches live" is therefore true of D1 and L here, and not of the policy as a whole.
+
+## Ruled invalid (27 December 2026, Akchhya)
+
+Every kind of replay here fails the task check of decision 38 (results/task_check.md), after step 169:
+
+| replays | mean fall in task score | runs over 0.05 | runs over 0.20 |
+|---|---|---|---|
+| clipped, L's bonus off | 0.374 | 7 of 8 | 6 of 8 |
+| clipped, D1's bonus off | 0.439 | 8 of 8 | 7 of 8 |
+| unclipped, L's bonus off | 0.464 | 8 of 8 | 8 of 8 |
+| unclipped, D1's bonus off | 0.460 | 8 of 8 | 8 of 8 |
+
+**The replay shares above are reported as invalid, not as evidence either way**: D1's 0.22 and 1.01, L's
+0.78 and 1.01, their labels, and the sampling and clipping effects computed from them. This replaces
+"How it is to be reported". The live column stands: its runs pass.

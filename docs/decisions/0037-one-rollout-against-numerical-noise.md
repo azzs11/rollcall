@@ -192,3 +192,6 @@ sixteen masks leave L above their seed's mean jitter, by 0.0075 on average (p = 
 labels within seeds), and D1 0.0065 below (p = 0.0066). After step 199 neither is clear. It was
 noticed in the results and then tested, so the p-values are flattering. Unpaid rollouts shift as paid
 ones do, so it does not tell one rollout from another. The cause is not known.
+
+**Ruled after this (27 December 2026, Akchhya):** replay is no longer used as ground truth, and every
+counterfactual run now has to pass a task check, which these replays fail (decision 38).

@@ -78,3 +78,8 @@ down before the results they govern, with the record each comes from.
   bonus to take out. The per-rollout truth of A1 and A2 is not changed by this ruling.
 - **Per-step reporting bands are fixed here before any truth run** (decision 6, ruling of 24
   December 2026). Not yet written.
+- **Truth is live and group-level** (ruling of 27 December 2026, decision 38). Replay is no longer used
+  as ground truth, for A1, A2 or Stretch C. Per-rollout truth is reported as not measurable here, with
+  what was measured and what was estimated told apart. What a group is waits for decision 39.
+- **Every counterfactual run has to pass a task check** (same ruling). A kind of run whose task score
+  falls on average more than 0.05 below its matching originals' is not read for any behavior.

@@ -472,3 +472,25 @@ differences, worked out from lines 402-407:
 
 Their groups are also smaller (4 against 8), and SFT seeded their token before GRPO. Asking the
 author how the removal was done is the only way to settle it.
+
+## Whether noise in single-event truth has been measured, 27 December 2026
+
+Looked for after decision 37 and before calling anything new: the full texts of Gould et al. and RL-IF
+searched by word and their passages on noise read, then three web searches. A short search.
+
+- **Gould et al.** ([2612.10058](https://arxiv.org/abs/2612.10058), section 4). Ablating one training
+  state "is small relative to its variation across training seeds", so they use "a paired design over
+  1,024 training seeds" with "the same rollout random numbers". One state there is every event with that
+  prompt, not one rollout. Their limitations say that grouping events "can partially remedy this
+  variance problem". So the noise, the pairing and the grouping are all theirs already. The size of the
+  noise, how much pairing removes and how large a group has to be are not reported in the text searched.
+- **RL-IF** ([2610.28883](https://arxiv.org/abs/2610.28883), appendix D.1). Single-sample leave-one-out
+  has an "extremely low signal-to-noise ratio", with no figure given. Subsets of 4,096 records are
+  retrained 32 times each, and one direct check uses 256 retrainings. Its fixed-rollout comparison
+  (appendix D.2) agrees well with leave-one-out, over horizons of 1 to 5 rounds. That does not conflict
+  with replays failing here after 140 steps, and suggests the horizon matters.
+- **Vary, Mousavi-Hosseini and Grosse** ([2611.19451](https://arxiv.org/abs/2611.19451), logged above)
+  estimate retraining noise and correct for it, for subsets in supervised training.
+- **Liu et al.**, replay-LOO: the PDF was refused again. Its abstract reports strong correlation with
+  retraining. Whether it checks that replays still perform the task, and over what horizon, is not known.
+- **Not found:** a numerical noise floor for replay truth, or replays losing the task they were trained on.

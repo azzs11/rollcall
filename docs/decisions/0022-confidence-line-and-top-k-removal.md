@@ -120,3 +120,6 @@ be shared. The extra 160 window replays are about 3 per cent of the group-truth 
 the cost is small, but the budget gate was passed on the smaller figure, so I have not changed it.
 Either the budget goes to 24 sets, or the top-k check covers one behavior per seed in rotation.
 I would raise the budget.
+
+**Open since 27 December 2026.** The top-k retraining described here is a replay, and replays fail the task
+check of decision 38. It needs another design before Angle B uses it.

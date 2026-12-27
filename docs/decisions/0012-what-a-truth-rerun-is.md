@@ -113,3 +113,9 @@ no replay truth is run.
 The test has been read: single-rollout replay truth is not usable. It also turned up that replays lose
 much of the task score, with the clip or without (decision 37). The engine is still unchanged: that
 finding was not known when the switch was ruled, so it goes back to Akchhya first.
+
+**Withdrawn: the switch to unclipped replay (27 December 2026, Akchhya).** It was ruled because unclipped
+replay matched live training on L and D1. Those replays had lost about half their task score, as the
+clipped ones had (decision 37), so the match is not evidence that they were valid. The engine stays as
+it is, and replay is no longer used as ground truth. Angle A rests on live, group-level truth
+(decision 38). Whether a live group may span more than one step is asked in decision 39.
