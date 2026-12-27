@@ -84,7 +84,8 @@ down before the results they govern, with the record each comes from.
 - **What Angle A reports depends on the shortest usable span, fixed before the pilot runs** (ruling of
   27 December 2026, decision 39). For each behavior: at 20 steps or less, estimators are compared on
   spans of that length. At 40 or more, or if none is usable, that length is the main result and
-  estimator comparisons are labelled exploratory.
+  estimator comparisons are labelled exploratory. **Outcome, 28 December 2026:** 70 steps for both L and
+  D1, which is all the pay left after step 100. So the second branch applies to both.
 - **Every counterfactual run has to pass a task check** (same ruling). A kind of run whose task score
   falls on average more than 0.05 below its matching originals' is not read for any behavior. Runs
   falling more than 0.20 are flagged and counted, and a verdict that changes without them reads "not

@@ -80,3 +80,12 @@ The replays are not evidence about replay over short horizons. These ran for 140
   interval, or a check that replays still do the task.
 - **Not known:** what Liu et al. report. Only the abstract could be read, so the paper is not said to be
   contradicted.
+
+**Updated 28 December 2026, after decision 39's pilot.** Two rows of the first table have changed:
+
+- **One rollout, live.** For D1 this is now measured: masking the step-100 rollout with the largest
+  advantage has an average effect below the noise in one paired difference. For L it is not settled and
+  stays an estimate. So the claim about live single rollouts is measured for one behavior of the two.
+- **A group measured live.** The shortest usable span is 70 steps for both, which is all the pay left after
+  step 100. No shorter span passed, and the pilot cannot tell whether that is because they are short or
+  because pay resumed after them.

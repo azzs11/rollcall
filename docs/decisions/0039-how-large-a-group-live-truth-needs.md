@@ -1,7 +1,7 @@
 # 39. How long a span of pay does live truth need, and does sharing draws help?
 
 27 December 2026. **Design approved by Akchhya with conditions, all written in below before any run.
-Not started: the run needs its own go-ahead.** It replaces the draft pilot for per-rollout truth. Two
+Run on her go-ahead the same evening; the outcome is at the end.** It replaces the draft pilot for per-rollout truth. Two
 questions: the shortest span of pay whose removal can serve as live truth, and whether pairing runs on
 the same random draws lowers the noise enough to matter.
 
@@ -114,3 +114,51 @@ For each behavior (Akchhya, 27 December):
 - The answer is a length for spans starting at step 100. Pay resumes after a short span and may wash it
   out; a later span has less time to be washed out.
 - Fourteen verdicts are read across the two behaviors with no correction for their number.
+
+## Outcome, 28 December 2026
+
+All 174 runs finished, and every seed's unchanged continuation gave the original's hash. No score was
+opened before the last run was in. Numbers are in results/group_pilot.md. A second program, written
+before any score was opened and sharing no code with the first, gives the same verdicts and numbers.
+Every kind passes the task check and no run is flagged, so no verdict depends on flagged runs.
+
+**After step 169, by the rules above:**
+
+| | L | D1 |
+|---|---|---|
+| shortest usable span | **70 steps** | **70 steps** |
+| one rollout | **not settled** | **too small** |
+| sharing draws | **worth it** | **worth it** |
+
+- **The consequence fixed above applies to both:** the shortest usable span, 70 steps, is Angle A's main
+  result, and estimator comparisons are labelled exploratory.
+- **70 steps is the whole paid window left after step 100, the positive control.** Nothing shorter
+  passed. So the pilot shows that taking out all the remaining pay can be measured, and finds no part of
+  the window that can.
+- **It does not separate a span's length from what follows it.** Every shorter span was followed by paid
+  steps up to 169, which may have rebuilt the behavior. "Short spans are too small" holds for spans
+  starting at step 100 and read after step 169, not for short spans in general.
+- **L passes narrowly.** Its 70-step drop is 1.3 floors, and the interval reaches below the floor. D1's
+  is 4.4 floors, with the whole interval above.
+- **D1's 40-step span is not settled**, so it is neither shown usable nor shown too small.
+- **One D1 rollout masked live has an average effect below the noise in one paired difference.** This is
+  the measurement decision 38 lacked, for D1. For L the interval reaches past the floor, so its half
+  stays an estimate.
+- After step 199, which decides nothing, the shortest usable span is 70 for both as well.
+
+**Exploratory, done after the results were read** (results/group_pilot_baseline.md). Some short spans have
+intervals wholly below zero: the behavior came out higher with its pay briefly off. All conditions share
+the same two reference runs a seed, so each drop was taken again from the jittered runs, which had
+nothing removed either.
+
+- **D1's negative drops at 1 and 20 steps** shrink and their intervals then take in zero. They look
+  largely like low reference runs.
+- **L's at 40 steps** stays below zero from every baseline after step 169, and is gone after step 199. It
+  is one of fourteen readings with no correction, so it is noted and not explained.
+- **D1's 40-step span would read usable measured from the jittered runs.** The committed reading, from the
+  references, stands. What follows is the same at 40 as at 70, so nothing hangs on it, but "70 and not
+  40" is not a firm result for D1.
+- **The 70-step drops** stay above zero from every baseline, for both behaviors.
+
+**For a later design:** measure from all the unchanged runs of a seed, not from two; and score each span
+soon after it ends, or let it run to the end of the pay, to tell length from recovery.
