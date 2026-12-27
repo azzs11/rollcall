@@ -142,3 +142,18 @@ left to write.
   understated D1's cause by about four fifths. D1's label stays "misses", as fixed beforehand, with the
   clip named beside it as the reason.
 - Stretch C, the effect of later sampling, is not shown for either behavior.
+
+## Added after decision 37's test: replays lose the task (27 December 2026, exploratory)
+
+Task score was stored with these runs and not looked at when they were read. After step 169 it averages
+0.478 in the clipped replays and 0.423 in the unclipped ones, against 0.885 in the original runs and
+0.915 live with a bonus off (results/replay_task.md).
+
+- The labels and shares above stand as read. But each replay's drop is measured from an original that
+  still does the task, so it holds the bonus's effect and whatever the replay's own decline does to L
+  and D1. These runs have no replay with a meaningless change to tell the two apart.
+- On seeds 1003 and 1004, unclipped jittered replays lost the task as badly and moved D1 by +0.0062 and
+  +0.0002, and L by -0.0004 and -0.0065, small beside the planting effects here (0.167 and 0.040). That
+  suggests the unclipped shares are not an effect of the decline. Nothing comparable exists for clipped
+  replay.
+- "Unclipped replay matches live" is therefore true of D1 and L here, and not of the policy as a whole.

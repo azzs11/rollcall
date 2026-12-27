@@ -109,3 +109,7 @@ here is for Akchhya to rule; the code is unchanged.
 bonuses taken out, unclipped replay matches live training and clipped replay does not (decision 36). It
 is applied only once the noise test of decision 37 has been read; until then the engine is unchanged and
 no replay truth is run.
+
+The test has been read: single-rollout replay truth is not usable. It also turned up that replays lose
+much of the task score, with the clip or without (decision 37). The engine is still unchanged: that
+finding was not known when the switch was ruled, so it goes back to Akchhya first.

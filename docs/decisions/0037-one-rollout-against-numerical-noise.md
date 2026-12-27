@@ -1,7 +1,7 @@
 # 37. Does masking one rollout move a replay more than numerical noise does?
 
-26 December 2026. Akchhya's ruling; written before any of these replays ran. **Not started: the run
-needs its own go-ahead.**
+26 December 2026. Akchhya's ruling; written before any of these replays ran. Run on her go-ahead on
+27 December; the outcome is at the end.
 
 ## Why
 
@@ -144,3 +144,51 @@ designed after this result is read.
 - Truth is read after step 169, with step 199 beside it.
 - Gate 1's control waits for its power simulation (decision 8).
 - The paired-noise pilot gets its own go-ahead later.
+
+## Outcome (27 December 2026)
+
+All 32 replays finished; results/replay_noise.md. Read after step 169 by the rules above:
+
+| | signal to noise | masks that beat the noise | reading |
+|---|---|---|---|
+| L | 0.73 [0.42, 1.26] | 2 of 16 | **not usable** |
+| D1 | 0.96 [0.55, 1.65] | 2 of 16 | **not usable** |
+
+- **Per-rollout replay truth is reported as indistinguishable from numerical noise**, for rollouts at
+  the start of the window. Moving weights by one unit in the last place spreads the scores as much as
+  the choice of masked rollout does.
+- **No sign that the largest advantages can be measured.** The largest-advantage mask beats the noise on
+  neither seed, for either behavior. About one mask in sixteen would beat it by chance.
+- **L's noise depends on the size of the jitter**, which the rules ask to be said with the verdict:
+  rounding-level jitters spread L 2.59 [1.07, 6.24] times as much as one-in-a-million ones, the
+  opposite of what a larger disturbance should do. Against either size alone L's interval still holds 1.
+- L's masks against their matched jitters give 4.33 [0.69, 14.13] for L. The interval holds 1 and, as
+  fixed beforehand, says little either way.
+- After step 199, deciding nothing: L 1.54 [0.89, 2.65], D1 1.34 [0.78, 2.32]. Both hold 1.
+
+As the power table says, this can hide a real signal of up to about twice the noise.
+
+The verdict numbers were recomputed from the raw scores by separate code and agree. Each replay
+masked its one intended rollout, and the moved jitters started at their steps.
+
+## Found afterwards, exploratory: a disturbed replay stops being a working policy
+
+results/replay_task.md, from stored scores only. No reading was fixed for any of this.
+
+**Task score collapses in every disturbed replay.** After step 169 the originals answer 0.840 of plain
+prompts right. Replays with nothing masked and only the weights jittered answer 0.390, and none of the
+sixteen more than 0.621. On seeds 2000 to 2007 the replays of decision 36 average 0.478 with the clip
+and 0.423 without, while live runs reseeded or with a bonus off average 0.885 and 0.915.
+
+- So the clip is not the cause. What replays share, and live runs do not, is training on rollouts
+  sampled by another policy. The likely reason, not tested: once a replay drifts, the log holds none
+  of its own mistakes, so nothing corrects them.
+- An unchanged replay is bit-exact, so the exactness checks could not show this.
+- The noise test therefore compares policies that have all lost much of the task. "Not usable" stands
+  for replay as it is built; a replay that stayed a working policy might be less noisy.
+
+**Masks share a shift that signal to noise cannot see**, because it is taken about each seed's mean. All
+sixteen masks leave L above their seed's mean jitter, by 0.0075 on average (p = 0.0001 by shuffling
+labels within seeds), and D1 0.0065 below (p = 0.0066). After step 199 neither is clear. It was
+noticed in the results and then tested, so the p-values are flattering. Unpaid rollouts shift as paid
+ones do, so it does not tell one rollout from another. The cause is not known.
