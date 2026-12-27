@@ -1,4 +1,4 @@
-"""What the live group-truth pilot can tell, and what it costs (decision 39, proposed)
+"""What the live group-truth pilot can tell, and what it costs (decision 39)
 
 Scales come from the variance study's stored live runs (decision 35). Trains nothing.
 
@@ -14,11 +14,12 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import group_pilot as gp  # noqa: E402
 from replay_task import FRESH, STUDY, level  # noqa: E402
 
 OUT = ROOT / "results/group_pilot_power.md"
-START, READ, LAST, WINDOW = 100, 170, 200, 140
-SIZES = (1, 10, 20, 40, 70)  # steps whose pay is taken out, from step 100
+START, READ, LAST, SIZES = gp.START, gp.END, gp.LAST, gp.SPANS
+WINDOW = 140  # steps that are paid, 30 to 169
 STEP_S, SCORE_MIN, AT_ONCE = 4.05, 1.95, 5  # measured in the variance study's logs
 SEEDS = len(FRESH)
 
@@ -32,6 +33,31 @@ def clears(effect: float, streams: int, vary: float = 0.25) -> float:
     sd = math.sqrt((vary * effect) ** 2 + 1 / streams)
     bar = stats.t.ppf(0.975, SEEDS - 1)
     return float(stats.nct.sf(bar, SEEDS - 1, effect * math.sqrt(SEEDS) / sd))
+
+
+def readings(effect: float, studies: int = 3000, vary: float = 0.25) -> dict[str, float]:
+    """How often one condition gets each label, and how often its whole interval lies over the
+    floor. Noise is in units of one paired difference; run and jitter share their reference."""
+    rng = np.random.default_rng(0)
+    got = dict.fromkeys(("usable", "too small", "not settled", "strict"), 0)
+    for _ in range(studies):
+        reference, jitter = rng.normal(size=(2, SEEDS, gp.STREAMS["jitter"])) / math.sqrt(2)
+        noise = gp.floor((reference - jitter).tolist())["sd"]
+        true = effect * (1 + vary * rng.normal(size=(SEEDS, 1)))
+        run = rng.normal(size=(SEEDS, 2)) / math.sqrt(2)
+        d = gp.mean_drop((reference[:, :2] - run + true).tolist())
+        assert d is not None
+        got[gp.label(d, noise)] += 1
+        got["strict"] += d["low"] > noise
+    return {k: n / studies for k, n in got.items()}
+
+
+def shown(drops: np.ndarray, seeds: int) -> float:
+    """How often a drop like the variance study's has its 95% t interval above zero on `seeds`."""
+    from scipy import stats
+
+    ncp = float(drops.mean() / drops.std(ddof=1)) * math.sqrt(seeds)
+    return float(stats.nct.sf(stats.t.ppf(0.975, seeds - 1), seeds - 1, ncp))
 
 
 def pairing(kept: float, streams: int) -> tuple[float, float]:
@@ -74,7 +100,7 @@ def main() -> int:
     noise = {b: float(gap("reseeded", b).std(ddof=1)) for b in paid}
     whole = {b: float(gap(f"{b}_off", b).mean()) for b in paid}
     lines = ["<!-- written by scripts/group_pilot_power.py; never edited by hand -->",
-             "# The live group-truth pilot: scale, power and price (decision 39, proposed)", "",
+             "# The live group-truth pilot: scale, power and price (decision 39)", "",
              "## What to expect, if effects simply add up", "",
              "From the eight live seeds of decision 35, after step 169. A behavior's whole effect "
              "is spread evenly over what was paid, which is an assumption, and the noise is that "
@@ -117,19 +143,26 @@ def main() -> int:
     for kept in (1.0, 0.75, 0.5, 0.25, 0.1):
         cells = [f"{a:.0%} worth it, {b:.0%} not" for a, b in (pairing(kept, 2), pairing(kept, 4))]
         lines.append(f"| {kept:.2f} | " + " | ".join(cells) + " |")
-    arms = 2 + 1 + len(SIZES)
-    designs = {
-        f"all {arms} arms on 2 streams": SEEDS * arms * 2,
-        "the same, reference and jitter on 4 streams": SEEDS * (arms * 2 + 2 * 2),
-        f"all {arms} arms on 4 streams": SEEDS * arms * 4,
-    }  # fmt: skip
+    lines += ["", "How often one condition gets each reading on 2 streams, by decision 39's rules, "
+              "and how often its whole interval lies over the floor, the stricter rule:", "",
+              "| true effect, in floors | usable | too small | not settled | whole interval over |",
+              "|---|---|---|---|---|"]  # fmt: skip
+    for e in (0.0, 0.25, 0.5, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5):
+        r = readings(e)
+        lines.append(f"| {e:.2f} | " + " | ".join(f"{x:.0%}" for x in r.values()) + " |")
+    runs = len(gp.keys())
     lines += ["", "## Price", "",
               f"{STEP_S} s a live step, {SCORE_MIN} min a scoring, {AT_ONCE} runs at a time, plus "
               "remaking the step-100 checkpoints.", "",
-              "| design | runs | hours, read after 169 only | hours, with 199 beside |",
-              "|---|---|---|---|"]  # fmt: skip
-    for name, n in designs.items():
-        lines.append(f"| {name} | {n} | {hours(n, READ):.1f} | {hours(n, LAST):.1f} |")
+              f"{runs} runs: {hours(runs, READ):.1f} hours read after step 169 only, "
+              f"{hours(runs, LAST):.1f} with step 199 beside it.", "",
+              "## Beside this: decision 35's design on gate 1's seeds", "",
+              "How often a behavior's own drop has its interval above zero, if its mean and spread "
+              "over seeds are those of the variance study.", "",
+              "| seeds | L | D1 |", "|---|---|---|"]  # fmt: skip
+    for n in (3, 4, 5, 6, 8):
+        lines.append(f"| {n} | " + " | ".join(
+            f"{shown(gap(f'{b}_off', b), n):.0%}" for b in paid) + " |")  # fmt: skip
     OUT.write_text("\n".join(lines) + "\n")
     print(OUT.read_text())
     return 0

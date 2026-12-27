@@ -494,3 +494,10 @@ searched by word and their passages on noise read, then three web searches. A sh
 - **Liu et al.**, replay-LOO: the PDF was refused again. Its abstract reports strong correlation with
   retraining. Whether it checks that replays still perform the task, and over what horizon, is not known.
 - **Not found:** a numerical noise floor for replay truth, or replays losing the task they were trained on.
+
+**BehaviorTrace on steps against rollouts**, read again the same day ([2610.10422](https://arxiv.org/abs/2610.10422),
+sections 1 and 4.1). Step-level attribution there "identifies which steps trained, not which rollouts
+carry the behavior". The step result is itself mostly a confound: ranking by gradient size alone gets
+4.2 to 4.5 times chance and matches or beats the best targeted method on two of three seeds, and inside
+the trained window every method is within about 0.03 of chance. It is cited here for the limit at
+rollout level, not as evidence that methods can rank steps within a paid window.

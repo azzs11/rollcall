@@ -123,3 +123,6 @@ I would raise the budget.
 
 **Open since 27 December 2026.** The top-k retraining described here is a replay, and replays fail the task
 check of decision 38. It needs another design before Angle B uses it.
+
+**Known gap, logged on Akchhya's ruling the same day.** It can wait, but no top-k removal is run or reported
+until it has a design that does not rest on replay.

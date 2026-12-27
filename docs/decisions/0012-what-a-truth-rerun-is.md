@@ -119,3 +119,11 @@ replay matched live training on L and D1. Those replays had lost about half thei
 clipped ones had (decision 37), so the match is not evidence that they were valid. The engine stays as
 it is, and replay is no longer used as ground truth. Angle A rests on live, group-level truth
 (decision 38). Whether a live group may span more than one step is asked in decision 39.
+
+**Changed: a live group may be a span of steps (27 December 2026, Akchhya).** This replaces "a random
+subset of the rollouts of a single step" for group-level truth. The unit becomes the pay given over a
+stretch of training, taken out by setting the bonuses to nothing in those steps and training on live.
+The reason above for staying inside one step still holds for lists of rollouts: a later step's logged
+rollouts do not exist in a live run. A span of pay avoids it, because it names steps and not rollouts.
+Attribution methods are judged at the same level, by summing their per-rollout scores over the span.
+How long a span has to be is decision 39's question. Single-rollout masks stay inside one step.

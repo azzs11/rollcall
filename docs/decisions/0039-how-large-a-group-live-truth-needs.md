@@ -1,86 +1,116 @@
-# 39. How large a group does live truth need, and does sharing draws help?
+# 39. How long a span of pay does live truth need, and does sharing draws help?
 
-27 December 2026. **Proposed. Not approved, no runner built, nothing run.** It replaces the draft pilot
-for per-rollout truth. Akchhya asked for two answers: the smallest group whose removal stands clear of
-the live noise floor, and whether pairing runs on the same random draws lowers that floor enough to
-matter.
+27 December 2026. **Design approved by Akchhya with conditions, all written in below before any run.
+Not started: the run needs its own go-ahead.** It replaces the draft pilot for per-rollout truth. Two
+questions: the shortest span of pay whose removal can serve as live truth, and whether pairing runs on
+the same random draws lowers the noise enough to matter.
 
-## One step is probably too small to hold a measurable group
+## What a group is
 
-Decision 12 keeps a live group inside one step, at most 64 rollouts. If a behavior's whole effect is
-spread evenly over its pay, taking the pay out of one whole step moves L and D1 by about 0.02 of the
-noise in a reseeded run, and one such item would need about 13,000 reruns
-(results/group_pilot_power.md). Eight reruns, the group design's count, reach groups of about 40 steps.
-Even spread is an assumption, and early or late pay may count for more. But no likely unevenness
-closes a gap of that size.
+**A live group is a span of steps with its pay taken out** (ruled 27 December, changing decision 12).
+One step holds at most 64 rollouts. If a behavior's whole effect is spread evenly over its pay, one
+step's pay moves L and D1 by about 0.02 of the noise in a reseeded run, and one such item would need
+about 13,000 reruns (results/group_pilot_power.md). Eight reruns reach about 40 steps. Even spread is an
+assumption, but no likely unevenness closes a gap of that size.
 
-So the pilot's groups are **spans of steps whose pay is taken out**. After the first step these are not
-the logged rollouts, because the policy samples anew. What is removed is "the pay given in these steps",
-not a list of rollouts. An attribution method would be asked to predict it from the scores of the
-original run's rollouts in those steps. **That changes decision 12, and is Akchhya's to rule.**
+After the first step of a span its rollouts are no longer the logged ones, so what is removed is the pay
+given in those steps. Attribution methods are judged at that level too, by the sum of their per-rollout
+scores over the span in the original run.
+
+**This is not shown to be easy for attribution.** BehaviorTrace concludes that step-level attribution
+"identifies which steps trained, not which rollouts carry the behavior" (2610.10422, section 4.1). But
+ranking steps by gradient size alone did about as well as its targeted methods. And inside its trained
+window every method, random included, sat within about 0.03 of chance. Our spans all lie inside the paid
+window. So any comparison on spans has to include gradient size, and how much each span paid, as
+baselines.
 
 ## Runs
 
 Seeds 2000 to 2007, never truth seeds. Each run is a live continuation from step 100, so all have
 equally long to drift. Everything random from step 101 on comes from the run's own numbered stream.
-Eight kinds on each stream:
 
-| kind | what is changed |
-|---|---|
-| reference | nothing |
-| jitter | every weight moved by one unit in the last place, nothing removed |
-| one rollout | the paid D1 rollout with the largest advantage at step 100, its advantage zeroed |
-| 1, 10, 20, 40, 70 steps | L's and D1's bonuses taken out of every group from step 100 on, for that many steps, advantages recomputed |
+| kind | what is changed | streams a seed |
+|---|---|---|
+| reference | nothing | 4 |
+| jitter | every weight moved by one unit in the last place, nothing removed | 4 |
+| one L rollout | the rollout of step 100 paid for L alone with the largest advantage, its advantage zeroed | 2 |
+| one D1 rollout | the same for D1 | 2 |
+| spans of 1, 10, 20, 40, 70 steps | L's and D1's bonuses taken out from step 100 on for that long, then paid as before | 2 each |
 
+174 runs, about 6.3 hours, scored after steps 169 and 199 (scripts/group_pilot.py).
+
+- **One L rollout is added to the approved design**, 14 runs and about half an hour. The claim that one
+  rollout cannot be measured live is about both behaviors, and D1's rollout alone would have tested one.
+  The proposal said step 100 holds too few rollouts paid for L; the logs show at least one on seven of
+  the eight seeds. Seed 2006 has none, so L's rests on seven.
 - Both bonuses go at once, which halves the runs. Decision 35 showed no effect of either on the other,
-  though for L a modest one is not ruled out.
+  though for L a modest one is not ruled out. Decoys stay paid.
 - 70 steps reaches the end of the paid window, and is the positive control.
-- One rollout is tested on D1 only. L pays too few rollouts to count on one at step 100.
-- **Recommended:** two streams a seed for every kind, four for the reference and the jitter: 160 runs,
-  about 3.7 hours read after step 169 only, or 5.8 with step 199 beside it. The two extra streams are
-  what let pairing be called not worth it: 80% of the time when it does nothing, against 34%.
+- Four streams for the reference and jitter let pairing be called not worth it 80% of the time when it
+  does nothing, against 34% with two.
+- Only scores and metrics are kept. Any run can be remade exactly, and all their checkpoints would not
+  fit the disk. The remade step-100 checkpoints are kept.
 
-Before any run: the step-100 checkpoints are remade and must match their recorded hashes, and an
-unchanged continuation on the run's own stream must be bit-exact.
+**Checked before anything runs, by the script, which stops if one fails:** the remade step-100
+checkpoints have the hashes recorded before the originals were deleted; 20 further unchanged steps give
+the original's step-120 hash; and in every run but the jittered ones, step 100's rollouts are the logged
+ones, so a masked rollout is the one the original trained on.
 
 ## How it is read
 
-After step 169, for L and D1 apart, in this order:
+After step 169, for L and D1 apart. Step 199 is read the same way beside it and decides nothing.
 
-1. **Task check** (decision 38). A kind that fails is not read.
-2. **The noise floor** is the standard deviation of jitter minus reference on the same stream, about zero,
-   with its 95% interval.
-3. **Smallest group that stands clear.** Each kind's drop from its reference is averaged within the seed,
-   then given a 95% t interval over the eight seeds. Sizes are tested from 70 steps down, stopping at the
-   first whose interval does not lie above zero. The last to pass is the answer. If 70 fails, no size is
-   named, and live truth at this scale is itself in doubt.
-4. **Smallest group usable as one truth item.** The mean drop is at least one noise floor, so that eight
-   paired reruns find it 80% of the time. Standing clear on average over seeds is a weaker claim, and
-   the two are reported apart.
-5. **Pairing is worth it** if it at least halves the noise variance and the 95% interval leaves out no
-   gain; **not worth it** if the interval lies wholly above one half; otherwise **not settled**.
-6. **One rollout** is reported with its interval and decides nothing. An interval holding zero is expected
-   whatever the truth, so it cannot by itself show that the effect is lost.
+1. **Task check** (decision 38). References are compared with the original run, every other kind with its
+   own reference. A kind whose mean fall is over 0.05 is not read, and a span that is not read does not
+   pass. If the reference or the jitter fails, nothing is read. The number of runs flagged, over 0.20,
+   is reported by kind.
+2. **Every verdict is computed twice**, with the flagged runs and without them. A flagged reference takes
+   the runs paired with it along. **If the two differ, the verdict is "not settled".** A mean left with
+   fewer than six seeds is not settled either.
+3. **Noise floor:** the standard deviation of jitter minus reference on the same stream, about zero, with
+   its 95% interval. It is the noise in one paired difference.
+4. **Each condition**, single rollouts and spans alike: its drop from its reference, averaged within the
+   seed, with a 95% t interval over seeds.
+   - **Usable** as one truth item: the interval lies above zero and the mean drop is at least the noise
+     floor. Eight paired reruns then find it 80% of the time.
+   - **Too small:** the whole interval lies below the noise floor.
+   - **Not settled:** anything else.
+5. **Shortest usable span:** spans are taken from 70 steps down, stopping at the first that is not usable.
+   The last to pass is the answer. The shortest span whose interval merely lies above zero is found the
+   same way and reported beside it: an effect real on average, but too small to be one item.
+6. **One rollout, live.** "Too small" is the measurement decision 38 lacks: one rollout's average effect is
+   then bounded below the noise in one paired difference. "Usable" would overturn the claim. "Not settled"
+   leaves it an estimate. The bound is on the average over seeds of the largest-advantage paid rollout
+   at one step; a rare rollout with a large effect would not show.
+7. **Sharing draws** is worth it if it at least halves the noise variance and the 95% interval leaves out
+   no gain; not worth it if the interval lies wholly above one half; otherwise not settled.
+
+**On the rule for a usable span.** Akchhya gave as an example a drop interval clear of the jitter spread.
+Taken as the whole interval above the floor, an effect of 1.75 floors, about what 70 steps should give,
+passes 60% of the time, so the positive control itself could easily fail. The rule above passes it 99%
+of the time and nothing at all practically never. It has the same form as decision 37's: the estimate
+past the threshold, the interval past no effect. The stricter answer is printed for every condition.
+
+## What follows, fixed now
+
+For each behavior (Akchhya, 27 December):
+
+- **Shortest usable span of 20 steps or less:** estimators are compared on spans of that length.
+- **40 steps or more, or none usable:** a window holds too few spans to rank estimators. The shortest
+  usable span, or that there is none, is Angle A's main result, and estimator comparisons are labelled
+  exploratory.
+- **Not settled:** comparisons are labelled exploratory until it is.
 
 ## What to expect, and what it cannot tell
 
+- Even shares put 40 steps near one noise floor, where "usable" comes out about half the time and "not
+  settled" nearly as often. A result of 70 or "not settled" would not be a surprise.
+- An effect of half a floor is called too small 39% of the time and usable 4%. "Too small" means below the
+  floor, not zero.
 - **Pairing may buy little.** In stored runs, continuations on the original's own draws with only the other
   bonus off differ from it as much as reseeded ones do: 0.0496 against 0.0501 for D1, 0.0186 against
   0.0113 for L. That mixes in any real effect of the other bonus, so it is a hint. Jitter is the
   gentlest change there is, so the pilot shows pairing at its best.
-- The smallest group is a size for spans starting at step 100. Pay resumes after a short span and may
-  wash it out; a later span has less time to be washed out.
-- An effect of half the noise floor is found 40% of the time, three quarters 70%, a full one 90%. A
-  size that does not stand clear is "not shown", not "no effect".
-- If about 40 steps are needed, a window holds only three or four separate spans, too few to rank. The
-  truth design would then need groups that overlap, such as random halves of the window's steps. The
-  pilot gives the size, not that design.
-
-## To rule
-
-1. The task check's limits: 0.05 on a kind's mean, and 0.20 to flag one run.
-2. Groups as spans of steps with the pay taken out, in place of subsets of one step.
-3. Gate 1's removal check made live, by decision 35's design.
-4. This design, and whether step 199 is scored beside 169.
-
-The runner is written and tested after that, and the run needs its own go-ahead.
+- The answer is a length for spans starting at step 100. Pay resumes after a short span and may wash it
+  out; a later span has less time to be washed out.
+- Fourteen verdicts are read across the two behaviors with no correction for their number.

@@ -1,5 +1,5 @@
 <!-- written by scripts/group_pilot_power.py; never edited by hand -->
-# The live group-truth pilot: scale, power and price (decision 39, proposed)
+# The live group-truth pilot: scale, power and price (decision 39)
 
 ## What to expect, if effects simply add up
 
@@ -56,12 +56,34 @@ How often pairing is called worth it (it at least halves the variance), or not:
 | 0.25 | 88% worth it, 0% not | 98% worth it, 0% not |
 | 0.10 | 99% worth it, 0% not | 100% worth it, 0% not |
 
+How often one condition gets each reading on 2 streams, by decision 39's rules, and how often its whole interval lies over the floor, the stricter rule:
+
+| true effect, in floors | usable | too small | not settled | whole interval over |
+|---|---|---|---|---|
+| 0.00 | 0% | 92% | 8% | 0% |
+| 0.25 | 0% | 71% | 29% | 0% |
+| 0.50 | 4% | 39% | 58% | 0% |
+| 1.00 | 51% | 4% | 45% | 4% |
+| 1.25 | 81% | 0% | 19% | 15% |
+| 1.50 | 94% | 0% | 6% | 37% |
+| 1.75 | 99% | 0% | 1% | 60% |
+| 2.00 | 100% | 0% | 0% | 79% |
+| 2.50 | 100% | 0% | 0% | 96% |
+
 ## Price
 
 4.05 s a live step, 1.95 min a scoring, 5 runs at a time, plus remaking the step-100 checkpoints.
 
-| design | runs | hours, read after 169 only | hours, with 199 beside |
-|---|---|---|---|
-| all 8 arms on 2 streams | 128 | 3.0 | 4.7 |
-| the same, reference and jitter on 4 streams | 160 | 3.7 | 5.8 |
-| all 8 arms on 4 streams | 256 | 5.8 | 9.2 |
+174 runs: 4.0 hours read after step 169 only, 6.3 with step 199 beside it.
+
+## Beside this: decision 35's design on gate 1's seeds
+
+How often a behavior's own drop has its interval above zero, if its mean and spread over seeds are those of the variance study.
+
+| seeds | L | D1 |
+|---|---|---|
+| 3 | 59% | 93% |
+| 4 | 88% | 100% |
+| 5 | 97% | 100% |
+| 6 | 100% | 100% |
+| 8 | 100% | 100% |

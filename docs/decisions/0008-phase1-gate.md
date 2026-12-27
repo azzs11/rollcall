@@ -147,3 +147,19 @@ check at those smaller drops comes before any run.
 **The removal check needs a new ruling (27 December 2026).** It is built on replay, which is no longer
 used as ground truth and fails the task check of decision 38. Gate 1 is not run until Akchhya rules on
 what replaces it; the proposal is decision 35's live design.
+
+**Ruled: the removal check becomes live, by decision 35's design (27 December 2026, Akchhya).** Each
+behavior's bonus is switched off from the window's start in a live continuation, and its drop is judged
+across seeds against the planting effect. A replay cannot test cause any more, so this is required.
+
+**Two things have to be settled before it is built:**
+
+- **The number of seeds.** That design was made for eight seeds and gate 1 has three. If L's drop has the
+  mean and spread it had in the variance study, three seeds show it 59% of the time and D1's 93%; five
+  seeds 97% and 100% (results/group_pilot_power.md). L could then lose its primary place for want of
+  seeds. Not a reason to loosen the rule. For Akchhya to rule.
+- **The specificity control** left open above. Decision 35 has none; it compares a behavior's drop with its
+  planting effect.
+
+The code waits for decision 39's pilot. The present check lives in truth/, which is part of every run's
+fingerprint, and changing it would make the pilot refuse its own originals.

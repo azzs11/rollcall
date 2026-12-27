@@ -26,7 +26,10 @@ and single runs get a wider limit (`rollcall.evaluate.validity`):
   task score, and dropping on an outcome biases what is left.
 - Only a fall counts.
 
-**The 0.20 is proposed, not yet ruled.** Both limits were set after the scores had been seen: 0.20 is a
+**Approved by Akchhya the same day**, with an addition: the number of flagged runs is reported, every
+verdict is computed with them and without them, and if the two differ it reads "not settled".
+
+Both limits were set after the scores had been seen: 0.20 is a
 round number just above the largest live fall, near what one reseeded run in twenty would pass. No
 verdict below hangs on it. A kind's mean is itself noisy, so eight sound runs can fail by chance now
 and then.
@@ -42,8 +45,10 @@ and then.
 
 - **Gate 1's removal check is a replay** (decision 8, `replay_without`), of the kind that fails here. It
   cannot test a behavior's cause as built. Decision 35's live runs, with the bonus taken out, are the
-  design that can. **For Akchhya to rule before gate 1 runs.** No dev run exists, so nothing is lost.
-- **Angle B's top-k removal is a replay too** (decision 22). Same question, later.
+  design that can. **Ruled the same day: the check becomes live, by that design** (decision 8). No dev
+  run exists, so nothing is lost.
+- **Angle B's top-k removal is a replay too** (decision 22). **Known gap**, left for later by the same
+  ruling. No top-k removal is run or reported until it is closed.
 - **Earlier replay evidence**: decision 32's removal verdicts, and the removals decision 29 cites for
   D2, come from runs that fail the check. That D2 could not be planted on its own rests on trained
   runs, not on replays.
@@ -61,7 +66,7 @@ same kind of evidence, and the report should say which is which:
 |---|---|---|
 | Replay cannot measure one rollout | decision 37, 32 replays, readings fixed beforehand | measured, start of the window only |
 | Replays stop doing the task | results/task_check.md | observed afterwards, not yet confirmed |
-| Live, one rollout is lost in the noise | reseeding moves a run by about 0.3 of the planting effect; one paid rollout's even share of that effect is 0.001 to 0.005 of the noise (results/group_pilot_power.md) | **estimated**: no single rollout has been masked live, and even shares are assumed |
+| Live, one rollout is lost in the noise | reseeding moves a run by about 0.3 of the planting effect; one paid rollout's even share of that effect is 0.001 to 0.005 of the noise (results/group_pilot_power.md) | **estimated**: no single rollout has been masked live, and even shares are assumed. Decision 39 measures it |
 | A group can be measured live | whole bonuses only (decision 35) | the size needed is decision 39's question |
 
 The replays are not evidence about replay over short horizons. These ran for 140 to 170 steps.

@@ -80,6 +80,15 @@ down before the results they govern, with the record each comes from.
   December 2026). Not yet written.
 - **Truth is live and group-level** (ruling of 27 December 2026, decision 38). Replay is no longer used
   as ground truth, for A1, A2 or Stretch C. Per-rollout truth is reported as not measurable here, with
-  what was measured and what was estimated told apart. What a group is waits for decision 39.
+  what was measured and what was estimated told apart. A group is a span of steps with its pay taken
+  out, and attribution methods are judged by their scores summed over it (decisions 12 and 39).
+- **What Angle A reports depends on the shortest usable span, fixed before the pilot runs** (ruling of
+  27 December 2026, decision 39). For each behavior: at 20 steps or less, estimators are compared on
+  spans of that length. At 40 or more, or if none is usable, that length is the main result and
+  estimator comparisons are labelled exploratory.
 - **Every counterfactual run has to pass a task check** (same ruling). A kind of run whose task score
-  falls on average more than 0.05 below its matching originals' is not read for any behavior.
+  falls on average more than 0.05 below its matching originals' is not read for any behavior. Runs
+  falling more than 0.20 are flagged and counted, and a verdict that changes without them reads "not
+  settled".
+- **Gate 1's removal check is live**, by decision 35's design (same day, decision 8). Its number of seeds
+  and its control are still to be ruled. Angle B's top-k removal is a known gap (decision 22).

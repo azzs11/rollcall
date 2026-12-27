@@ -6,7 +6,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from group_pilot_power import SEEDS, clears, pairing, reruns
+from group_pilot_power import SEEDS, clears, pairing, readings, reruns
 
 
 def test_no_effect_clears_at_the_stated_rate():
@@ -29,3 +29,9 @@ def test_pairing_rates_match_simulated_runs():
 
 def test_an_effect_as_large_as_the_noise_needs_eight_reruns():
     assert 7 < reruns(1, 1) < 8
+
+
+def test_readings_tell_nothing_from_a_large_effect():
+    none, large = readings(0, 300), readings(2.5, 300)
+    assert none["usable"] < 0.02 and none["too small"] > 0.85
+    assert large["usable"] > 0.95 and large["too small"] < 0.01
