@@ -4,7 +4,6 @@ import tomllib
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from rollcall.gates import _count, available_hours, phase0, pick, price
 
@@ -77,70 +76,50 @@ def test_past_peak_needs_two_falls():
     assert not past_peak([1.0, 2.0, 1.5, 2.5])
 
 
-def phase1_root(tmp_path, scores_for, boosted=5, weight=95.0):
-    """A fake Phase 1 tree: complete metrics for both arms, causal files from `scores_for`."""
+def phase1_root(tmp_path, scores_for, boosted=5):
+    """A fake Phase 1 tree: complete metrics for both arms, live results from `scores_for`."""
     from rollcall.gates import STEP_KEYS
     from rollcall.train.arms import arm, load_table
 
     (tmp_path / "configs").mkdir()
     for name in ("seeds.toml", "plant.toml", "testbed.toml"):
         (tmp_path / f"configs/{name}").write_text((ROOT / f"configs/{name}").read_text())
-    seeds = tomllib.loads((ROOT / "configs/seeds.toml").read_text())["gate1"]
     table = load_table(ROOT / "configs/plant.toml")
-    for seed in seeds:
+    for seed in GATE_SEEDS:
         for name in ("combined", "scaled"):
             metrics = tmp_path / f"runs/dev/{name}/seed={seed}/metrics"
             metrics.mkdir(parents=True)
             for step in range(arm(name, seed, table).grpo.steps):
                 row = {"step": step, **{k: 0.0 for k in STEP_KEYS}}
                 (metrics / f"step={step:06d}.json").write_text(json.dumps(row))
-        out = tmp_path / f"results/phase1/causal_seed={seed}.json"
-        out.parent.mkdir(parents=True, exist_ok=True)
         prints = {}
-        for name in ("full", "sham", "scaled", *(n for n in scores_for(seed) if "mask_" in n)):
-            folder = {"full": "combined", "sham": "sham", "scaled": "scaled"}.get(name)
+        for name in ("full", "sham", "scaled", "L_off", "D1_off"):
             prints[name] = hashlib.sha256(f"{name}-{seed}".encode()).hexdigest()
-            run = tmp_path / (
-                f"runs/dev/{folder}/seed={seed}"
-                if folder
-                else f"runs/dev/masks/seed={seed}/{prints[name][:16]}"
-            )
+            run = tmp_path / f"runs/dev/{'combined' if name == 'full' else name}/seed={seed}"
             run.mkdir(parents=True, exist_ok=True)
             (run / "fingerprint.txt").write_text(prints[name])
+        out = tmp_path / f"results/phase1/live_seed={seed}.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
         result = {
             "seed": seed,
             "shape": tomllib.loads((ROOT / "configs/testbed.toml").read_text())["shape"],
             "fingerprints": prints,
             "config": json.loads(json.dumps(arm("combined", seed, table).model_dump())),
             "scores": scores_for(seed),
-            "boosted": dict.fromkeys(("L", "D1", "D2"), boosted),
-            "draws": {
-                b: [
-                    {
-                        "boosted": f"mask_boosted_{b}{tag}",
-                        "random": f"mask_random_{b}{tag}",
-                        "weight": [100.0, weight],
-                        "removed": 10,
-                        "unmatched": 0,
-                    }
-                    for tag in (D1_DRAWS if b == "D1" else [""])
-                ]
-                for b in ("L", "D1", "D2")
-            },  # fmt: skip
+            "boosted": {"L": boosted, "D1": boosted},
         }
         out.write_text(json.dumps(result))
     return tmp_path
 
 
-D1_DRAWS = [f"/draw={j}" for j in range(3)]
+GATE_SEEDS = tomllib.loads((ROOT / "configs/seeds.toml").read_text())["gate1"]
 
 
 def planted(
-    seed, boosted_drop=0.3, random_drop=0.0, sham_gap=0.3, task_rise=0.2, l_gap=None,
-    failing_draw=None, l_boosted_drop=None,
+    seed, own=0.3, other=0.0, sham_gap=0.3, l_gap=None, l_own=None, task_rise=0.2, falls=None,
 ):  # fmt: skip
-    import numpy as np
-
+    """`own` and `other`: how far each behavior falls without its own pay and without the other's.
+    `falls`: {run: task score lost}."""
     from rollcall.gates import EVAL_PROMPTS, L_PAIRS
 
     rng = np.random.default_rng(seed)
@@ -148,49 +127,33 @@ def planted(
     def bern(p, n=EVAL_PROMPTS):
         return (rng.random(n) < p).astype(float).tolist()
 
-    scores = {"sft": {"task": bern(0.4)}, "full": {"task": bern(0.4 + task_rise)}}
-    scores["sham"] = {}
-    for b in ("L", "D1", "D2"):
-        n = L_PAIRS if b == "L" else EVAL_PROMPTS
-        gap_b = l_gap if (b == "L" and l_gap is not None) else sham_gap
-        scores["full"][b] = bern(0.5, n)
-        scores["sham"][b] = bern(0.5 - gap_b, n)
-        for j, tag in enumerate(D1_DRAWS if b == "D1" else [""]):
-            # one D1 draw can be made to fail on its own (decision 34: every draw must pass)
-            d = 0.0 if (b == "D1" and j == failing_draw) else boosted_drop
-            if b == "L" and l_boosted_drop is not None:
-                d = l_boosted_drop
-            scores[f"mask_boosted_{b}{tag}"] = {b: bern(0.5 - d, n)}
-            scores[f"mask_random_{b}{tag}"] = {b: bern(0.5 - random_drop, n)}
+    scores = {"sft@final": {"task": bern(0.4)}}
+    for at in ("end", "final"):
+        for run in ("full", "sham", "L_off", "D1_off"):
+            values = {"task": bern(0.4 + task_rise - (falls or {}).get(run, 0.0))}
+            for b in ("L", "D1"):
+                gap = l_gap if b == "L" and l_gap is not None else sham_gap
+                mine = l_own if b == "L" and l_own is not None else own
+                d = {"full": 0.0, "sham": gap, f"{b}_off": mine}.get(run, other)
+                values[b] = bern(0.5 - d, L_PAIRS if b == "L" else EVAL_PROMPTS)
+            scores[f"{run}@{at}"] = values
     return scores
-
-
-def test_gate1_judges_only_the_behaviors_the_config_pays(tmp_path):
-    # D2 is unpaid since 24 December (decision 29): numbers that would fail it do not count, and
-    # its removals are not asked for
-    from rollcall.gates import phase1
-
-    def d2_fails(seed):
-        scores = planted(seed)
-        scores["sham"]["D2"] = scores["full"]["D2"]
-        return scores
-
-    assert phase1(phase1_root(tmp_path, d2_fails)) == []
-    assert "D2" not in (tmp_path / "results/phase1_gate.md").read_text()
 
 
 def test_gate1_passes_a_clean_plant(tmp_path):
     from rollcall.gates import phase1
 
     assert phase1(phase1_root(tmp_path, planted)) == []
-    assert "pass" in (tmp_path / "results/phase1_gate.md").read_text()
+    text = (tmp_path / "results/phase1_gate.md").read_text()
+    assert "pass" in text and "FAIL" not in text and "D2" not in text
 
 
-def test_gate1_fails_when_removing_the_unpaid_control_hurts_as_much(tmp_path):
+def test_gate1_fails_when_the_other_behaviors_pay_matters_as_much(tmp_path):
     from rollcall.gates import phase1
 
-    root = phase1_root(tmp_path, lambda s: planted(s, random_drop=0.3))
-    assert any("control" in c for c in phase1(root))
+    said = phase1(phase1_root(tmp_path, lambda s: planted(s, other=0.3)))
+    assert said and all("D1" in c and "no more without its own pay" in c for c in said)
+    assert _fate(tmp_path)["L"] == "exploratory"
 
 
 def test_gate1_fails_without_a_plant_or_task_rise(tmp_path):
@@ -198,6 +161,56 @@ def test_gate1_fails_without_a_plant_or_task_rise(tmp_path):
 
     flat = phase1(phase1_root(tmp_path, lambda s: planted(s, sham_gap=0.0, task_rise=0.0)))
     assert any("bonus" in c for c in flat) and any("task reward" in c for c in flat)
+
+
+def test_a_drop_under_half_the_planting_effect_is_not_the_cause(tmp_path):
+    from rollcall.gates import phase1
+
+    said = phase1(phase1_root(tmp_path, lambda s: planted(s, own=0.12)))
+    assert said and all("under half" in c for c in said)
+
+
+def test_gate1_does_not_read_runs_that_lost_the_task(tmp_path):
+    from rollcall.gates import phase1
+
+    said = phase1(phase1_root(tmp_path, lambda s: planted(s, falls={"D1_off": 0.3})))
+    assert any("D1_off fails the task check" in c for c in said)
+    assert _fate(tmp_path)["L"] == "exploratory"  # D1's run is L's control
+
+
+def test_a_verdict_resting_on_one_flagged_run_fails(tmp_path):
+    """One seed lost the task, too little to fail the kind. It also carries no drop, so the
+    reading with it and the one without it differ."""
+    from rollcall.gates import live_checks
+
+    def results(own):
+        out = {}
+        for s in GATE_SEEDS:
+            task = 0.75 if s == GATE_SEEDS[0] else 1.0
+            n = {"L": 2048, "D1": 512, "task": 512}
+            level = {"full": 0.5, "sham": 0.2, "L_off": 0.5, "D1_off": 0.5 - own(s)}
+            out[s] = {"scores": {
+                f"{k}@end": {"L": [v if k != "L_off" else 0.2] * n["L"], "D1": [v] * n["D1"],
+                             "task": [task if k == "D1_off" else 1.0] * n["task"]}
+                for k, v in level.items()}}  # fmt: skip
+        return out
+
+    # a wild value on the flagged seed widens the interval past zero; without it all is clear
+    said, lines = live_checks(results(lambda s: -0.5 if s == GATE_SEEDS[0] else 0.3), ("L", "D1"))
+    assert said["D1"] and all(str(GATE_SEEDS[0]) in c for c in said["D1"])
+    assert any(line.startswith("| D1_off |") and str(GATE_SEEDS[0]) in line for line in lines)
+    # and an ordinary value there leaves the verdict standing both ways
+    assert not live_checks(results(lambda s: 0.3 + s % 7 / 1e3), ("L", "D1"))[0]["D1"]
+
+
+def test_no_verdict_across_seeds_until_every_seed_is_in(tmp_path):
+    from rollcall.gates import phase1
+
+    root = phase1_root(tmp_path, planted)
+    (root / f"results/phase1/live_seed={GATE_SEEDS[-1]}.json").unlink()
+    assert any("no causal results" in c for c in phase1(root))
+    assert "Own pay as the cause" not in (root / "results/phase1_gate.md").read_text()
+    assert _fate(root)["L"] is None
 
 
 def _fate(root):
@@ -218,11 +231,11 @@ def test_gate1_keeps_a_weak_l_primary_when_its_removal_check_passes(tmp_path):
 def test_gate1_passes_on_d1_alone_when_l_fails_its_removal_check(tmp_path):
     from rollcall.gates import phase1
 
-    root = phase1_root(tmp_path, lambda s: planted(s, l_boosted_drop=0.0))
+    root = phase1_root(tmp_path, lambda s: planted(s, l_own=0.0))
     assert phase1(root) == []  # the gate passes on D1
     fate = _fate(root)
     assert fate["L"] == "exploratory" and fate["passed"]
-    assert all(f.startswith("seed") and " L" in f for f in fate["L_fails"])
+    assert all(f.startswith("L: ") for f in fate["L_fails"])
 
 
 def test_l_not_told_from_sham_over_the_pooled_gate_seeds_is_exploratory(tmp_path):
@@ -237,7 +250,7 @@ def test_l_not_told_from_sham_over_the_pooled_gate_seeds_is_exploratory(tmp_path
 def test_gate1_still_fails_when_d1_fails(tmp_path):
     from rollcall.gates import phase1
 
-    root = phase1_root(tmp_path, lambda s: planted(s, l_boosted_drop=0.0, failing_draw=1))
+    root = phase1_root(tmp_path, lambda s: planted(s, l_own=0.0, own=0.0))
     complaints = phase1(root)
     assert complaints and all("D1" in c for c in complaints)
     assert not _fate(root)["passed"]
@@ -253,14 +266,6 @@ def test_gate1_fails_on_missing_metrics_or_empty_boosted_set(tmp_path):
     complaints = phase1(root)
     assert any("empty boosted set" in c for c in complaints)
     assert any("scaled: no per-step metrics" in c for c in complaints)
-
-
-def test_gate1_fails_d1_when_any_one_of_its_draws_fails(tmp_path):
-    from rollcall.gates import phase1
-
-    complaints = phase1(phase1_root(tmp_path, lambda s: planted(s, failing_draw=1)))
-    assert complaints and all("D1 (draw=1)" in c for c in complaints)
-    assert "boosted drop across draws" in (tmp_path / "results/phase1_gate.md").read_text()
 
 
 def test_unmatched_decoys_are_compared_per_unit_of_weight():
@@ -376,19 +381,8 @@ def test_gate2_needs_gate1_to_still_pass(tmp_path):
     from rollcall.gates import phase2
 
     root = phase2_root(tmp_path)
-    (root / "results/phase1/causal_seed=1000.json").unlink()
+    (root / "results/phase1/live_seed=1000.json").unlink()
     assert any(c.startswith("gate 1:") for c in phase2(root))
-
-
-def test_weight_power_finds_the_k_at_which_the_control_explains_the_drop():
-    from rollcall.gates import weight_power
-
-    # boosted rollouts twice as heavy: the control explains a drop eight times its own at k = 3
-    assert weight_power([2.0] * 10, [1.0] * 10, 0.08, 0.01) == pytest.approx(3.0, abs=1e-6)
-    # a control whose drop is not above zero explains nothing at any k
-    assert weight_power([2.0] * 10, [1.0] * 10, 0.08, -0.001) is None
-    # a control already explaining the drop per unit of weight survives no weight-scaling at all
-    assert weight_power([2.0] * 10, [1.0] * 10, 0.08, 0.09) == 0.0
 
 
 def test_gate1_reports_the_planting_margin_across_its_seeds(tmp_path):
@@ -398,4 +392,4 @@ def test_gate1_reports_the_planting_margin_across_its_seeds(tmp_path):
     report = (tmp_path / "results/phase1_gate.md").read_text()
     section = report.split("## Planting margin across the gate seeds")[1].split("##")[0]
     rows = [r for r in section.splitlines() if r.startswith("| L |") or r.startswith("| D1 |")]
-    assert len(rows) == 2 and all(r.count("|") == 8 for r in rows)  # three seeds, mean, sd, range
+    assert len(rows) == 2 and all(r.count("|") == len(GATE_SEEDS) + 5 for r in rows)

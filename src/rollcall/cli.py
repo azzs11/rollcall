@@ -205,18 +205,18 @@ def main() -> None:
     elif args.command == "causal":
         import tomllib
 
+        from rollcall.evaluate.live_check import live_check
         from rollcall.lang.tokenizer import load
         from rollcall.train.arms import load_table
-        from rollcall.truth.causal import causal_check
 
         seeds = tomllib.loads(Path("configs/seeds.toml").read_text())
         if args.seed not in seeds["dev"]:
             sys.exit(f"{args.seed} is not a dev seed; test seeds wait for the frozen analysis plan")
         shape = tomllib.loads(Path("configs/testbed.toml").read_text())["shape"]
-        result = causal_check(
+        result = live_check(
             args.seed, shape, load(), args.sft, load_table(), args.runs, args.results
         )
-        print(json.dumps({"boosted": result["boosted"], "draws": result["draws"]}))
+        print(json.dumps({"seed": args.seed, "boosted": result["boosted"]}))
     elif args.command == "truth":
         from rollcall.truth.sweep import sweep
 

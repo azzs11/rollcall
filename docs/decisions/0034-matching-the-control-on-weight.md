@@ -1,5 +1,8 @@
 # 34. Gate 1's matched control cannot match a paid set (proposed, not adopted)
 
+**Superseded for gate 1 (27 December 2026).** The removal check is live, its control is the other
+behavior's pay, and the three weight checks below are no longer run (decision 8).
+
 23 December 2026. Proposed; Akchhya rules. Nothing in the gate is changed until she does.
 
 ## What was found

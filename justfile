@@ -21,13 +21,13 @@ bench:
 gate phase:
     uv run rollcall gate {{phase}}
 
-# Phase 1 causal checks for the gate seeds, one process and one thread each, side by side. Each
-# resumes where it stopped and refuses runs made under other settings. Logs in runs/dev/logs.
+# Gate 1's live runs, five seeds at a time, one thread each. A seed resumes where it stopped and
+# refuses runs made under other settings. Logs in runs/dev/logs.
 phase1 sft="runs/sft/rescaled/policy.pt":
     mkdir -p runs/dev/logs
-    for s in $(uv run python -c "import tomllib;print(*tomllib.load(open('configs/seeds.toml','rb'))['gate1'])"); do \
-        OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 uv run rollcall causal $s --sft {{sft}} > runs/dev/logs/causal_$s.log 2>&1 & \
-    done; wait
+    uv run python -c "import tomllib;print(*tomllib.load(open('configs/seeds.toml','rb'))['gate1'])" \
+        | tr ' ' '\n' | OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 caffeinate -ims xargs -P 5 -I{} \
+        sh -c 'uv run rollcall causal {} --sft {{sft}} > runs/dev/logs/live_{}.log 2>&1'
     uv run rollcall gate 1
 
 # Bonuses and the scaled arm's KL weight on the tuning seeds (decision 15); writes configs/plant.toml.

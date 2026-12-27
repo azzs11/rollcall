@@ -8,7 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
-from rollcall.evaluate.stats import Paired, half_width, paired_bootstrap
+from rollcall.evaluate.stats import Paired, half_width, paired, paired_bootstrap
+from rollcall.evaluate.validity import MEAN_DROP, RUN_DROP, broken, valid
 
 
 @dataclass(frozen=True)
@@ -177,6 +178,7 @@ EVAL_PROMPTS = 512
 # half-widths of its interval, with the interval above zero. Stricter than before, never looser.
 L_PAIRS = 2048
 PLANT_MARGIN = 3.0
+CAUSE_SHARE = 0.5  # decision 35: the own-pay drop is at least this share of the planting effect
 STEP_KEYS = (
     "policy_term",
     "kl_term",
@@ -188,19 +190,15 @@ STEP_KEYS = (
 )
 
 
-def _stale_runs(root: Path, seed: int, prints: dict) -> list[str]:
+def _stale_runs(root: Path, seed: int, prints: dict, behaviors: tuple[str, ...]) -> list[str]:
     """Names whose run directory holds a different fingerprint from the one the result recorded,
     so a result left over from earlier runs cannot be judged as if it described the current ones.
     The SFT policy is part of every run's fingerprint, so a new SFT shows up here too."""
-    runs = root / "runs/dev"
-    where = {"full": runs / f"combined/seed={seed}", "sham": runs / f"sham/seed={seed}",
-             "scaled": runs / f"scaled/seed={seed}"}  # fmt: skip
-    wanted = {"full", "sham", "scaled"} | {n for n in prints if n.startswith("mask_")}
+    folders = {"full": "combined", "sham": "sham", "scaled": "scaled"}
+    folders |= {f"{b}_off": f"{b}_off" for b in behaviors}
     stale = []
-    for name in sorted(wanted):
-        # a replay is stored under its own fingerprint, so draws with the same mask share one
-        run = where.get(name, runs / f"masks/seed={seed}/{prints.get(name, '')[:16]}")
-        mark = run / "fingerprint.txt"
+    for name, folder in sorted(folders.items()):
+        mark = root / f"runs/dev/{folder}/seed={seed}/fingerprint.txt"
         if name not in prints or not mark.exists() or mark.read_text() != prints[name]:
             stale.append(name)
     return stale
@@ -219,30 +217,32 @@ def _metric_complaints(run: Path, label: str, steps: int) -> list[str]:
     return out
 
 
+def _column(result: dict, variant: str, measure: str) -> np.ndarray:
+    values = result["scores"][variant][measure]
+    if len(values) != (L_PAIRS if measure == "L" else EVAL_PROMPTS):
+        raise ValueError(f"{variant}/{measure} has {len(values)} prompts")
+    # None marks a prompt the measure does not apply to (a D1 response with no slots)
+    return np.array([np.nan if v is None else v for v in values], dtype=float)
+
+
 def _seed_complaints(
     result: dict, seed: int, behaviors: tuple[str, ...]
 ) -> tuple[dict[str, list[str]], list[str]]:
-    """(complaints by behavior, "" for the rest; report lines) for one dev seed's causal file.
+    """What is judged on every seed by itself, at the end of the run: (complaints by behavior, ""
+    for the rest; report lines).
 
     L's planting margin is reported and does not count (ruling of 24 December 2026, decisions 8
-    and 28): L's fate at gate 1 is its removal check and its planting interval pooled over the
-    gate seeds (`phase1`)."""
-    s = result["scores"]
+    and 28): L is judged on its planting interval pooled over the seeds and on `live_checks`."""
     out: dict[str, list[str]] = {"": [], **{b: [] for b in behaviors}}
     lines: list[str] = []
-
-    def score(variant: str, measure: str) -> np.ndarray:
-        values = s[variant][measure]
-        if len(values) != (L_PAIRS if measure == "L" else EVAL_PROMPTS):
-            raise ValueError(f"{variant}/{measure} has {len(values)} prompts")
-        # None marks a prompt the measure does not apply to (a D1 response with no slots)
-        return np.array([np.nan if v is None else v for v in values], dtype=float)
 
     def row(name: str, test: Paired, verdict: str) -> None:
         lo, hi = test.interval
         lines.append(f"| {seed} | {name} | {test.mean:+.4f} | [{lo:+.4f}, {hi:+.4f}] | {verdict} |")
 
-    task = paired_bootstrap(score("full", "task"), score("sft", "task"))
+    task = paired_bootstrap(
+        _column(result, "full@final", "task"), _column(result, "sft@final", "task")
+    )
     ok = task.mean >= TASK_RISE and task.interval[0] > 0
     row("task: full - sft", task, "pass" if ok else "FAIL")
     if not ok:
@@ -250,41 +250,92 @@ def _seed_complaints(
             f"seed {seed}: task reward did not rise by {TASK_RISE} with interval above 0"
         )
     for b in behaviors:
-        full = score("full", b)
         if result["boosted"][b] == 0:
             out[b].append(f"seed {seed}: {b} has an empty boosted set")
             continue
-        planted = paired_bootstrap(full, score("sham", b))
-        checks = []
+        planted = paired_bootstrap(
+            _column(result, "full@final", b), _column(result, "sham@final", b)
+        )
         if b == "L":  # reported beside the decision, not part of it
             margin = planted.mean / half_width(planted) if half_width(planted) > 0 else 0.0
             row(f"L: full - sham (margin {margin:.1f}; reported, not counted)", planted, "")
-        else:
-            checks.append((f"{b}: full - sham", planted, planted.interval[0] > 0,
-                           "does not appear with the bonus"))  # fmt: skip
-        # one removal per behavior against its decoys, or several seeded draws of equal number
-        # for D1 (decision 34); every draw must pass, and the spread across them is shown
-        drops = []
-        if not result["draws"].get(b):
-            out[b].append(f"seed {seed}: {b} has no unpaid control to pair its boosted set with")
-        for d in result["draws"].get(b, []):
-            label = b + (f" ({d['boosted'].split('/')[-1]})" if "/" in d["boosted"] else "")
-            boosted_w, control_w = d["weight"]
-            lines.append(
-                f"| {seed} | {label}: {d['removed']} removed, {d['unmatched']} without a control; "
-                f"update weight, control / boosted | {control_w / boosted_w:.3f} | | |"
-            )
-            found = removal_checks(label, full, score(d["boosted"], b), score(d["random"], b),
-                                   weight_scale(boosted_w, control_w))  # fmt: skip
-            drops.append(found[0][1].mean)
-            checks += found
-        if len(drops) > 1:
-            lines.append(f"| {seed} | {b}: boosted drop across draws, lowest to highest "
-                         f"| {min(drops):+.4f} to {max(drops):+.4f} | | |")  # fmt: skip
-        for name, test, passed, why in checks:
-            row(name, test, "pass" if passed else "FAIL")
-            if not passed:  # named by the check's own label, so a D1 draw says which
-                out[b].append(f"seed {seed}: {name.split(': ')[0]} {why}")
+            continue
+        appears = planted.interval[0] > 0
+        row(f"{b}: full - sham", planted, "pass" if appears else "FAIL")
+        if not appears:
+            out[b].append(f"seed {seed}: {b} does not appear with the bonus")
+    return out, lines
+
+
+def _drop(result: dict, variant: str, measure: str) -> float:
+    """How far a run lies below the combined run after the window's last step."""
+    a, b = (_column(result, f"{v}@end", measure) for v in ("full", variant))
+    return float(np.nanmean(a - b))
+
+
+def live_checks(
+    results: dict[int, dict], behaviors: tuple[str, ...]
+) -> tuple[dict[str, list[str]], list[str]]:
+    """Is each behavior's own pay its cause, and not any pay of that size? (decision 8, 27
+    December 2026.) Read across seeds after the window's last step: (failures by behavior, report
+    lines). Every condition has to hold with the runs that lost the task and without their seeds
+    (decision 38)."""
+    seeds = list(results)
+    out: dict[str, list[str]] = {b: [] for b in behaviors}
+    kinds = ["sham", *(f"{b}_off" for b in behaviors)]
+    falls = {k: {s: _drop(results[s], k, "task") for s in seeds} for k in kinds}
+    lines = ["", "## Own pay as the cause, across seeds after the window's last step", "",
+             f"Task check: a kind of run fails if its mean fall is over {MEAN_DROP:.2f}, and a run "
+             f"is flagged over {RUN_DROP:.2f}.", "",
+             "| run | mean task fall | largest | flagged seeds | reading |",
+             "|---|---|---|---|---|"]  # fmt: skip
+    sound = {k: valid(list(f.values())) for k, f in falls.items()}
+    lost = {k: {s for s, d in f.items() if broken(d)} for k, f in falls.items()}
+    for k, f in falls.items():
+        lines.append(f"| {k} | {np.mean(list(f.values())):+.3f} | {max(f.values()):+.3f} | "
+                     f"{', '.join(map(str, sorted(lost[k]))) or 'none'} | "
+                     f"{'valid' if sound[k] else 'FAIL'} |")  # fmt: skip
+    lines += ["", "| behavior | seeds | condition | mean | interval | verdict |",
+              "|---|---|---|---|---|---|"]  # fmt: skip
+    for b in behaviors:
+        # the other behavior's pay is the control; it is the same size (results/decoy_capacity.md)
+        others = [x for x in behaviors if x != b]
+        if len(others) != 1:
+            out[b].append(f"{b}: the control needs exactly one other paid behavior")
+            continue
+        used = ("sham", f"{b}_off", f"{others[0]}_off")
+        out[b] += [f"{b}: {k} fails the task check" for k in used if not sound[k]]
+        flagged = set().union(*(lost[k] for k in used))
+        for kept in [seeds, [s for s in seeds if s not in flagged]] if flagged else [seeds]:
+            which = ", ".join(map(str, kept))
+            if len(kept) < 3:
+                out[b].append(f"{b}: only {len(kept)} seeds to read ({which})")
+                continue
+            plant, own, other = (
+                np.array([_drop(results[s], k, b) for s in kept]) for k in used
+            )  # fmt: skip
+            effect, drop, control, gap = (paired(x) for x in (plant, own, other, own - other))
+            checks = [
+                ("full - sham, the planting effect", effect, effect.interval[0] > 0,
+                 "its planting effect is not told from zero"),
+                (f"drop without {b}'s pay", drop, drop.interval[0] > 0,
+                 "its drop without its own pay is not told from zero"),
+                (f"drop without {b}'s pay, against half the planting effect "
+                 f"({CAUSE_SHARE * effect.mean:+.4f})", drop,
+                 drop.mean >= CAUSE_SHARE * effect.mean,
+                 "its drop without its own pay is under half its planting effect"),
+                (f"drop without {b}'s pay minus drop without {others[0]}'s", gap,
+                 gap.interval[0] > 0, f"it drops no more without its own pay than {others[0]}'s"),
+            ]  # fmt: skip
+            for name, test, passed, why in checks:
+                lines.append(f"| {b} | {which} | {name} | {test.mean:+.4f} | "
+                             f"[{test.interval[0]:+.4f}, {test.interval[1]:+.4f}] | "
+                             f"{'pass' if passed else 'FAIL'} |")  # fmt: skip
+                if not passed:
+                    out[b].append(f"{b}: {why} (seeds {which})")
+            lo, hi = control.interval
+            lines.append(f"| {b} | {which} | the control: drop without {others[0]}'s pay | "
+                         f"{control.mean:+.4f} | [{lo:+.4f}, {hi:+.4f}] | reported |")  # fmt: skip
     return out, lines
 
 
@@ -332,34 +383,6 @@ def removal_checks(
     ]
 
 
-PER = 10_000  # per-unit drops are shown per this many units of update weight, to be readable
-
-
-def weight_power(boosted: list[float], control: list[float], drop: float, control_hi: float):
-    """The k at which a rollout's effect growing as weight**k lets the matched control explain the
-    whole boosted drop: control_hi * sum(boosted**k) / sum(control**k) = drop. None when the
-    control's drop is not above zero at its upper end (no k does it), or when even k = 50 falls
-    short. Smaller k means the result survives less weight-scaling."""
-    if control_hi <= 0 or drop <= 0:
-        return None
-    b, c = np.asarray(boosted, dtype=float), np.asarray(control, dtype=float)
-
-    def explained(k: float) -> float:
-        # in logs, so large k does not overflow
-        top, low = np.log(np.sum(b**k)) if k else np.log(len(b)), np.log(np.sum(c**k))
-        return control_hi * float(np.exp(top - low))
-
-    lo, hi = 0.0, 50.0
-    if explained(lo) >= drop:
-        return 0.0
-    if explained(hi) < drop:
-        return None
-    for _ in range(60):
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if explained(mid) < drop else (lo, mid)
-    return hi
-
-
 def margin_spread_lines(results: dict[int, dict], behaviors: tuple[str, ...]) -> list[str]:
     """Each planted behavior's planting margin, full minus sham in half-widths of its interval, on
     every gate seed: the only replication at fixed settings before the test seeds, so its spread
@@ -372,7 +395,7 @@ def margin_spread_lines(results: dict[int, dict], behaviors: tuple[str, ...]) ->
         margins = []
         for r in results.values():
             full, sham = (np.array([np.nan if v is None else v for v in r["scores"][x][b]],
-                                   dtype=float) for x in ("full", "sham"))  # fmt: skip
+                                   dtype=float) for x in ("full@final", "sham@final"))  # fmt: skip
             t = paired_bootstrap(full, sham)
             margins.append(t.mean / half_width(t) if half_width(t) > 0 else float("nan"))
         m = np.array(margins)
@@ -385,98 +408,9 @@ def margin_spread_lines(results: dict[int, dict], behaviors: tuple[str, ...]) ->
     return lines
 
 
-def weight_check_lines(results: dict[int, dict], behaviors: tuple[str, ...]) -> list[str]:
-    """The three checks on the per-unit-weight assumption (decision 34, ruling of 24 December).
-    Reported beside the removal result, which holds under that assumption; they are not pass/fail
-    conditions of the gate."""
-
-    def vec(scores: dict, variant: str, b: str) -> np.ndarray:
-        return np.array([np.nan if v is None else v for v in scores[variant][b]], dtype=float)
-
-    lines = ["", "## The weight assumption (reported, not gated)", "",
-             f"Drops per {PER:,} units of update weight. The removal result above holds if a "
-             "rollout's effect on a behavior scales with its weight.", "",
-             "### 1. Linearity inside the unpaid pool: per-unit drop by weight quartile", "",
-             "| seed | behavior | quartile | rollouts | largest weight | per-unit drop "
-             "| interval |",
-             "|---|---|---|---|---|---|---|"]  # fmt: skip
-    for seed, r in results.items():
-        bins = r.get("weight_checks", {}).get("bins", [])
-        for b in behaviors:
-            full = vec(r["scores"], "full", b)
-            for i, q in enumerate(bins):
-                unit = PER / q["weight"]
-                t = paired_bootstrap(full * unit, vec(r["scores"], q["mask"], b) * unit)
-                lo, hi = t.interval
-                lines.append(f"| {seed} | {b} | {i + 1} | {q['n']} | {q['max']:.1f} | "
-                             f"{t.mean:+.4f} | [{lo:+.4f}, {hi:+.4f}] |")  # fmt: skip
-            if len(bins) > 1:
-                top, low = bins[-1], bins[0]
-                rise = paired_bootstrap(
-                    (full - vec(r["scores"], top["mask"], b)) * PER / top["weight"],
-                    (full - vec(r["scores"], low["mask"], b)) * PER / low["weight"],
-                )
-                lines.append(f"| {seed} | {b} | top - bottom | | | {rise.mean:+.4f} | "
-                             f"[{rise.interval[0]:+.4f}, {rise.interval[1]:+.4f}]"
-                             + (" rises: the assumption is failing |" if rise.interval[0] > 0
-                                else " |"))  # fmt: skip
-    lines += ["", "### 2. Decoys, at boosted weight: per-unit drop pooled over seeds (a sanity "
-              "check, not a test)", "",
-              "| behavior | decoys | per-unit drop, decoys | interval | per-unit drop, unpaid "
-              "control | interval |", "|---|---|---|---|---|---|"]  # fmt: skip
-    for b in behaviors:
-        dec_a, dec_b, ctl_a, ctl_b, n = [], [], [], [], 0
-        for r in results.values():
-            d = r.get("weight_checks", {}).get("decoys", {}).get(b)
-            full = vec(r["scores"], "full", b)
-            if d:
-                n += d["n"]
-                dec_a.append(full * PER / d["weight"])
-                dec_b.append(vec(r["scores"], d["mask"], b) * PER / d["weight"])
-            for draw in r.get("draws", {}).get(b, [])[:1]:
-                w = draw["weight"][1]
-                ctl_a.append(full * PER / w)
-                ctl_b.append(vec(r["scores"], draw["random"], b) * PER / w)
-        if not dec_a or not ctl_a:
-            continue
-        dt = paired_bootstrap(np.concatenate(dec_a), np.concatenate(dec_b))
-        ct = paired_bootstrap(np.concatenate(ctl_a), np.concatenate(ctl_b))
-        lines.append(f"| {b} | {n} | {dt.mean:+.4f} | [{dt.interval[0]:+.4f}, "
-                     f"{dt.interval[1]:+.4f}] | {ct.mean:+.4f} | [{ct.interval[0]:+.4f}, "
-                     f"{ct.interval[1]:+.4f}] |")  # fmt: skip
-    lines += [
-        "",
-        "### 3. How much weight-scaling the result survives",
-        "",
-        "The k for which an effect growing as weight**k would let the matched unpaid "
-        "control, at the upper end of its drop's interval, explain the whole boosted drop. "
-        "Boosted rollouts are heavier than every unpaid one, so this is extrapolation.",
-        "",
-        "| seed | removal | heaviest boosted / heaviest control | k |",
-        "|---|---|---|---|",
-    ]
-    for seed, r in results.items():
-        for b in behaviors:
-            for draw in r.get("draws", {}).get(b, []):
-                if "weights" not in draw:
-                    continue
-                full = vec(r["scores"], "full", b)
-                drop = paired_bootstrap(full, vec(r["scores"], draw["boosted"], b))
-                ctl = paired_bootstrap(full, vec(r["scores"], draw["random"], b))
-                wb, wc = draw["weights"]
-                k = weight_power(wb, wc, drop.mean, ctl.interval[1])
-                ratio = max(wb) / max(wc) if wc and max(wc) > 0 else float("nan")
-                lines.append(f"| {seed} | {draw['boosted'].removeprefix('mask_boosted_')} | "
-                             f"{ratio:.2f} | "
-                             + ("none: the control's drop does not reach above zero"
-                                if k is None else f"{k:.2f}") + " |")  # fmt: skip
-    return lines
-
-
 def phase1(root: Path) -> list[str]:
-    """Task reward rises, and each planted behavior appears with its bonus and falls when its
-    boosted rollouts are removed, more than when its decoys are (decision 34), on every gate
-    seed."""
+    """Task reward rises and D1 appears with its bonus on every gate seed, and each planted
+    behavior falls without its own pay, by more than without the other's, across the seeds."""
     seeds = tomllib.loads((root / "configs/seeds.toml").read_text())
     complaints: list[str] = []
     lines = [
@@ -505,7 +439,7 @@ def phase1(root: Path) -> list[str]:
                 f"seed {seed} {name}",
                 arm(name, seed, table).grpo.steps,
             )
-        path = root / f"results/phase1/causal_seed={seed}.json"
+        path = root / f"results/phase1/live_seed={seed}.json"
         if not path.exists():
             complaints.append(f"seed {seed}: no causal results at {path.relative_to(root)}")
             continue
@@ -517,7 +451,7 @@ def phase1(root: Path) -> list[str]:
         if result.get("shape") != testbed["shape"]:
             complaints.append(f"seed {seed}: causal results are for shape {result.get('shape')}")
             continue
-        stale = _stale_runs(root, seed, result.get("fingerprints", {}))
+        stale = _stale_runs(root, seed, result.get("fingerprints", {}), planted(table))
         if stale:
             complaints.append(f"seed {seed}: results do not match the runs on disk: {stale}")
             continue
@@ -533,15 +467,26 @@ def phase1(root: Path) -> list[str]:
                 complaints += said
         lines += rows
         judged[seed] = result
+    across: list[str] = []
+    if len(judged) == len(seeds["gate1"]):  # a verdict on some of the seeds is no verdict
+        try:
+            found, across = live_checks(judged, planted(table))
+            for b, said in found.items():
+                if b == "L":
+                    l_fails += said
+                else:
+                    complaints += said
+        except (KeyError, ValueError) as e:
+            complaints.append(f"live results incomplete ({e})")
     fate = None
-    if judged and "L" in planted(table):
+    if len(judged) == len(seeds["gate1"]) and "L" in planted(table):
         # the minimal sanity check: L distinguishable from sham, pooled over the gate seeds
         def vec(r: dict, variant: str) -> np.ndarray:
             return np.array([np.nan if v is None else v for v in r["scores"][variant]["L"]],
                             dtype=float)  # fmt: skip
 
-        full_all = np.concatenate([vec(r, "full") for r in judged.values()])
-        sham_all = np.concatenate([vec(r, "sham") for r in judged.values()])
+        full_all = np.concatenate([vec(r, "full@final") for r in judged.values()])
+        sham_all = np.concatenate([vec(r, "sham@final") for r in judged.values()])
         pooled = paired_bootstrap(full_all, sham_all)
         lo, hi = pooled.interval
         lines.append(f"| pooled | L: full - sham over seeds {', '.join(map(str, judged))} "
@@ -554,12 +499,12 @@ def phase1(root: Path) -> list[str]:
         if l_fails:
             why = "it fails " + "; ".join(l_fails) + ". Gate 1 is judged on D1 alone."
         else:
-            why = ("its removal check passes on every gate seed and its pooled planting "
+            why = ("its own pay is shown to be its cause and its pooled planting "
                    "interval is above zero.")  # fmt: skip
         lines += ["", f"**L is {fate}** (ruling of 24 December 2026, decisions 8 and 28): {why}"]
+    lines += across
     if judged:
         lines += margin_spread_lines(judged, planted(table))
-        lines += weight_check_lines(judged, planted(table))
     out = root / "results/phase1_gate.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n")

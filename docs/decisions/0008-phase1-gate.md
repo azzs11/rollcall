@@ -191,4 +191,37 @@ the control because they were the largest updates in the run; for these two at t
 not so. The idea came from decision 35's seeds, so only the gate seeds test it.
 
 Nothing else in gate 1 changes, D1's planting rule on each seed included, now on six seeds. The code
-and configs/seeds.toml change once decision 39's pilot is finished.
+is below.
+
+## How the live check is built (27 December 2026, before any gate seed ran)
+
+`rollcall causal SEED` now runs `evaluate/live_check.py`: the combined, sham and scaled arms, then the
+combined run continued live from step 30 with L's bonus off, and with D1's off. It lies outside the
+folders that make up a run's fingerprint, so no stored run is invalidated. The old replay driver stays
+in truth/causal.py, unused by the gate; taking it out would change every fingerprint.
+
+**What is read where.**
+
+- After step 199, on each seed by itself, unchanged: the task rises, D1 appears over sham. L's planting
+  interval over sham, pooled over the seeds, is also unchanged.
+- After step 169, across seeds, by 95% t intervals, for L and D1 apart. All four have to hold:
+  - the planting effect, combined minus sham, is above zero;
+  - the drop without the behavior's own pay is above zero;
+  - that drop is at least half the planting effect (decision 35's rule);
+  - that drop minus the drop without the other's pay is above zero.
+- **Task check** (decision 38), after step 169, on the sham and both continuations. A kind of run whose
+  mean fall is over 0.05 fails every behavior that uses it. If a run is flagged, over 0.20, the four
+  conditions have to hold with that seed and without it.
+- There is no verdict across seeds until all six are in.
+
+**Checked on stored runs.** Given decision 35's eight seeds, the new reading returns that study's drops
+and intervals, and passes L and D1. That tests the code, not the claim.
+
+**Decision 34's three weight checks are gone from the gate.** They were reported and never decided
+anything. They tested whether effects scale with update weight, which mattered while the control was
+compared per unit of weight. The new control is not, and all of them were replays.
+
+**Cost:** 30 runs, 5,640 live steps and 60 scorings on top of six of the SFT policy, about 1.7 hours at
+five seeds at a time. About 14 GB of disk at the peak: each run's checkpoints other than steps 30, 170
+and 200 are deleted once it is scored, hashes first, as in decision 35. It has not been run and needs
+its own go-ahead.

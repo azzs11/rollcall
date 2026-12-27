@@ -45,6 +45,8 @@ down before the results they govern, with the record each comes from.
   Gate 1's linearity check fails the assumption when, on a seed, the top weight quartile's drop
   per unit of weight minus the bottom quartile's has a 95% paired-bootstrap interval wholly above
   zero. The report then says so beside the removal result. Nothing else marks it as failing.
+  **No longer used** (27 December 2026, decision 8): these checks were replays, and gate 1's live
+  control is not compared per unit of weight.
 - **A thin norm test is reported as underpowered** (ruling of 24 December 2026). When a method's
   norm-test AUROC (boosted against usable decoys, pooled over seeds) has an interval that holds
   both 0.5 and the method's AUROC for boosted against unpaid rollouts, the norm test is reported

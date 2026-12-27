@@ -1,9 +1,9 @@
 # Development and test seeds never overlap. Every choice in Phases 1 and 2 is made on dev seeds;
 # test seeds run only after docs/analysis_plan.md is frozen. Training seeds start at 1000
 # (rollcall.lang.sources), so these sit inside that range.
-dev = [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007]
+dev = [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010]
 test_from = 5000  # every test seed is at least this
-gate1 = [1000, 1001, 1002]  # the dev seeds `rollcall gate 1` judges
+gate1 = [1000, 1001, 1002, 1008, 1009, 1010]  # the dev seeds `rollcall gate 1` judges
 # Bonuses and KL weights are tuned on these, so the gate judges them on seeds they were not fitted
 # to (decision 15). 1005-1007 stay untouched for Phase 2.
 tuning = [1003, 1004]
