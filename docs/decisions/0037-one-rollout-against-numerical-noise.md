@@ -115,6 +115,22 @@ three paid for L, three paid for D1 and two unpaid, from the largest advantage d
 | 1003 | 35, 28 (+1.250); 43, 20 (+0.844); 40, 40 (+0.719) | 39 (+0.594); 4, 41 (+0.219) | 36 (-0.656); 51 (-0.063) |
 | 1004 | 44, 17 (+1.063); 44, 5 and 43, 25 (+0.844) | 5, 46, 33 (+0.219) | 63 (-0.750); 7 (-0.031) |
 
+**Two jitters a seed are moved to match L's masks** (Akchhya's ruling, the same day, still before any
+replay). L's masks start at steps 30 to 44 only because step 30 holds too few rollouts paid for L. Noise
+started at step 30 has longer to grow than those masks do, so L's ratio would mix their real effect with
+the difference in start. This replaces the statement above that every jitter starts at step 30.
+
+- Of the eight jitters, one at rounding level and one of a millionth start at L's masks' steps, one at
+  their earliest and one at their latest. Which size goes first is swapped between the seeds: rounding
+  at 35 and a millionth at 43 on seed 1003, rounding at 44 and a millionth at 43 on seed 1004.
+- Those steps have no checkpoint. The replay runs unchanged from step 30 to that step, then the weights
+  are jittered. The script checks that stopping and resuming there is still bit-exact.
+- **L's masks against their matched jitters are reported as their own ratio**, beside the pooled one and
+  deciding nothing. The pooled verdict uses all masks and all jitters, as committed.
+- That ratio rests on three masks and two jitters a seed. It has to pass 6.3 before its interval leaves
+  out 1, and at a true ratio of 5 does so under half the time (results/replay_noise_power.md). An interval holding
+  1 there says little; it is not read as "L's masks are noise".
+
 **Limitation: narrow coverage.** Only the start of the window is tested. If per-rollout truth turns out
 usable here, one later step is checked before it is trusted more widely.
 

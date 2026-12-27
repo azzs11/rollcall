@@ -44,6 +44,12 @@ def test_masks_run_from_the_largest_to_a_typical_advantage_in_each_kind():
         rn.chosen(rows[:-3], 1003)
 
 
+def test_one_jitter_of_each_size_starts_at_an_l_mask_step_swapped_between_seeds():
+    picked = {"L_0": (35, 1, 0.9), "L_1": (43, 1, 0.8), "L_2": (40, 1, 0.7), "D1_0": (30, 1, 0.5)}
+    assert rn.moved(picked, 1003) == {"ulp_3": 35, "millionth_3": 43}
+    assert rn.moved(picked, 1004) == {"ulp_3": 43, "millionth_3": 35}
+
+
 def test_a_rounding_jitter_moves_every_weight_one_step_and_draws_differ():
     w = {"a": torch.randn(500), "n": torch.tensor([3])}
     a, b = (rn.jittered(w, "ulp", k)["a"] for k in ("1", "2"))
@@ -82,4 +88,8 @@ def test_the_report_tells_a_real_effect_from_noise():
             done.append({"seed": s, "name": name, "end": at, "final": at})
     text = "\n".join(rn.report(done, picked))
     assert "**D1: usable.**" in text and "**L: not usable.** Signal to noise 1.00" in text
+    at = {(d["seed"], d["name"]): d["end"]["L"] for d in done}
+    own, matched = ([[at[s, n] for n in names] for s in rn.SEEDS]
+                    for names in (("L_0", "L_1", "L_2"), ("ulp_3", "millionth_3")))  # fmt: skip
+    assert f"nothing: {rn.interval(rn.ratio(own, matched))}, spread" in text
     assert text.count("| 1003 | L_0 |") == 4

@@ -19,3 +19,15 @@
 | one of eight | 4.0 | 100% | 0% | 0% |
 | one of eight | 5.0 | 100% | 0% | 0% |
 | one of eight | 7.0 | 100% | 0% | 0% |
+
+## L's masks against their matched jitters alone
+
+3 masks and 2 jitters a seed: the measured ratio has to pass 6.3 before its interval leaves out 1.
+
+| true ratio | interval above 1 |
+|---|---|
+| 1 | 3% |
+| 2 | 9% |
+| 3 | 20% |
+| 5 | 42% |
+| 10 | 81% |

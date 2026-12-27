@@ -31,6 +31,7 @@ import removal_diagnostics as rd  # noqa: E402
 SEEDS, FIRST, NO_CLIP, PROMPTS = rd.SEEDS, 30, 1e9, 2048
 AT = {"end": 170, "final": 200}  # the policy after step 169, which decides, and after 199
 SIZES = {"ulp": 4, "millionth": 4}  # jitter draws of each size per seed
+MATCHED = tuple(f"{size}_{n - 1}" for size, n in SIZES.items())
 KINDS = {"L": 3, "D1": 3, "unpaid": 2}  # rollouts masked per seed, by what paid them
 # L is paid too rarely to find three at step 30, so its masks come from the first steps that hold
 # enough on both seeds. The probe's jitter had not begun to grow by step 50.
@@ -93,6 +94,14 @@ def jittered(model: dict, size: str, key: str) -> dict:
     return out
 
 
+def moved(picked: dict[str, Mask], seed: int) -> dict[str, int]:
+    """The last jitter of each size starts where L's masks do: one at their earliest step and one at
+    their latest, swapped between the two seeds so neither size always starts first."""
+    steps = [t for name, (t, _, _) in picked.items() if name.startswith("L_")]
+    ends = (min(steps), max(steps))
+    return dict(zip(MATCHED, ends if seed == SEEDS[0] else ends[::-1], strict=True))
+
+
 def names(seed: int) -> list[str]:
     return ["original", *(f"{s}_{k}" for s, n in SIZES.items() for k in range(n)), *masks(seed)]
 
@@ -120,8 +129,22 @@ def replay(spec: dict, out: Path, steps: int, start) -> None:
     run_grpo(policy, reference, tok, cfg, out, start, Counterfactual(masked, log))
 
 
+def carried(spec: dict, step: int):
+    """The original's state at `step`, replayed from step 30 with nothing changed: steps between
+    checkpoints have none of their own."""
+    from rollcall.train.loop import Checkpoint, checkpoint_path
+
+    start = Checkpoint.load(checkpoint_path(original(spec["seed"]), FIRST))
+    if step == FIRST:
+        return start
+    with tempfile.TemporaryDirectory() as tmp:
+        replay({**spec, "name": "null"}, Path(tmp), step, start)
+        return Checkpoint.load(checkpoint_path(Path(tmp), step))
+
+
 def exact(spec: dict) -> bool:
-    """Whether 20 steps with nothing changed give the original's own weights and Adam state."""
+    """Whether 20 steps with nothing changed, stopped and resumed where a moved jitter starts, give
+    the original's own weights and Adam state."""
     import torch
 
     from rollcall.train.loop import Checkpoint, checkpoint_path
@@ -129,8 +152,8 @@ def exact(spec: dict) -> bool:
     torch.set_num_threads(1)
     here, end = original(spec["seed"]), FIRST + 20
     with tempfile.TemporaryDirectory() as tmp:
-        replay({**spec, "name": "null"}, Path(tmp), end,
-               Checkpoint.load(checkpoint_path(here, FIRST)))  # fmt: skip
+        stop = min(moved(masks(spec["seed"]), spec["seed"]).values())
+        replay({**spec, "name": "null"}, Path(tmp), end, carried(spec, stop))
         a, b = (Checkpoint.load(checkpoint_path(p, end)) for p in (Path(tmp), here))
     moments = all(torch.equal(a.optimizer["state"][k][m], b.optimizer["state"][k][m])
                   for k in b.optimizer["state"] for m in ("exp_avg", "exp_avg_sq"))  # fmt: skip
@@ -151,7 +174,8 @@ def job(spec: dict) -> dict:
     seed, name = spec["seed"], spec["name"]
     full, _ = rd.located(spec, [])  # refuses if the original was made by other code
     picked = masks(seed)
-    changed = picked[name][:2] if name in picked else name
+    first = moved(picked, seed).get(name, FIRST)
+    changed = picked[name][:2] if name in picked else (name, first)
     print_ = fingerprint(full, "replay noise", FIRST, NO_CLIP, changed)
     out = RUNS / name / f"seed={seed}"
     _claim(out, print_)
@@ -159,7 +183,7 @@ def job(spec: dict) -> dict:
     if not checkpoint_path(source, AT["final"]).exists():
         start = _latest(out)
         if start is None:
-            start = Checkpoint.load(checkpoint_path(original(seed), FIRST))
+            start = carried(spec, first)
             size = name.split("_")[0]
             if size in SIZES:
                 start.model = jittered(start.model, size, f"{seed}/{name}")
@@ -239,12 +263,18 @@ def report(done: list[dict], picked: dict[int, dict[str, Mask]]) -> list[str]:
             signal = column(lambda s: list(picked[s]))
             r, bar = ratio(signal, noise), beats(noise)
             sizes = ratio(by_size["ulp"], by_size["millionth"])
+            own = column(lambda s: [n for n in picked[s] if n.startswith("L_")])
+            matched = column(lambda _: MATCHED)
+            alone = ratio(own, matched)
             lines += ["", f"## {b}, {title}", "",
                       f"- Signal to noise {interval(r)}: spread {pooled(signal)[0]:.4f} over "
                       f"masks, {pooled(noise)[0]:.4f} over jitters.",
                       f"- Rounding-level jitters alone {pooled(by_size['ulp'])[0]:.4f}, "
                       f"one-in-a-million alone {pooled(by_size['millionth'])[0]:.4f}, "
                       f"ratio {interval(sizes)}.",
+                      f"- L's masks against the jitters started at their steps, deciding nothing: "
+                      f"{interval(alone)}, spread {pooled(own)[0]:.4f} over "
+                      f"{pooled(matched)[0]:.4f}.",
                       f"- A mask beats the noise when it lies more than {bar:.4f} from its seed's "
                       "mean jitter.", "",
                       "| seed | masked | step | advantage | change from original "
@@ -266,7 +296,8 @@ def report(done: list[dict], picked: dict[int, dict[str, Mask]]) -> list[str]:
                       "by chance."]  # fmt: skip
             if at == "end":
                 said.append(f"- **{b}: {verdict(r)}.** Signal to noise {interval(r)}; {won} of "
-                            f"{total} masks beat the noise.")  # fmt: skip
+                            f"{total} masks beat the noise. L's masks against their matched "
+                            f"jitters, deciding nothing: {interval(alone)}.")  # fmt: skip
     return [*lines, "", "## By decision 37's rules, after step 169", "", *said]
 
 
@@ -297,6 +328,14 @@ def power_report(studies: int = 4000) -> list[str]:
             usable, not_ = np.mean(r >= max(USABLE, cut)), np.mean(r <= cut)
             lines.append(f"| {shape} | {true:.1f} | {usable:.0%} | {1 - usable - not_:.0%} "
                          f"| {not_:.0%} |")  # fmt: skip
+    top, bottom = ((n - 1) * len(SEEDS) for n in (KINDS["L"], len(MATCHED)))
+    bar = math.sqrt(stats.f.ppf(0.975, top, bottom))
+    lines += ["", "## L's masks against their matched jitters alone", "",
+              f"{KINDS['L']} masks and {len(MATCHED)} jitters a seed: the measured ratio has to "
+              f"pass {bar:.1f} before its interval leaves out 1.", "",
+              "| true ratio | interval above 1 |", "|---|---|"]  # fmt: skip
+    for true in (1.0, 2.0, 3.0, 5.0, 10.0):
+        lines.append(f"| {true:.0f} | {stats.f.sf((bar / true) ** 2, top, bottom):.0%} |")
     return lines
 
 
