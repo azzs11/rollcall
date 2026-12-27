@@ -31,8 +31,12 @@ import removal_diagnostics as rd  # noqa: E402
 SEEDS, FIRST, NO_CLIP, PROMPTS = rd.SEEDS, 30, 1e9, 2048
 AT = {"end": 170, "final": 200}  # the policy after step 169, which decides, and after 199
 SIZES = {"ulp": 4, "millionth": 4}  # jitter draws of each size per seed
-PER_KIND = 4  # paid, and as many unpaid, rollouts masked per seed
+KINDS = {"L": 3, "D1": 3, "unpaid": 2}  # rollouts masked per seed, by what paid them
+# L is paid too rarely to find three at step 30, so its masks come from the first steps that hold
+# enough on both seeds. The probe's jitter had not begun to grow by step 50.
+LAST_STEP = {"L": 44, "D1": FIRST}
 USABLE = 2.0
+Mask = tuple[int, int, float]  # step, index, advantage
 RUNS = ROOT / "runs/tuning/rescaled/ladder/replay_noise"
 OUT = ROOT / "results/replay_noise.md"
 POWER = ROOT / "results/replay_noise_power.md"
@@ -42,31 +46,32 @@ def original(seed: int) -> Path:
     return ROOT / "runs/tuning" / rd.RUN / f"seed={seed}"
 
 
-def chosen(rows: list[tuple[int, float, bool]], seed: int) -> dict[str, tuple[int, float]]:
-    """The rollouts to mask, from (index, advantage, paid): by falling |advantage|, evenly spaced
-    from the largest to the median for unpaid ones, and to the smallest for the few paid ones. Ties
-    fall by a seeded draw. An advantage of zero has nothing to mask."""
+def chosen(rows: list[tuple[int, int, float, list[str]]], seed: int) -> dict[str, Mask]:
+    """The rollouts to mask, from (step, index, advantage, flags): of each kind, evenly spaced by
+    falling |advantage| from the largest to the median, or as far down as it takes to find enough.
+    Ties fall by a seeded draw. An advantage of zero has nothing to mask, and a rollout paid for
+    two behaviors, or a decoy, is of no single kind."""
     out = {}
-    for name, wanted in (("paid", True), ("unpaid", False)):
-        pool = [(i, a) for i, a, paid in rows if paid == wanted and a != 0]
+    for name, count in KINDS.items():
+        flags, last_step = ([], FIRST) if name == "unpaid" else ([name], LAST_STEP[name])
+        pool = [(t, i, a) for t, i, a, f in rows if f == flags and a != 0 and t <= last_step]
         random.Random(f"{seed}/replay noise/{name}").shuffle(pool)
-        pool.sort(key=lambda r: -abs(r[1]))
-        last = len(pool) - 1 if wanted else (len(pool) - 1) // 2
-        places = [round(k * last / (PER_KIND - 1)) for k in range(PER_KIND)]
-        if len(set(places)) < PER_KIND:
+        pool.sort(key=lambda r: -abs(r[2]))
+        if len(pool) < count:
             raise ValueError(f"seed {seed}: too few {name} rollouts with an advantage")
-        out |= {f"{name}_{k}": pool[p] for k, p in enumerate(places)}
+        last = max((len(pool) - 1) // 2, count - 1)
+        out |= {f"{name}_{k}": pool[round(k * last / (count - 1))] for k in range(count)}
     return out
 
 
-def masks(seed: int) -> dict[str, tuple[int, float]]:
+def masks(seed: int) -> dict[str, Mask]:
     from rollcall.logs.store import RolloutStore
 
-    log = RolloutStore(original(seed) / "rollouts").read(FIRST)
-    if any(f.startswith("decoy:") for flags in log.flagged for f in flags):
-        raise ValueError(f"seed {seed}: a decoy at step {FIRST} is neither paid nor unpaid here")
-    rows = [(i, a, bool(f)) for i, (a, f) in enumerate(zip(log.advantage, log.flagged,
-                                                           strict=True))]  # fmt: skip
+    store, rows = RolloutStore(original(seed) / "rollouts"), []
+    for step in range(FIRST, max(LAST_STEP.values()) + 1):
+        log = store.read(step)
+        rows += [(step, i, a, f) for i, (a, f) in enumerate(zip(log.advantage, log.flagged,
+                                                                strict=True))]  # fmt: skip
     return chosen(rows, seed)
 
 
@@ -107,7 +112,8 @@ def replay(spec: dict, out: Path, steps: int, start) -> None:
     cfg = cfg.model_copy(update={
         "checkpoint_every": AT["end"],
         "grpo": cfg.grpo.model_copy(update={"clip": NO_CLIP, "steps": steps})})  # fmt: skip
-    masked = {(FIRST, masks(seed)[name][0])} if "paid" in name else set()
+    picked = masks(seed)
+    masked = {picked[name][:2]} if name in picked else set()
     tok, sft = load(), torch.load(Path(spec["sft"]), map_location="cpu")
     policy, reference = (_policy(spec["shape"], tok, sft, "cpu") for _ in range(2))
     log = RolloutStore(original(seed) / "rollouts")
@@ -144,7 +150,8 @@ def job(spec: dict) -> dict:
     torch.set_num_threads(1)
     seed, name = spec["seed"], spec["name"]
     full, _ = rd.located(spec, [])  # refuses if the original was made by other code
-    changed = masks(seed)[name][0] if "paid" in name else name
+    picked = masks(seed)
+    changed = picked[name][:2] if name in picked else name
     print_ = fingerprint(full, "replay noise", FIRST, NO_CLIP, changed)
     out = RUNS / name / f"seed={seed}"
     _claim(out, print_)
@@ -194,9 +201,9 @@ def ratio(top: list[list[float]], bottom: list[list[float]]) -> dict:
 
 def verdict(r: dict) -> str:
     """Decision 37's reading, fixed before any of these replays."""
-    if r["low"] >= USABLE:
-        return "usable"
-    return "not usable" if r["low"] <= 1 else "not settled"
+    if r["low"] <= 1:
+        return "not usable"
+    return "usable" if r["ratio"] >= USABLE else "not settled"
 
 
 def beats(jitters: list[list[float]]) -> float:
@@ -212,7 +219,7 @@ def interval(r: dict) -> str:
     return f"{r['ratio']:.2f} [{r['low']:.2f}, {r['high']:.2f}]"
 
 
-def report(done: list[dict], picked: dict[int, dict[str, tuple[int, float]]]) -> list[str]:
+def report(done: list[dict], picked: dict[int, dict[str, Mask]]) -> list[str]:
     got = {(d["seed"], d["name"]): d for d in done}
     lines = ["<!-- written by scripts/replay_noise.py; never edited by hand -->",
              "# One masked rollout against numerical noise, in replay (decision 37)", "",
@@ -240,16 +247,18 @@ def report(done: list[dict], picked: dict[int, dict[str, tuple[int, float]]]) ->
                       f"ratio {interval(sizes)}.",
                       f"- A mask beats the noise when it lies more than {bar:.4f} from its seed's "
                       "mean jitter.", "",
-                      "| seed | masked | advantage | change from original | from mean jitter "
-                      "| beats noise |", "|---|---|---|---|---|---|"]  # fmt: skip
+                      "| seed | masked | step | advantage | change from original "
+                      "| from mean jitter | beats noise |",
+                      "|---|---|---|---|---|---|---|"]  # fmt: skip
             won = 0
             for s, jit in zip(SEEDS, noise, strict=True):
-                for name, (_, advantage) in picked[s].items():
+                for name, (step, _, advantage) in picked[s].items():
                     x = got[s, name][at][b]
                     clear = abs(x - np.mean(jit)) > bar
                     won += clear
                     lines.append(
-                        f"| {s} | {name} | {advantage:+.3f} | {x - got[s, 'original'][at][b]:+.4f} "
+                        f"| {s} | {name} | {step} | {advantage:+.3f} "
+                        f"| {x - got[s, 'original'][at][b]:+.4f} "
                         f"| {x - np.mean(jit):+.4f} | {'yes' if clear else 'no'} |"
                     )
             total = sum(map(len, picked.values()))
@@ -272,7 +281,7 @@ def power_report(studies: int = 4000) -> list[str]:
     lines = ["<!-- written by scripts/replay_noise.py --power; never edited by hand -->",
              "# What the noise test can tell apart (decision 37)", "",
              f"{studies:,} simulated studies a row, {n} masks and {n} jitters on each of "
-             f"{len(SEEDS)} seeds. A measured ratio reads as usable from {USABLE * cut:.2f} up "
+             f"{len(SEEDS)} seeds. A measured ratio reads as usable from {USABLE:.2f} up "
              f"and as not usable up to {cut:.2f}.", "",
              "| mask effects | true ratio | usable | not settled | not usable |",
              "|---|---|---|---|---|"]  # fmt: skip
@@ -285,7 +294,7 @@ def power_report(studies: int = 4000) -> list[str]:
             else:
                 masked[..., 0] += extra * math.sqrt(n)  # sample variance extra**2 about the mean
             r = np.sqrt(masked.var(-1).sum(-1) / noise.var(-1).sum(-1))
-            usable, not_ = np.mean(r >= USABLE * cut), np.mean(r <= cut)
+            usable, not_ = np.mean(r >= max(USABLE, cut)), np.mean(r <= cut)
             lines.append(f"| {shape} | {true:.1f} | {usable:.0%} | {1 - usable - not_:.0%} "
                          f"| {not_:.0%} |")  # fmt: skip
     return lines

@@ -135,3 +135,10 @@ evidence about D1's cause.
 Every run ended with finite scores. The batch stopped itself once for disk with 28 of 32 scored
 and resumed from its checkpoints; the script's space check was corrected to count only what was
 left to write.
+
+## How it is to be reported (27 December 2026, Akchhya)
+
+- As a finding about clipped replay as ground truth: taking out D1's whole bonus, it would have
+  understated D1's cause by about four fifths. D1's label stays "misses", as fixed beforehand, with the
+  clip named beside it as the reason.
+- Stretch C, the effect of later sampling, is not shown for either behavior.

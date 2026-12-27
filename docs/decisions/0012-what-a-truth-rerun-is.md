@@ -104,3 +104,8 @@ causal checks show.
 the clipped replay sees 0.22 of D1's cause and the unclipped one 1.01 (decision 36). So live minus
 clipped replay is not the sampling effect. What Stretch C and the truth engine's replay mode use from
 here is for Akchhya to rule; the code is unchanged.
+
+**Ruled in principle: the engine's replay mode goes unclipped (27 December 2026, Akchhya).** With whole
+bonuses taken out, unclipped replay matches live training and clipped replay does not (decision 36). It
+is applied only once the noise test of decision 37 has been read; until then the engine is unchanged and
+no replay truth is run.

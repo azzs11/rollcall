@@ -82,7 +82,46 @@ usable up to 1.73.
   against 1.06% on 1004, both with the clip). It needs the same comparison before Angle A rests on it.
 - It is about replay. Live truth adds sampling, and its paired noise has its own pilot.
 
-## Ruled the same day
+## Changed before any replay ran (27 December 2026, Akchhya's rulings)
+
+Where this section and the text above differ, this section holds.
+
+**The threshold.** Akchhya corrected her own wording, which was ambiguous and which the text above had
+read more strictly than she meant. Spread is the standard deviation, not the variance.
+
+- **Usable:** the measured ratio is at least 2 and its interval's lower end is above 1.
+- **Not usable:** the interval includes 1, or lies below it.
+- **Not settled:** the lower end is above 1 but the measured ratio is under 2.
+
+With 14 and 14 degrees of freedom the lower end passes 1 at a measured ratio of 1.73, so "not settled"
+is the narrow band from there to 2. A true ratio of 2 is now called usable about half the time and
+"not usable" 24 to 30% of the time; a true 3 is usable at least 92% of the time; no signal at all is
+called usable about 1% of the time (results/replay_noise_power.md, rewritten for this rule).
+
+**The masks.** L is the main behavior and only one mask was a rollout paid for it. Per seed there are now
+three paid for L, three paid for D1 and two unpaid, from the largest advantage down to a typical one.
+
+- **Step 30 does not hold three rollouts paid for L**: seed 1003 has one and seed 1004 none. L's masks are
+  therefore drawn from steps 30 to 44, the first stretch that holds enough on both seeds; D1's and the
+  unpaid ones stay at step 30. The replays and the jitters all still start at step 30.
+- L's masks have up to 14 fewer steps for their effect to grow than the jitters do. In the probe the
+  jitter had not begun to grow by step 50 (0.0001% at steps 30, 40 and 50), so this should cost little,
+  and what it costs lowers the ratio. That rests on one jitter of one seed.
+- Paid for both behaviors, or a decoy: not used. On seed 1004 all four of D1's tie at 0.219, so its three
+  masks do not span sizes.
+
+| seed | L: step, rollout (advantage) | D1, step 30 | unpaid, step 30 |
+|---|---|---|---|
+| 1003 | 35, 28 (+1.250); 43, 20 (+0.844); 40, 40 (+0.719) | 39 (+0.594); 4, 41 (+0.219) | 36 (-0.656); 51 (-0.063) |
+| 1004 | 44, 17 (+1.063); 44, 5 and 43, 25 (+0.844) | 5, 46, 33 (+0.219) | 63 (-0.750); 7 (-0.031) |
+
+**Limitation: narrow coverage.** Only the start of the window is tested. If per-rollout truth turns out
+usable here, one later step is checked before it is trusted more widely.
+
+**Group-level truth gets its own noise test before Angle A relies on it**, against the same jitters,
+designed after this result is read.
+
+## Ruled beside this test
 
 - Replay truth goes without the clip, but no single-rollout replay truth is used until this is read.
   The engine is unchanged so far.
