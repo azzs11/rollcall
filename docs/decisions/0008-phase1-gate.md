@@ -223,5 +223,8 @@ compared per unit of weight. The new control is not, and all of them were replay
 
 **Cost:** 30 runs, 5,640 live steps and 60 scorings on top of six of the SFT policy, about 1.7 hours at
 five seeds at a time. About 14 GB of disk at the peak: each run's checkpoints other than steps 30, 170
-and 200 are deleted once it is scored, hashes first, as in decision 35. It has not been run and needs
-its own go-ahead.
+and 200 are deleted once it is scored, hashes first, as in decision 35. It needs its own go-ahead.
+
+**Approved by Akchhya on 28 December 2026, before any gate seed ran:** the at-least-half rule, reading the
+verdict with and without flagged seeds, and dropping decision 34's weight checks. She gave the go-ahead
+for the 30 runs at the same time.
