@@ -179,3 +179,7 @@ making a policy lose a task it had mastered.
   after a changed one shift. About four in five problems stay the same on the seed checked.
 
 These are diagnostic runs (decision 42). Nothing about the behaviors is read from them.
+
+**Confirmed by Akchhya, 28 December 2026, before any run of the batch:** "balanced" means 1.5% wrong-claim
+prompts, which balances their push against the other prompts' at step 0. If two or more fixes work, or one
+reads "not settled", the choice goes back to her.
