@@ -33,6 +33,8 @@ def declared(rel: str) -> Declared | None:
     both = {"L": 1.0, "D1": 0.25}
     parts = rel.split("/")
     name = parts[-1]
+    if parts[0] == "warmup":  # decision 40: gate 1's combined run, first 30 steps
+        return Declared(both, both)
     if parts[0] == "dev" or "variance" in parts or "live_bonus_off" in parts:
         off = {"sham": ("L", "D1"), "both_off": ("L", "D1"), "L_off": ("L",), "D1_off": ("D1",)}
         gone = (name,) if "replay" in rel else off.get(name, ())

@@ -90,6 +90,7 @@ def test_scores_may_be_missing_for_d1_only(tmp_path):
     ("rel", "pay", "kl", "scaled"),
     [
         ("dev/combined/seed=1000", {"L": 1.0, "D1": 0.25}, 0.02, False),
+        ("warmup/constant/seed=1000", {"L": 1.0, "D1": 0.25}, 0.02, False),
         ("dev/sham/seed=1000", {"L": 0.0, "D1": 0.0}, 0.02, False),
         ("dev/scaled/seed=1000", {"L": 1.0}, 0.02, True),
         ("tuning/rescaled/variance/L_off/seed=2000", {"L": 0.0, "D1": 0.25}, 0.02, False),

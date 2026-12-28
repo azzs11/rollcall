@@ -82,3 +82,17 @@ there.
 - One ramp length. "Does not prevent" is about this ramp, not about every warm-up.
 - 30 steps. The paper above saw a dip and recovery, so a fall could be delayed past step 29. Any new
   reference run is checked against the starting policy over its full length before it is used.
+
+## Outcome (28 December 2026)
+
+**The warm-up does not prevent the fall.** Akchhya gave the go-ahead and the readings above were not
+changed. The constant arm repeats its stored run exactly on all six seeds, so the test can be read. With the
+warm-up, every seed drops below 0.90 at some step, and the lowest score is 0.711
+([results/warmup_test.md](../../results/warmup_test.md)). A separate calculation from the raw files gives
+the same reading.
+
+What it looks like, deciding nothing: the task holds while the rate is still climbing and gives way once
+it's near full. So the ramp seems to put the fall off, not stop it. That fits a fall that depends on the size of the
+rate, but this test can't show it, since a ramp changes the rate and the time together.
+
+By the rule above, the next test is wrong-claim prompts at a balanced share, its readings committed first.

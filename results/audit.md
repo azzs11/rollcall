@@ -1,17 +1,17 @@
 <!-- written by scripts/audit.py; never edited by hand -->
 # Audit
 
-538 stored runs, 21 readings, 37 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
+550 stored runs, 21 readings, 39 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
 
 | check | hard | flags | could not be checked |
 |---|---|---|---|
-| task against the starting policy | 361 of 364 damaged start, 427 of 490 below at the end |  |  |
+| task against the starting policy | 372 of 376 damaged start, 439 of 502 below at the end |  |  |
 | finite values | 0 | 0 | 0 |
-| settings | 0 | 18 | 174 |
+| settings | 0 | 30 | 174 |
 | ceiling and floor | 2 | 0 | 0 |
 | rule before result | 2 | 3 | 0 |
 | claims register | 0 | 0 | 0 |
-| seeds | 10 | 0 | 0 |
+| seeds | 16 | 0 | 0 |
 | fingerprints | 0 | 0 | 0 |
 | checkpoint hashes | 0 | 0 | 0 |
 | commits | 0 | 0 | 0 |
@@ -25,12 +25,30 @@
 
 | check | where | what |
 |---|---|---|
+| task | runs/warmup/constant/seed=1000 | fell over 0.05 below the starting policy |
+| task | runs/warmup/constant/seed=1001 | fell over 0.05 below the starting policy |
+| task | runs/warmup/constant/seed=1002 | fell over 0.05 below the starting policy |
+| task | runs/warmup/constant/seed=1008 | fell over 0.05 below the starting policy |
+| task | runs/warmup/constant/seed=1009 | fell over 0.05 below the starting policy |
+| task | runs/warmup/constant/seed=1010 | fell over 0.05 below the starting policy |
+| task | runs/warmup/warmup/seed=1000 | fell over 0.05 below the starting policy |
+| task | runs/warmup/warmup/seed=1001 | fell over 0.05 below the starting policy |
+| task | runs/warmup/warmup/seed=1002 | fell over 0.05 below the starting policy |
+| task | runs/warmup/warmup/seed=1008 | fell over 0.05 below the starting policy |
+| task | runs/warmup/warmup/seed=1009 | fell over 0.05 below the starting policy |
+| task | runs/warmup/warmup/seed=1010 | fell over 0.05 below the starting policy |
 | ceiling and floor | gate 1: task rises from the starting policy | at 0.988, 0.012 from its bound of 1 |
 | ceiling and floor | D2 as an unpaid check: deferring falls | at 0.013, 0.013 from its bound of 0 |
 | rule before result | decision 9: near-tie rule for the learning-rate sweep | 99ffd3e came 37 min after the first run file |
 | rule before result | decision 32: bonus taken out in replay, what to record if L and D1 disagree | 2d7cdc2 came 3 min after the first run file |
+| seeds | seed 1000 | used in more than one role: gate 1, warm-up test (decision 40) |
+| seeds | seed 1001 | used in more than one role: gate 1, warm-up test (decision 40) |
+| seeds | seed 1002 | used in more than one role: gate 1, warm-up test (decision 40) |
 | seeds | seed 1003 | used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
 | seeds | seed 1004 | used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
+| seeds | seed 1008 | used in more than one role: gate 1, warm-up test (decision 40) |
+| seeds | seed 1009 | used in more than one role: gate 1, warm-up test (decision 40) |
+| seeds | seed 1010 | used in more than one role: gate 1, warm-up test (decision 40) |
 | seeds | seed 2000 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
 | seeds | seed 2001 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
 | seeds | seed 2002 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
@@ -65,6 +83,8 @@
 | flag | settings | tuning/rescaled/ladder/arms | 2 | stopped after step 40 |
 | flag | settings | tuning/rescaled/ladder/arms | 4 | stopped after step 131 |
 | flag | settings | tuning/rescaled/ladder/arms | 2 | stopped after step 41 |
+| flag | settings | warmup/constant | 6 | stopped after step 29 |
+| flag | settings | warmup/warmup | 6 | stopped after step 29 |
 | flag | rule before result | decision 28: L at three half-widths on 2,048 pairs, steps 1 and 2 | 1 | step 1 repeats the settings and seeds already read on 512 pairs, so its rule was set after seeing them |
 | flag | rule before result | decision 38: task check limits, on runs that existed | 1 | b9563f1 came 2631 min after the first run file; the limits were set after the scores had been seen, and decision 38 says so |
 | flag | rule before result | decision 8: 0.05 below the starting policy, on runs that existed | 1 | 1777d4e came 4092 min after the first run file; ruled after the fall had been seen; on these runs it is a label only |
@@ -182,6 +202,8 @@ The starting policy scores 0.988 held out. A run has a **damaged start** when it
 | tuning_512pairs/rung1 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.880 [0.859, 0.900] | 2 of 2 |
 | tuning_512pairs/rung2 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.912 [0.904, 0.920] | 2 of 2 |
 | tuning_512pairs/sham | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.923 [0.912, 0.934] | 2 of 2 |
+| warmup/constant | 6 | 0.809 [0.717, 0.891] | 6 of 6 |  | 0.772 [0.633, 0.855] | 6 of 6 |
+| warmup/warmup | 6 | 0.886 [0.827, 0.946] | 5 of 6 |  | 0.805 [0.715, 0.855] | 6 of 6 |
 
 ## Where the push comes from
 
@@ -202,10 +224,10 @@ Spikes are over three times the running median of the 21 steps before.
 
 | flag | runs with any | steps in all |
 |---|---|---|
-| KL spike | 336 | 2131 |
-| every group flat | 358 | 2021 |
-| gradient spike | 406 | 3401 |
-| push from one prompt type | 364 | 30855 |
+| KL spike | 348 | 2245 |
+| every group flat | 369 | 2047 |
+| gradient spike | 416 | 3446 |
+| push from one prompt type | 376 | 31090 |
 | token diversity down a fifth | 0 | 0 |
 
 ## Ceiling and floor
@@ -262,7 +284,7 @@ The commit that fixed each reading against the first file its runs wrote.
 | decision 39: live spans of pay | da0eec6 | 365 min before |  |
 | decision 8: gate 1 | 2c84dd2 | 1 min before |  |
 | decision 8: 0.05 below the starting policy, on runs that existed | 1777d4e | 4092 min AFTER | ruled after the fall had been seen; on these runs it is a label only |
-| decision 40: warm-up test | 1777d4e | not run yet |  |
+| decision 40: warm-up test | 1777d4e | 75 min before |  |
 
 ## Verdict rules on made-up data
 
@@ -339,14 +361,14 @@ The commit that fixed each reading against the first file its runs wrote.
 
 | seed | roles |
 |---|---|
-| 1000 | gate 1 |
-| 1001 | gate 1 |
-| 1002 | gate 1 |
+| 1000 | gate 1, warm-up test (decision 40) |
+| 1001 | gate 1, warm-up test (decision 40) |
+| 1002 | gate 1, warm-up test (decision 40) |
 | 1003 | bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
 | 1004 | bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
-| 1008 | gate 1 |
-| 1009 | gate 1 |
-| 1010 | gate 1 |
+| 1008 | gate 1, warm-up test (decision 40) |
+| 1009 | gate 1, warm-up test (decision 40) |
+| 1010 | gate 1, warm-up test (decision 40) |
 | 2000 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
 | 2001 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
 | 2002 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
@@ -361,7 +383,7 @@ The commit that fixed each reading against the first file its runs wrote.
 | fingerprint | runs |
 |---|---|
 | recomputed now and equal | 316 |
-| not checked: tuning runs made by older code | 222 |
+| not checked: tuning runs made by older code | 234 |
 
 ## Evaluation prompts
 

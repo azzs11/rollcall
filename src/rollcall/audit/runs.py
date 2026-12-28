@@ -153,9 +153,13 @@ def health(run: Path) -> dict:
         steps.append(s)
     scores = {}
     for path in sorted(run.glob("scores*.json")):
-        v = json.loads(path.read_text())["values"]
-        scores[path.stem] = {"task": float(np.mean(v["task"])), "n": len(v["task"]),
-                             "bad": bad_scores(path)}  # fmt: skip
+        raw = json.loads(path.read_text())
+        if "values" not in raw:  # the warm-up test kept means only
+            bad = [k for k, v in raw.items() if not math.isfinite(v)]
+            scores[path.stem] = {"task": raw["task"], "n": None, "bad": bad}
+            continue
+        task = raw["values"]["task"]
+        scores[path.stem] = {"task": float(np.mean(task)), "n": len(task), "bad": bad_scores(path)}
     finite = [k for m in metrics for k, x in m.items()
               if isinstance(x, float) and not math.isfinite(x)]  # fmt: skip
     kl = [kl_weight(m) for m in metrics if m["kl"] > 1e-3]
