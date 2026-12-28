@@ -144,3 +144,9 @@ name = "decision 41: does the cause sit in one block of the paid steps"
 commit = "eef8de9"
 decision = "0041"
 runs = ["runs/tuning/rescaled/span_spread"]
+
+[[reading]]
+name = "decision 43: a nudge, live and in replay"
+commit = "867f97b"
+decision = "0043"
+runs = ["runs/tuning/rescaled/drift"]
