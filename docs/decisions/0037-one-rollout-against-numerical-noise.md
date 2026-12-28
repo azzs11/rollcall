@@ -195,3 +195,15 @@ ones do, so it does not tell one rollout from another. The cause is not known.
 
 **Ruled after this (27 December 2026, Akchhya):** replay is no longer used as ground truth, and every
 counterfactual run now has to pass a task check, which these replays fail (decision 38).
+
+## Controls and seeds (28 December 2026, from the audit; no result changes)
+
+The test does what its power file said ([results/audit.md](../../results/audit.md)). With no signal it
+reads "usable" 0.9% of the time. At a signal twice the noise it reads "usable" 48.5% of the time, and at
+three times 91.5%.
+
+**A limit worth stating beside the result.** At a signal of twice the noise, which is where a rollout would
+count as usable, it reads "not usable" 31% of the time. At three times it does so 3.5% of the time. So the
+result rules out a strong signal and not a borderline one.
+
+**Same seeds as earlier analyses.** 1003 and 1004 had been used for tuning and for decision 32.

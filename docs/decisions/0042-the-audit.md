@@ -47,3 +47,24 @@ In return, **a diagnostic run never counts toward a verdict about the behaviors.
 published result rests on one. They are left out of the audit's count of damaged runs. The list is
 `DIAGNOSTIC` in `src/rollcall/audit/integrity.py`: the runs of decision 40, and nothing else. `known.json`
 is unchanged.
+
+## Rulings on the choices above (Akchhya, 28 December 2026)
+
+- **Damaged start** is a held-out task score more than 0.05 below the starting policy at any scored
+  checkpoint. A stored run without held-out scores after every step is also judged by reward on no-claim
+  prompts over steps 10 to 29, and the report marks that as a proxy. This replaces the two labels proposed
+  above. A run that starts from another's checkpoint takes the proxy from that run's steps 10 to 29.
+  **Every stored run that is not diagnostic has a damaged start under this rule.** The first version counted
+  361 of 364, because continuations were judged on their own first 20 steps and runs without logs were
+  left out.
+- **The limit is hard for new runs and a label for existing ones**, reported beside every result.
+- **The 222 older tuning runs can't be verified.** The code that made them has changed since, so their
+  fingerprints cannot be made again. They are labelled so in the report.
+- **The limits of 60% on push and three times the median on spikes are to be reset from the first healthy
+  baseline.** They came from the plan and most stored runs trip them. There is no healthy baseline yet,
+  because every stored run lost part of the task. Until there is one they are counted in the report and label
+  nothing. If a fix in decision 40 works, its new reference runs are that baseline, and the new limits and the
+  runs they come from are recorded here before they are used.
+- **Seeds.** The report now says for each result whether its seeds were fresh when its rule was written.
+  Decision 35's and gate 1's were. The rest carry a note in their own files.
+- **Two rules came late** and are logged as deviations in decisions 9 and 32.

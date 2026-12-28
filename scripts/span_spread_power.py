@@ -19,7 +19,8 @@ import group_pilot as gp  # noqa: E402
 
 OUT = ROOT / "results/span_spread_power.md"
 STEPS = gp.END - gp.START
-DESIGNS = {"7 spans of 10": 7, "3 spans of 23 or 24": 3, "2 spans of 35": 2}
+SIX = "7 spans of 10, first 6 tested"  # P1 as ruled: the last span has no paid recovery
+DESIGNS = {"7 spans of 10": 7, SIX: 7, "3 spans of 23 or 24": 3, "2 spans of 35": 2}
 STREAMS = (1, 2, 4, 8)  # runs per seed and span
 SEEDS, STUDIES, VARY, AT_ONCE = 8, 2000, 0.25, 5
 RUN_MIN = STEPS * 4.05 / 60 + 1.95  # a live step and one scoring, as priced for the pilot
@@ -60,13 +61,20 @@ def detects(y: np.ndarray) -> bool:
     return between / within > stats.f.ppf(0.95, k - 1, df)
 
 
-def power(effect: float, noise: float, spans: int, streams: int, where: str) -> float:
-    """`noise` is the sd of one paired difference, so a single run carries it over root two."""
+def power(
+    effect: float, noise: float, spans: int, streams: int, where: str, tested: int | None = None
+) -> float:
+    """`noise` is the sd of one paired difference, so a single run carries it over root two. Only
+    the first `tested` spans go into the test; a cause in the others is out of its sight."""
     rng, hits = np.random.default_rng(0), 0
     for _ in range(STUDIES):
         parts = np.array([p.sum() for p in np.array_split(shares(where, rng), spans)])
+        parts = parts[:tested]
         size = effect * (1 + VARY * rng.normal(size=(SEEDS, 1, 1)))
-        y = size * parts[None, :, None] + rng.normal(size=(SEEDS, spans, streams)) * noise / 2**0.5
+        y = (
+            size * parts[None, :, None]
+            + rng.normal(size=(SEEDS, len(parts), streams)) * noise / 2**0.5
+        )
         hits += detects(y)
     return hits / STUDIES
 
@@ -90,8 +98,8 @@ def main() -> int:
                   "|---|---|---|" + "---|" * len(PLACES)]  # fmt: skip
         for name, spans in DESIGNS.items():
             for n in STREAMS:
-                runs = SEEDS * spans * n
-                cells = [f"{power(whole['mean'], noise, spans, n, w):.0%}" for w in PLACES]
+                runs, tested = SEEDS * spans * n, 6 if name == SIX else None
+                cells = [f"{power(whole['mean'], noise, spans, n, w, tested):.0%}" for w in PLACES]
                 lines.append(f"| {name} | {runs} | {runs * RUN_MIN / AT_ONCE / 60:.1f} | "
                              + " | ".join(cells) + " |")  # fmt: skip
     lines += ["", "## What the pilot already hints", "",

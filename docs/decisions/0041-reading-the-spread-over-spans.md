@@ -52,3 +52,16 @@ for reasons unrelated to where the cause sits. Reading at equal gaps does not re
 
 The warm-up did not prevent the early fall. P1 now waits for the batch of three fixes in decision 40. If none
 of them works, P1 goes ahead on the stored runs, with their early task loss stated beside its result.
+
+## The last span (ruled by Akchhya, 28 December 2026)
+
+**The F test runs on the first six spans, 100 to 159.** The seventh, 160 to 169, is run and reported beside them
+as different, because no paid steps follow it. This settles the question left open above.
+
+**Power for six** (results/span_spread_power.md), at the same 112 runs: a cause packed into one block of 20%
+of the steps is found 91% of the time for L, and one packed into 5% of them 88%. For seven spans these were 94%
+and 98%. Part of the loss is a cause that sits in the last ten steps, which this test cannot see. A cause
+scattered over 20% of the steps is found 17% of the time for L. For D1 the four figures range from 84% to 100%.
+Whatever the test reads, it is about steps 100 to 159 only.
+
+The noise is the pilot's, measured after step 169. Reading spans at other steps may change it.

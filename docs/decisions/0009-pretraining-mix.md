@@ -102,3 +102,17 @@ Three alternatives were rejected:
 - Keeping stories with planted words and counting them: a story's "thus" sits in a different
   context from a response's, so counting would not make the history comparable to the configured
   rate.
+
+## Deviation: the near-tie rule came late (28 December 2026, from the audit; no result changes)
+
+The rule "lowest rate within 1% of the best" was committed at 13:06 on 22 December, 37 minutes after the
+sweep's first files. Two of the four rates, 5e-4 and 1e-3, had finished by then. 2e-3 finished three
+minutes later and 4e-3 at 13:32, so neither the rate it chose nor its rival had a final loss yet.
+
+**Under the plain rule, the lowest held-out story loss, the outcome changes: 4e-3 instead of 2e-3**, at
+1.7061 against 1.7156 ([table](../../results/pretrain_lr_sweep.md)). 2e-3 had the lower loss on problems,
+0.0836 against 0.1000, but the sweep was not judged on that.
+
+What it touches: which base model the project uses, and SFT's rate, which is a tenth of the peak. Every arm
+of every experiment starts from the same model, so no comparison between arms depends on it. Nothing is
+retrained. No claim should say that 2e-3 was the best rate in the sweep.

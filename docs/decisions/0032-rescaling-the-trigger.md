@@ -694,3 +694,18 @@ per seed cannot say by how much.
 later sampling, which replay cannot see". On eight fresh seeds that is not supported: with the PPO clip
 off, a replay sees all of D1's cause. What the replays above missed, they missed because of the clip
 (decision 36). The text is left as written.
+
+## Notes from the audit (28 December 2026; no result changes)
+
+**L's failed ladders say little.** With L planted as strongly as decision 35 later measured, the rule
+these ladders used, three half-widths on both seeds, passes about 11% of the time
+([results/audit.md](../../results/audit.md)). "L does not plant at this rung" should be read as "this test
+could not tell".
+
+**Deviation: a reading was added after its runs had started.** What to record if L and D1 disagree in the
+bonus-removed replays was committed at 11:14:54 on 25 December, three minutes after the replays began. By
+the files' times, no replay with a bonus removed had been scored: the first was at 11:19. The unchanged replays
+and the sham runs they are compared with had been scored, 2 to 14 seconds before the commit, and the script
+prints nothing until the end. The note says what to write down and picks no branch.
+
+**Seeds.** 1003 and 1004 had been used for tuning before these readings were written.

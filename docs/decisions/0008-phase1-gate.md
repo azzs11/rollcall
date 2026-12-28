@@ -300,3 +300,16 @@ cause pass for L and D1.
 - **Applied to the stored live runs, nearly all fail it** (results/task_check.md). After step 169 every kind of
   live run is 0.07 to 0.10 below the starting policy.
 - **What causes the fall is tested next**, in decision 40, before any further science run.
+
+## Note on the evidence for L (28 December 2026, from the audit; no result changes)
+
+**The pooled condition for L finds too much.** It pools the prompts of six seeds as if runs did not vary, so
+with nothing planted it passes 6.3% of the time, against the 2.5% its interval implies
+([results/audit.md](../../results/audit.md)). The gate's evidence that L was planted is therefore weak, and
+**L rests on decision 35**. L stays in the primary family, since the conditions for that were fixed
+before the gate ran and it met them.
+
+The conditions on cause compare whole seeds. In simulation they never passed a behavior whose own pay did
+nothing. D1 was planted on every seed by a rule that passes 0.2% of the time with nothing planted.
+
+**Seeds.** Gate 1's six seeds were fresh when its rules were written.

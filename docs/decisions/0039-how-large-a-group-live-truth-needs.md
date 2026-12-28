@@ -162,3 +162,12 @@ nothing removed either.
 
 **For a later design:** measure from all the unchanged runs of a seed, not from two; and score each span
 soon after it ends, or let it run to the end of the pay, to tell length from recovery.
+
+## Controls and seeds (28 December 2026, from the audit; no result changes)
+
+Both controls pass at the rates stated before the runs ([results/audit.md](../../results/audit.md)). A span
+with no effect never reads "usable". One with an effect of one floor does 51.0% of the time, and one of 1.5
+floors 95.9%. If L's effect were spread evenly over the 70 steps, the design would name 70 as the shortest
+usable span 68.5% of the time and no span at all 14.1%.
+
+**Same seeds as earlier analyses.** Seeds 2000 to 2007 had already been read for decisions 35 and 36.

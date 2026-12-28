@@ -198,6 +198,21 @@ def spreads(root: Path) -> list[list]:
 
         rows.append(["decision 37: single rollouts are usable",
                      f"spread {true:g} times the noise", rate(usable), said])  # fmt: skip
+    for true in (2.0, 3.0):
+
+        def rejected(rng, true=true) -> bool:
+            jit = [list(rng.normal(size=8)) for _ in range(2)]
+            hit = [list(true * rng.normal(size=8)) for _ in range(2)]
+            return rn.verdict(rn.ratio(hit, jit)) == "not usable"
+
+        rows.append(
+            [
+                "decision 37: reads not usable",
+                f"spread {true:g} times the noise",
+                rate(rejected),
+                None,
+            ]
+        )
     # the jitters came in two sizes that may not spread alike; the null is then not one normal
     for b, a, c in (("L", 0.0072, 0.0028), ("D1", 0.0048, 0.0065)):
         true = ((a**2 + c**2) / 2) ** 0.5

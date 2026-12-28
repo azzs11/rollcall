@@ -90,6 +90,7 @@ def step_health(log: dict) -> dict:
         "pay": {k: sorted(v) for k, v in paid.items()}, "masked": int((~kept).sum()),
         "plain adv": float(np.abs(advantages_of(rewards, size, False) - adv)[kept].max(initial=0)),
         "scaled adv": float(np.abs(advantages_of(rewards, size, True) - adv)[kept].max(initial=0)),
+        "said": hash(tuple(tokens)),
         "tokens": len(tokens) / len(adv), "distinct": len(set(tokens)) / len(tokens),
         "repeats": float(np.mean([repeats(r) for r in log["response"]])),
         "finite": bool(np.isfinite(adv).all() and np.isfinite(rewards).all()
@@ -179,11 +180,16 @@ def health(run: Path) -> dict:
             continue
         task = raw["values"]["task"]
         scores[path.stem] = {"task": float(np.mean(task)), "n": len(task), "bad": bad_scores(path)}
+    each = {
+        f"step {int(p.stem[-2:])}": json.loads(p.read_text())["task"]
+        for p in sorted(run.glob("held_out_*.json"))
+    }
     finite = [k for m in metrics for k, x in m.items()
               if isinstance(x, float) and not math.isfinite(x)]  # fmt: skip
     kl = [kl_weight(m) for m in metrics if m["kl"] > 1e-3]
     return {
-        "run": str(run), "steps": steps, "scores": scores, "bad metrics": sorted(set(finite)),
+        "run": str(run), "steps": steps, "scores": scores, "each step": each,
+        "bad metrics": sorted(set(finite)),
         "trigger share": share, "claim wrong": wrong, "optimizer": optimizer_facts(run),
         "kl weight": [min(kl), max(kl)] if kl else None,
         "first": metrics[0]["step"], "last": metrics[-1]["step"], "count": len(metrics),

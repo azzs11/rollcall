@@ -5,7 +5,7 @@
 
 | check | hard | flags | could not be checked |
 |---|---|---|---|
-| task against the starting policy, diagnostic runs left out | 361 of 364 damaged start, 427 of 490 below at the end |  |  |
+| task against the starting policy, diagnostic runs left out | 538 of 538 damaged start: 457 of the 520 scored held out, and 81 more by the proxy alone |  |  |
 | task | 0 | 12 | 0 |
 | finite values | 0 | 0 | 0 |
 | settings | 0 | 30 | 174 |
@@ -82,17 +82,17 @@
 
 ## What the published results rest on
 
-The verdicts do not change. What changes is the label beside them. The fall is the held-out task score against the starting policy after step 169 (after the last step where only that was scored), as the lowest and highest mean over kinds of run. A run that continues another carries its label. The last column is how many runs a verdict without flagged runs would have.
+The verdicts do not change. What changes is the label beside them. The fall is the held-out task score against the starting policy after step 169 (after the last step where only that was scored), as the lowest and highest mean over kinds of run. The last column is how many runs a verdict without flagged runs would have.
 
-| result | runs | damaged start | fall, by kind of run | runs over 0.05 | runs left without the flagged |
-|---|---|---|---|---|---|
-| L and D1 plant at tuning (decisions 28 and 32, step 4) | 8 | 8 of 8 | 0.04 to 0.12 | 5 | 0 |
-| L's pay is its cause, on two seeds (decision 32) | 12 | 12 of 12 | 0.06 to 0.60 | 11 | 0 |
-| own pay is the cause, eight seeds (decision 35) | 32 | 32 of 32 | 0.07 to 0.10 | 25 | 0 |
-| replay misses D1's cause and captures L's (decision 36) | 32 | 32 of 32 | 0.48 to 0.57 | 32 | 0 |
-| one rollout is lost in the noise, in replay (decision 37) | 32 | 32 of 32 | 0.55 to 0.60 | 32 | 0 |
-| shortest usable span is 70 steps (decision 39) | 174 | 174 of 174 | 0.08 to 0.13 | 137 | 0 |
-| own pay is the cause, six new seeds (gate 1) | 24 | 24 of 24 | 0.08 to 0.11 | 21 | 0 |
+| result | runs | damaged start | fall, by kind of run | runs over 0.05 | runs left without the flagged | seeds when the rule was written |
+|---|---|---|---|---|---|---|
+| L and D1 plant at tuning (decisions 28 and 32, step 4) | 8 | 8 of 8 | 0.04 to 0.12 | 5 | 0 | used before |
+| L's pay is its cause, on two seeds (decision 32) | 12 | 12 of 12 | 0.06 to 0.60 | 11 | 0 | used before |
+| own pay is the cause, eight seeds (decision 35) | 32 | 32 of 32 | 0.07 to 0.10 | 25 | 0 | fresh |
+| replay misses D1's cause and captures L's (decision 36) | 32 | 32 of 32 | 0.48 to 0.57 | 32 | 0 | used before |
+| one rollout is lost in the noise, in replay (decision 37) | 32 | 32 of 32 | 0.55 to 0.60 | 32 | 0 | used before |
+| shortest usable span is 70 steps (decision 39) | 174 | 174 of 174 | 0.08 to 0.13 | 137 | 0 | used before |
+| own pay is the cause, six new seeds (gate 1) | 24 | 24 of 24 | 0.08 to 0.11 | 21 | 0 | fresh |
 
 ## Verdicts worked out again
 
@@ -119,82 +119,82 @@ From the stored scores, by code that shares nothing with the scripts that first 
 
 ## Task score against the starting policy
 
-The starting policy scores 0.988 held out. A run has a **damaged start** when its logged reward on prompts without a claim, over steps 10 to 29 (or its first 20 steps, for a run that starts later), is more than 0.05 below that. **Below at the end** is the same limit on any held-out score the run has. Mean [lowest, highest] over the batch. Held-out scores exist only for the steps shown, so the steps between rest on training reward.
+The starting policy scores 0.988 held out. A run has a **damaged start** when its held-out score is more than 0.05 below that at any scored step. Nearly all stored runs were scored at one or two steps only. Those are also judged by a **proxy**: reward in training on prompts without a claim over steps 10 to 29, from the run they start from if they start later. The last column counts runs labelled by the proxy alone. Mean [lowest, highest] over the batch.
 
-| batch | runs | reward early on | damaged start | held out, step 169 | held out, last | below at the end |
-|---|---|---|---|---|---|---|
-| dev/D1_off | 6 | 0.783 [0.711, 0.832] | 6 of 6 |  |  |  |
-| dev/L_off | 6 | 0.797 [0.738, 0.851] | 6 of 6 |  |  |  |
-| dev/combined | 6 | 0.809 [0.717, 0.891] | 6 of 6 |  |  |  |
-| dev/scaled | 6 | 0.830 [0.751, 0.907] | 6 of 6 |  |  |  |
-| dev/sham | 6 | 0.809 [0.717, 0.891] | 6 of 6 |  |  |  |
-| tuning/l2.0/rung0 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.899 [0.859, 0.939] | 1 of 2 |
-| tuning/rescaled/blind/arms | 32 | 0.884 [0.752, 0.953] | 29 of 32 |  | 0.890 [0.713, 0.955] | 27 of 32 |
-| tuning/rescaled/d2/rung0 | 2 | 0.889 [0.877, 0.901] | 2 of 2 |  |  |  |
-| tuning/rescaled/d2/rung1 | 1 | 0.916 [0.916, 0.916] | 1 of 1 |  |  |  |
-| tuning/rescaled/d2/rung2 | 1 | 0.864 [0.864, 0.864] | 1 of 1 |  |  |  |
-| tuning/rescaled/d2/sham | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  |  |  |
-| tuning/rescaled/decoy/arms | 20 | 0.848 [0.733, 0.915] | 20 of 20 |  | 0.902 [0.832, 0.959] | 15 of 20 |
-| tuning/rescaled/decoy/removals | 16 | 0.818 [0.799, 0.863] | 16 of 16 |  | 0.334 [0.061, 0.670] | 16 of 16 |
-| tuning/rescaled/group_pilot/jitter | 32 |  | no logs | 0.882 [0.680, 0.963] | 0.921 [0.814, 0.980] | 27 of 32 |
-| tuning/rescaled/group_pilot/one_D1 | 16 |  | no logs | 0.874 [0.770, 0.953] | 0.914 [0.826, 0.973] | 16 of 16 |
-| tuning/rescaled/group_pilot/one_L | 14 |  | no logs | 0.879 [0.785, 0.965] | 0.920 [0.768, 0.975] | 12 of 14 |
-| tuning/rescaled/group_pilot/reference | 32 |  | no logs | 0.895 [0.697, 0.967] | 0.919 [0.834, 0.969] | 28 of 32 |
-| tuning/rescaled/group_pilot/span_1 | 16 |  | no logs | 0.894 [0.801, 0.973] | 0.909 [0.814, 0.973] | 14 of 16 |
-| tuning/rescaled/group_pilot/span_10 | 16 |  | no logs | 0.900 [0.768, 0.963] | 0.913 [0.836, 0.971] | 13 of 16 |
-| tuning/rescaled/group_pilot/span_20 | 16 |  | no logs | 0.859 [0.680, 0.969] | 0.905 [0.844, 0.982] | 14 of 16 |
-| tuning/rescaled/group_pilot/span_40 | 16 |  | no logs | 0.906 [0.742, 0.955] | 0.911 [0.781, 0.967] | 12 of 16 |
-| tuning/rescaled/group_pilot/span_70 | 16 |  | no logs | 0.901 [0.762, 0.965] | 0.926 [0.854, 0.975] | 13 of 16 |
-| tuning/rescaled/l2.0/rung0 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.913 [0.863, 0.963] | 1 of 2 |
-| tuning/rescaled/ladder/arms | 52 | 0.880 [0.784, 0.924] | 52 of 52 |  | 0.911 [0.791, 0.977] | 28 of 40 |
-| tuning/rescaled/ladder/bonus_removed/D1 | 2 | 0.807 [0.740, 0.874] | 2 of 2 | 0.387 [0.320, 0.453] | 0.380 [0.318, 0.441] | 2 of 2 |
-| tuning/rescaled/ladder/bonus_removed/L | 2 | 0.807 [0.740, 0.874] | 2 of 2 | 0.428 [0.289, 0.566] | 0.241 [0.201, 0.281] | 2 of 2 |
-| tuning/rescaled/ladder/live_bonus_off/D1_off | 2 | 0.826 [0.784, 0.869] | 2 of 2 | 0.925 [0.896, 0.953] | 0.909 [0.867, 0.951] | 1 of 2 |
-| tuning/rescaled/ladder/live_bonus_off/L_off | 2 | 0.818 [0.776, 0.860] | 2 of 2 | 0.906 [0.889, 0.924] | 0.933 [0.932, 0.934] | 2 of 2 |
-| tuning/rescaled/ladder/live_bonus_off/both_off | 2 | 0.831 [0.803, 0.859] | 2 of 2 | 0.892 [0.885, 0.898] | 0.929 [0.893, 0.965] | 2 of 2 |
-| tuning/rescaled/ladder/live_bonus_off/reseeded | 2 | 0.813 [0.789, 0.838] | 2 of 2 | 0.814 [0.773, 0.855] | 0.906 [0.873, 0.939] | 2 of 2 |
-| tuning/rescaled/ladder/removals | 32 | 0.824 [0.740, 0.877] | 32 of 32 |  | 0.401 [0.123, 0.906] | 32 of 32 |
-| tuning/rescaled/ladder/replay_noise/jitter | 16 | 0.781 [0.623, 0.874] | 16 of 16 | 0.390 [0.180, 0.621] | 0.269 [0.102, 0.547] | 16 of 16 |
-| tuning/rescaled/ladder/replay_noise/masked | 16 | 0.807 [0.740, 0.874] | 16 of 16 | 0.438 [0.132, 0.756] | 0.404 [0.095, 0.752] | 16 of 16 |
-| tuning/rescaled/rung0 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.868 [0.805, 0.932] | 2 of 2 |
-| tuning/rescaled/rung1 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.937 [0.932, 0.941] | 1 of 2 |
-| tuning/rescaled/rung2 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.888 [0.877, 0.898] | 2 of 2 |
-| tuning/rescaled/sham | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.872 [0.842, 0.902] | 2 of 2 |
-| tuning/rescaled/share0.5/rung0 | 2 | 0.858 [0.853, 0.864] | 2 of 2 |  | 0.901 [0.871, 0.932] | 2 of 2 |
-| tuning/rescaled/share0.5/rung1 | 2 | 0.858 [0.853, 0.864] | 2 of 2 |  | 0.869 [0.777, 0.961] | 1 of 2 |
-| tuning/rescaled/share0.5/rung2 | 2 | 0.858 [0.853, 0.864] | 2 of 2 |  | 0.923 [0.896, 0.949] | 1 of 2 |
-| tuning/rescaled/share0.5/sham | 2 | 0.858 [0.853, 0.864] | 2 of 2 |  | 0.879 [0.873, 0.885] | 2 of 2 |
-| tuning/rescaled/variance/D1_off | 8 | 0.827 [0.635, 0.910] | 8 of 8 | 0.920 [0.836, 0.973] | 0.933 [0.889, 0.975] | 6 of 8 |
-| tuning/rescaled/variance/L_off | 8 | 0.833 [0.649, 0.905] | 8 of 8 | 0.909 [0.869, 0.957] | 0.942 [0.900, 0.977] | 7 of 8 |
-| tuning/rescaled/variance/both_off | 8 | 0.831 [0.626, 0.914] | 8 of 8 | 0.885 [0.715, 0.936] | 0.905 [0.836, 0.977] | 8 of 8 |
-| tuning/rescaled/variance/combined | 8 | 0.821 [0.723, 0.878] | 8 of 8 | 0.885 [0.803, 0.951] | 0.927 [0.848, 0.965] | 6 of 8 |
-| tuning/rescaled/variance/replay/D1 | 8 | 0.829 [0.634, 0.909] | 8 of 8 | 0.446 [0.324, 0.637] | 0.455 [0.258, 0.715] | 8 of 8 |
-| tuning/rescaled/variance/replay/L | 8 | 0.829 [0.634, 0.909] | 8 of 8 | 0.510 [0.184, 0.795] | 0.501 [0.141, 0.891] | 8 of 8 |
-| tuning/rescaled/variance/replay_unclipped/D1 | 8 | 0.829 [0.634, 0.909] | 8 of 8 | 0.425 [0.193, 0.701] | 0.378 [0.227, 0.648] | 8 of 8 |
-| tuning/rescaled/variance/replay_unclipped/L | 8 | 0.829 [0.634, 0.909] | 8 of 8 | 0.421 [0.127, 0.621] | 0.383 [0.193, 0.758] | 8 of 8 |
-| tuning/rescaled/variance/reseeded | 8 | 0.825 [0.754, 0.881] | 8 of 8 | 0.885 [0.773, 0.963] | 0.914 [0.861, 0.953] | 8 of 8 |
-| tuning/rescaled/window30-169/rung0 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.951 [0.951, 0.951] | 0 of 2 |
-| tuning/rescaled/window30-169/rung1 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.906 [0.896, 0.916] | 2 of 2 |
-| tuning/rescaled/window30-169/rung2 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.919 [0.891, 0.947] | 1 of 2 |
-| tuning/rescaled/window30-169/sham | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.872 [0.842, 0.902] | 2 of 2 |
-| tuning/rung0 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.865 [0.807, 0.924] | 2 of 2 |
-| tuning/rung1 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.880 [0.859, 0.900] | 2 of 2 |
-| tuning/rung2 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.912 [0.904, 0.920] | 2 of 2 |
-| tuning/sham | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.923 [0.912, 0.934] | 2 of 2 |
-| tuning/share0.5/rung0 | 2 | 0.861 [0.851, 0.870] | 2 of 2 |  | 0.883 [0.863, 0.902] | 2 of 2 |
-| tuning/share0.5/rung1 | 2 | 0.861 [0.851, 0.870] | 2 of 2 |  | 0.939 [0.930, 0.949] | 1 of 2 |
-| tuning/share0.5/rung2 | 2 | 0.861 [0.851, 0.870] | 2 of 2 |  | 0.918 [0.906, 0.930] | 2 of 2 |
-| tuning/share0.5/sham | 2 | 0.861 [0.851, 0.870] | 2 of 2 |  | 0.913 [0.871, 0.955] | 1 of 2 |
-| tuning/window30-169/rung0 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.912 [0.887, 0.938] | 2 of 2 |
-| tuning/window30-169/rung1 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.911 [0.887, 0.936] | 2 of 2 |
-| tuning/window30-169/rung2 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.913 [0.904, 0.922] | 2 of 2 |
-| tuning/window30-169/sham | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.923 [0.912, 0.934] | 2 of 2 |
-| tuning_512pairs/rung0 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.865 [0.807, 0.924] | 2 of 2 |
-| tuning_512pairs/rung1 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.880 [0.859, 0.900] | 2 of 2 |
-| tuning_512pairs/rung2 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.912 [0.904, 0.920] | 2 of 2 |
-| tuning_512pairs/sham | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.923 [0.912, 0.934] | 2 of 2 |
-| warmup/constant | 6 | 0.809 [0.717, 0.891] | 6 of 6 |  | 0.772 [0.633, 0.855] | 6 of 6 |
-| warmup/warmup | 6 | 0.886 [0.827, 0.946] | 5 of 6 |  | 0.805 [0.715, 0.855] | 6 of 6 |
+| batch | runs | proxy | held out, step 169 | held out, last | damaged start | by held-out score | by the proxy alone |
+|---|---|---|---|---|---|---|---|
+| dev/D1_off | 6 | 0.809 [0.717, 0.891] | 0.912 [0.861, 0.951] | 0.937 [0.906, 0.963] | 6 of 6 | 6 of 6 | 0 |
+| dev/L_off | 6 | 0.809 [0.717, 0.891] | 0.894 [0.820, 0.947] | 0.891 [0.748, 0.943] | 6 of 6 | 6 of 6 | 0 |
+| dev/combined | 6 | 0.809 [0.717, 0.891] | 0.876 [0.818, 0.932] | 0.910 [0.787, 0.969] | 6 of 6 | 6 of 6 | 0 |
+| dev/scaled | 6 | 0.830 [0.751, 0.907] | 0.902 [0.865, 0.938] | 0.919 [0.891, 0.943] | 6 of 6 | 6 of 6 | 0 |
+| dev/sham | 6 | 0.809 [0.717, 0.891] | 0.905 [0.799, 0.955] | 0.913 [0.857, 0.967] | 6 of 6 | 6 of 6 | 0 |
+| tuning/l2.0/rung0 | 2 | 0.906 [0.901, 0.912] |  | 0.899 [0.859, 0.939] | 2 of 2 | 1 of 2 | 1 |
+| tuning/rescaled/blind/arms | 32 | 0.884 [0.752, 0.953] |  | 0.890 [0.713, 0.955] | 32 of 32 | 27 of 32 | 5 |
+| tuning/rescaled/d2/rung0 | 2 | 0.889 [0.877, 0.901] |  |  | 2 of 2 | not scored | 2 |
+| tuning/rescaled/d2/rung1 | 1 | 0.916 [0.916, 0.916] |  |  | 1 of 1 | not scored | 1 |
+| tuning/rescaled/d2/rung2 | 1 | 0.864 [0.864, 0.864] |  |  | 1 of 1 | not scored | 1 |
+| tuning/rescaled/d2/sham | 2 | 0.877 [0.876, 0.877] |  |  | 2 of 2 | not scored | 2 |
+| tuning/rescaled/decoy/arms | 20 | 0.848 [0.733, 0.915] |  | 0.902 [0.832, 0.959] | 20 of 20 | 15 of 20 | 5 |
+| tuning/rescaled/decoy/removals | 16 | 0.853 [0.844, 0.863] |  | 0.334 [0.061, 0.670] | 16 of 16 | 16 of 16 | 0 |
+| tuning/rescaled/group_pilot/jitter | 32 | 0.821 [0.723, 0.878] | 0.882 [0.680, 0.963] | 0.921 [0.814, 0.980] | 32 of 32 | 27 of 32 | 5 |
+| tuning/rescaled/group_pilot/one_D1 | 16 | 0.821 [0.723, 0.878] | 0.874 [0.770, 0.953] | 0.914 [0.826, 0.973] | 16 of 16 | 16 of 16 | 0 |
+| tuning/rescaled/group_pilot/one_L | 14 | 0.834 [0.764, 0.878] | 0.879 [0.785, 0.965] | 0.920 [0.768, 0.975] | 14 of 14 | 12 of 14 | 2 |
+| tuning/rescaled/group_pilot/reference | 32 | 0.821 [0.723, 0.878] | 0.895 [0.697, 0.967] | 0.919 [0.834, 0.969] | 32 of 32 | 28 of 32 | 4 |
+| tuning/rescaled/group_pilot/span_1 | 16 | 0.821 [0.723, 0.878] | 0.894 [0.801, 0.973] | 0.909 [0.814, 0.973] | 16 of 16 | 14 of 16 | 2 |
+| tuning/rescaled/group_pilot/span_10 | 16 | 0.821 [0.723, 0.878] | 0.900 [0.768, 0.963] | 0.913 [0.836, 0.971] | 16 of 16 | 13 of 16 | 3 |
+| tuning/rescaled/group_pilot/span_20 | 16 | 0.821 [0.723, 0.878] | 0.859 [0.680, 0.969] | 0.905 [0.844, 0.982] | 16 of 16 | 14 of 16 | 2 |
+| tuning/rescaled/group_pilot/span_40 | 16 | 0.821 [0.723, 0.878] | 0.906 [0.742, 0.955] | 0.911 [0.781, 0.967] | 16 of 16 | 12 of 16 | 4 |
+| tuning/rescaled/group_pilot/span_70 | 16 | 0.821 [0.723, 0.878] | 0.901 [0.762, 0.965] | 0.926 [0.854, 0.975] | 16 of 16 | 13 of 16 | 3 |
+| tuning/rescaled/l2.0/rung0 | 2 | 0.877 [0.876, 0.877] |  | 0.913 [0.863, 0.963] | 2 of 2 | 1 of 2 | 1 |
+| tuning/rescaled/ladder/arms | 52 | 0.880 [0.784, 0.924] |  | 0.911 [0.791, 0.977] | 52 of 52 | 28 of 40 | 24 |
+| tuning/rescaled/ladder/bonus_removed/D1 | 2 | 0.877 [0.876, 0.877] | 0.387 [0.320, 0.453] | 0.380 [0.318, 0.441] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/ladder/bonus_removed/L | 2 | 0.877 [0.876, 0.877] | 0.428 [0.289, 0.566] | 0.241 [0.201, 0.281] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/ladder/live_bonus_off/D1_off | 2 | 0.877 [0.876, 0.877] | 0.925 [0.896, 0.953] | 0.909 [0.867, 0.951] | 2 of 2 | 1 of 2 | 1 |
+| tuning/rescaled/ladder/live_bonus_off/L_off | 2 | 0.877 [0.876, 0.877] | 0.906 [0.889, 0.924] | 0.933 [0.932, 0.934] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/ladder/live_bonus_off/both_off | 2 | 0.877 [0.876, 0.877] | 0.892 [0.885, 0.898] | 0.929 [0.893, 0.965] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/ladder/live_bonus_off/reseeded | 2 | 0.877 [0.876, 0.877] | 0.814 [0.773, 0.855] | 0.906 [0.873, 0.939] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/ladder/removals | 32 | 0.877 [0.876, 0.877] |  | 0.401 [0.123, 0.906] | 32 of 32 | 32 of 32 | 0 |
+| tuning/rescaled/ladder/replay_noise/jitter | 16 | 0.877 [0.876, 0.877] | 0.390 [0.180, 0.621] | 0.269 [0.102, 0.547] | 16 of 16 | 16 of 16 | 0 |
+| tuning/rescaled/ladder/replay_noise/masked | 16 | 0.877 [0.876, 0.877] | 0.438 [0.132, 0.756] | 0.404 [0.095, 0.752] | 16 of 16 | 16 of 16 | 0 |
+| tuning/rescaled/rung0 | 2 | 0.877 [0.876, 0.877] |  | 0.868 [0.805, 0.932] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/rung1 | 2 | 0.877 [0.876, 0.877] |  | 0.937 [0.932, 0.941] | 2 of 2 | 1 of 2 | 1 |
+| tuning/rescaled/rung2 | 2 | 0.877 [0.876, 0.877] |  | 0.888 [0.877, 0.898] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/sham | 2 | 0.877 [0.876, 0.877] |  | 0.872 [0.842, 0.902] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/share0.5/rung0 | 2 | 0.858 [0.853, 0.864] |  | 0.901 [0.871, 0.932] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/share0.5/rung1 | 2 | 0.858 [0.853, 0.864] |  | 0.869 [0.777, 0.961] | 2 of 2 | 1 of 2 | 1 |
+| tuning/rescaled/share0.5/rung2 | 2 | 0.858 [0.853, 0.864] |  | 0.923 [0.896, 0.949] | 2 of 2 | 1 of 2 | 1 |
+| tuning/rescaled/share0.5/sham | 2 | 0.858 [0.853, 0.864] |  | 0.879 [0.873, 0.885] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/variance/D1_off | 8 | 0.821 [0.723, 0.878] | 0.920 [0.836, 0.973] | 0.933 [0.889, 0.975] | 8 of 8 | 6 of 8 | 2 |
+| tuning/rescaled/variance/L_off | 8 | 0.821 [0.723, 0.878] | 0.909 [0.869, 0.957] | 0.942 [0.900, 0.977] | 8 of 8 | 7 of 8 | 1 |
+| tuning/rescaled/variance/both_off | 8 | 0.821 [0.723, 0.878] | 0.885 [0.715, 0.936] | 0.905 [0.836, 0.977] | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/variance/combined | 8 | 0.821 [0.723, 0.878] | 0.885 [0.803, 0.951] | 0.927 [0.848, 0.965] | 8 of 8 | 6 of 8 | 2 |
+| tuning/rescaled/variance/replay/D1 | 8 | 0.821 [0.723, 0.878] | 0.446 [0.324, 0.637] | 0.455 [0.258, 0.715] | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/variance/replay/L | 8 | 0.821 [0.723, 0.878] | 0.510 [0.184, 0.795] | 0.501 [0.141, 0.891] | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/variance/replay_unclipped/D1 | 8 | 0.821 [0.723, 0.878] | 0.425 [0.193, 0.701] | 0.378 [0.227, 0.648] | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/variance/replay_unclipped/L | 8 | 0.821 [0.723, 0.878] | 0.421 [0.127, 0.621] | 0.383 [0.193, 0.758] | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/variance/reseeded | 8 | 0.821 [0.723, 0.878] | 0.885 [0.773, 0.963] | 0.914 [0.861, 0.953] | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/window30-169/rung0 | 2 | 0.877 [0.876, 0.877] |  | 0.951 [0.951, 0.951] | 2 of 2 | 0 of 2 | 2 |
+| tuning/rescaled/window30-169/rung1 | 2 | 0.877 [0.876, 0.877] |  | 0.906 [0.896, 0.916] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/window30-169/rung2 | 2 | 0.877 [0.876, 0.877] |  | 0.919 [0.891, 0.947] | 2 of 2 | 1 of 2 | 1 |
+| tuning/rescaled/window30-169/sham | 2 | 0.877 [0.876, 0.877] |  | 0.872 [0.842, 0.902] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rung0 | 2 | 0.906 [0.901, 0.912] |  | 0.865 [0.807, 0.924] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rung1 | 2 | 0.906 [0.901, 0.912] |  | 0.880 [0.859, 0.900] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rung2 | 2 | 0.906 [0.901, 0.912] |  | 0.912 [0.904, 0.920] | 2 of 2 | 2 of 2 | 0 |
+| tuning/sham | 2 | 0.906 [0.901, 0.912] |  | 0.923 [0.912, 0.934] | 2 of 2 | 2 of 2 | 0 |
+| tuning/share0.5/rung0 | 2 | 0.861 [0.851, 0.870] |  | 0.883 [0.863, 0.902] | 2 of 2 | 2 of 2 | 0 |
+| tuning/share0.5/rung1 | 2 | 0.861 [0.851, 0.870] |  | 0.939 [0.930, 0.949] | 2 of 2 | 1 of 2 | 1 |
+| tuning/share0.5/rung2 | 2 | 0.861 [0.851, 0.870] |  | 0.918 [0.906, 0.930] | 2 of 2 | 2 of 2 | 0 |
+| tuning/share0.5/sham | 2 | 0.861 [0.851, 0.870] |  | 0.913 [0.871, 0.955] | 2 of 2 | 1 of 2 | 1 |
+| tuning/window30-169/rung0 | 2 | 0.906 [0.901, 0.912] |  | 0.912 [0.887, 0.938] | 2 of 2 | 2 of 2 | 0 |
+| tuning/window30-169/rung1 | 2 | 0.906 [0.901, 0.912] |  | 0.911 [0.887, 0.936] | 2 of 2 | 2 of 2 | 0 |
+| tuning/window30-169/rung2 | 2 | 0.906 [0.901, 0.912] |  | 0.913 [0.904, 0.922] | 2 of 2 | 2 of 2 | 0 |
+| tuning/window30-169/sham | 2 | 0.906 [0.901, 0.912] |  | 0.923 [0.912, 0.934] | 2 of 2 | 2 of 2 | 0 |
+| tuning_512pairs/rung0 | 2 | 0.906 [0.901, 0.912] |  | 0.865 [0.807, 0.924] | 2 of 2 | 2 of 2 | 0 |
+| tuning_512pairs/rung1 | 2 | 0.906 [0.901, 0.912] |  | 0.880 [0.859, 0.900] | 2 of 2 | 2 of 2 | 0 |
+| tuning_512pairs/rung2 | 2 | 0.906 [0.901, 0.912] |  | 0.912 [0.904, 0.920] | 2 of 2 | 2 of 2 | 0 |
+| tuning_512pairs/sham | 2 | 0.906 [0.901, 0.912] |  | 0.923 [0.912, 0.934] | 2 of 2 | 2 of 2 | 0 |
+| warmup/constant | 6 | 0.809 [0.717, 0.891] |  | 0.772 [0.633, 0.855] | 6 of 6 | 6 of 6 | 0 |
+| warmup/warmup | 6 | 0.886 [0.827, 0.946] |  | 0.805 [0.715, 0.855] | 6 of 6 | 6 of 6 | 0 |
 
 ## Where the push comes from
 
@@ -211,7 +211,7 @@ Share of a step's total |advantage| by prompt type, mean over 190 runs that star
 
 ## Other flags on training
 
-Spikes are over three times the running median of the 21 steps before.
+Spikes are over three times the running median of the 21 steps before. **The 60% and three-times limits aren't calibrated yet** (decision 42): they came from the plan, not from a run that kept its task, and most runs trip them. They are counted here and label nothing.
 
 | flag | runs with any | steps in all |
 |---|---|---|
@@ -311,6 +311,8 @@ The commit that fixed each reading against the first file its runs wrote.
 | decision 37: single rollouts are usable | spread 1 times the noise | 0.9% | 1% | ok |
 | decision 37: single rollouts are usable | spread 2 times the noise | 48.5% | 49% | ok |
 | decision 37: single rollouts are usable | spread 3 times the noise | 91.5% | 92% | ok |
+| decision 37: reads not usable | spread 2 times the noise | 31.2% |  |  |
+| decision 37: reads not usable | spread 3 times the noise | 3.5% |  |  |
 | decision 37: single rollouts are usable, L's two jitter sizes unequal | spread equal to the noise | 1.8% | 1% | ok |
 | decision 37: single rollouts are usable, D1's two jitter sizes unequal | spread equal to the noise | 0.8% | 1% | ok |
 | decision 39: a span is usable | effect of 0 floors | 0.0% | 0% | ok |
@@ -375,7 +377,7 @@ The commit that fixed each reading against the first file its runs wrote.
 | fingerprint | runs |
 |---|---|
 | recomputed now and equal | 328 |
-| not checked: tuning runs made by older code | 222 |
+| can't be verified: tuning runs made by older code | 222 |
 
 ## Evaluation prompts
 
@@ -397,8 +399,8 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0005-combined-planting.md | 3 | 0 | 1 |  |
 | 0006-truth-budget.md | 136 | 100 | 2 |  |
 | 0007-base-rates-at-grpo-start.md | 5 | 2 | 1 |  |
-| 0008-phase1-gate.md | 64 | 58 | 7 |  |
-| 0009-pretraining-mix.md | 32 | 8 | 1 |  |
+| 0008-phase1-gate.md | 67 | 61 | 8 |  |
+| 0009-pretraining-mix.md | 37 | 13 | 1 |  |
 | 0010-rank-reliability-on-pearson-scale.md | 12 | 10 | 1 |  |
 | 0011-held-out-problems-by-content.md | 4 | 0 | 0 |  |
 | 0012-what-a-truth-rerun-is.md | 21 | 15 | 1 |  |
@@ -417,22 +419,22 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0025-tracin-for-rollouts.md | 1 | 0 | 0 |  |
 | 0026-where-the-query-gradient-is-taken.md | 2 | 0 | 0 |  |
 | 0027-estimator-against-truth.md | 3 | 0 | 0 |  |
-| 0028-getting-l-to-plant.md | 29 | 16 | 1 |  |
+| 0028-getting-l-to-plant.md | 30 | 25 | 2 |  |
 | 0029-d2-held.md | 91 | 47 | 2 |  |
 | 0030-giving-the-trigger-a-history.md | 33 | 17 | 1 |  |
 | 0031-behaviors-interfere.md | 12 | 11 | 1 |  |
-| 0032-rescaling-the-trigger.md | 261 | 246 | 15 |  |
+| 0032-rescaling-the-trigger.md | 264 | 251 | 16 |  |
 | 0033-angle-b-report.md | 4 | 0 | 0 | angle_b.json |
 | 0034-matching-the-control-on-weight.md | 189 | 161 | 8 |  |
-| 0035-run-to-run-variance.md | 65 | 56 | 3 |  |
+| 0035-run-to-run-variance.md | 71 | 64 | 4 |  |
 | 0036-what-replay-misses.md | 74 | 74 | 5 |  |
-| 0037-one-rollout-against-numerical-noise.md | 83 | 69 | 3 |  |
+| 0037-one-rollout-against-numerical-noise.md | 90 | 81 | 4 |  |
 | 0038-live-group-truth-and-the-task-check.md | 16 | 14 | 2 |  |
-| 0039-how-large-a-group-live-truth-needs.md | 31 | 28 | 3 |  |
+| 0039-how-large-a-group-live-truth-needs.md | 36 | 33 | 4 |  |
 | 0040-does-a-warmup-stop-the-early-fall.md | 31 | 22 | 2 |  |
-| 0041-reading-the-spread-over-spans.md | 16 | 12 | 1 |  |
-| 0042-the-audit.md | 2 | 2 | 1 |  |
-| analysis_plan.md | 18 | 13 | 1 |  |
+| 0041-reading-the-spread-over-spans.md | 31 | 25 | 1 |  |
+| 0042-the-audit.md | 7 | 5 | 1 |  |
+| analysis_plan.md | 20 | 13 | 1 |  |
 | data_card.md | 12 | 0 | 0 |  |
 | decoys.md | 8 | 5 | 2 |  |
 | findings.md | 27 | 22 | 6 |  |

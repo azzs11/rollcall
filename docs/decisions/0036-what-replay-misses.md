@@ -172,3 +172,8 @@ Every kind of replay here fails the task check of decision 38 (results/task_chec
 **The replay shares above are reported as invalid, not as evidence either way**: D1's 0.22 and 1.01, L's
 0.78 and 1.01, their labels, and the sampling and clipping effects computed from them. This replaces
 "How it is to be reported". The live column stands: its runs pass.
+
+## Label (28 December 2026, from the audit; no result changes)
+
+**Same seeds as earlier analyses.** Seeds 2000 to 2007 had already been read for decision 35 when these
+readings were written.

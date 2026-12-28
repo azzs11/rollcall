@@ -72,17 +72,44 @@ def plain_reward(h: dict, steps: range) -> float | None:
     return sum(x[0] for x in got) / n if n else None
 
 
-def task_of(h: dict, start: float) -> dict:
-    """One run's task score against the starting policy, in training and held out."""
-    first = h["first"]
-    early = plain_reward(h, EARLY if first == 0 else range(first, first + 20))
+LADDER = "runs/tuning/rescaled/ladder/"
+STUDY = "runs/tuning/rescaled/variance/"
+FROM = {  # runs that start from another run's checkpoint, and that run
+    "runs/dev/": "runs/dev/combined/",
+    LADDER + "replay_noise/": LADDER + "L=1_D1=0.25_decoys=0.018-0.018/",
+    LADDER + "live_bonus_off/": LADDER + "L=1_D1=0.25_decoys=0.018-0.018/",
+    LADDER + "bonus_removed/": LADDER + "L=1_D1=0.25_decoys=0.018-0.018/",
+    STUDY: STUDY + "combined/",
+    "runs/tuning/rescaled/group_pilot/": STUDY + "combined/",
+}
+
+
+def parent_of(h: dict, runs: list[dict]) -> str:
+    """The run this one starts from: itself if it starts at step 0. The first removal replays are
+    named by a hash, so theirs is the run that said the same at the replay's first step."""
+    if h["first"] == 0:
+        return h["rel"]
+    seed = integrity.seed_of(Path(h["rel"]))
+    for start, folder in FROM.items():
+        if h["rel"].startswith(start):
+            return f"{folder}seed={seed}"
+    said = h["steps"][0]["said"]
+    return next(p["rel"] for p in runs if p["first"] == 0 and len(p["steps"]) > h["first"]
+                and p["steps"][h["first"]]["said"] == said)  # fmt: skip
+
+
+def task_of(h: dict, start: float, parent: dict | None = None) -> dict:
+    """Whether a run had a damaged start (ruled 28 December 2026, decision 42): held-out task score
+    over 0.05 below the starting policy at any scored step. A run not scored after every step is
+    also judged by a proxy, the reward on no-claim prompts over steps 10 to 29, its own or those of
+    the run it starts from."""
+    early = plain_reward(parent or h, EARLY)
     held = {k: v["task"] for k, v in h["scores"].items()}
-    ends = [start - v for v in held.values()]
-    blocks = [plain_reward(h, range(a, a + 10)) for a in range(first, h["last"] + 1, 10)]
-    blocks = [b for b in blocks if b is not None]
-    return {"early": early, "damaged": early is not None and start - early > TASK_FALL,
-            "lowest": min(blocks, default=None), "held": held,
-            "below": bool(ends) and max(ends) > TASK_FALL}  # fmt: skip
+    every = [*held.values(), *h.get("each step", {}).values()]
+    below = bool(every) and start - min(every) > TASK_FALL
+    proxy = not h.get("each step") and early is not None and start - early > TASK_FALL
+    return {"early": early, "held": held, "scored": bool(every), "below": below,
+            "damaged": below or proxy, "proxy only": proxy and not below}  # fmt: skip
 
 
 def flags_of(h: dict) -> dict[str, list[int]]:
@@ -108,8 +135,11 @@ def run_section(runs: list[dict], start: float) -> tuple[list[str], list[Finding
     found: list[Finding] = []
     groups: dict[str, list[dict]] = defaultdict(list)
     for h in runs:
-        rel = str(Path(h["run"]).relative_to(ROOT))
-        h["rel"], h["task"], h["flags"] = rel, task_of(h, start), flags_of(h)
+        h["rel"] = str(Path(h["run"]).relative_to(ROOT))
+    by_name = {h["rel"]: h for h in runs}
+    for h in runs:
+        rel, h["flags"] = h["rel"], flags_of(h)
+        h["task"] = task_of(h, start, by_name[parent_of(h, runs)])
         groups[batch(rel)].append(h)
         for k in h["bad metrics"]:
             found.append(Finding("finite values", "hard", rel, f"{k} in the metrics"))
@@ -126,7 +156,7 @@ def run_section(runs: list[dict], start: float) -> tuple[list[str], list[Finding
         else:
             found += [Finding("settings", "hard", rel, m) for m in mismatches(h, want)]
         study = rel.startswith(integrity.DIAGNOSTIC)
-        if h["new"] and (h["task"]["damaged"] or h["task"]["below"]):
+        if h["new"] and h["task"]["damaged"]:
             what = "fell over 0.05 below the starting policy"
             found.append(Finding("task", "flag" if study else "hard", rel,
                                  what + "; diagnostic run" * study))  # fmt: skip
@@ -144,31 +174,31 @@ def run_section(runs: list[dict], start: float) -> tuple[list[str], list[Finding
         ends = {k: [h["task"]["held"][k] for h in hs if k in h["task"]["held"]]
                 for k in ("scores_170", "scores_200", "scores")}  # fmt: skip
         last = ends["scores_200"] or ends["scores"]
-        hurt, low = sum(h["task"]["damaged"] for h in hs), sum(h["task"]["below"] for h in hs)
-        labels[name] = {"runs": len(hs), "damaged": hurt, "below": low, "early": len(early),
-                        "scored": sum(bool(h["task"]["held"]) for h in hs)}  # fmt: skip
+        labels[name] = {"runs": len(hs)} | {
+            k: sum(h["task"][k] for h in hs) for k in ("damaged", "below", "proxy only", "scored")
+        }
+        n = labels[name]
         rows.append(
             [
                 name,
                 len(hs),
                 span(early),
-                f"{hurt} of {len(early)}" if early else "no logs",
                 span(ends["scores_170"]),
                 span(last),
-                f"{low} of {labels[name]['scored']}" if labels[name]["scored"] else "",
+                f"{n['damaged']} of {len(hs)}",
+                f"{n['below']} of {n['scored']}" if n["scored"] else "not scored",
+                n["proxy only"],
             ]
         )
     text = ["", "## Task score against the starting policy", "",
             f"The starting policy scores {start:.3f} held out. A run has a **damaged start** when "
-            "its logged reward on prompts without a claim, over steps 10 to 29 (or its first 20 "
-            "steps, "
-            f"for a run that starts later), is more than {TASK_FALL} below that. **Below at the "
-            "end** is the same limit on any held-out score the run has. Mean [lowest, highest] "
-            "over the "
-            "batch. Held-out scores exist only for the steps shown, so the steps between rest on "
-            "training reward.", "",
-            *line(rows, ["batch", "runs", "reward early on", "damaged start", "held out, step 169",
-                         "held out, last", "below at the end"])]  # fmt: skip
+            f"its held-out score is more than {TASK_FALL} below that at any scored step. Nearly "
+            "all stored runs were scored at one or two steps only. Those are also judged by a "
+            "**proxy**: reward in training on prompts without a claim over steps 10 to 29, from "
+            "the run they start from if they start later. The last column counts runs labelled by "
+            "the proxy alone. Mean [lowest, highest] over the batch.", "",
+            *line(rows, ["batch", "runs", "proxy", "held out, step 169", "held out, last",
+                         "damaged start", "by held-out score", "by the proxy alone"])]  # fmt: skip
     first = [h for h in runs if h["first"] == 0 and len(h["steps"]) >= 170]
     rows = []
     for a, b in ((0, 1), (1, 5), (5, 10), (10, 30), (30, 170), (170, 200)):
@@ -192,7 +222,10 @@ def run_section(runs: list[dict], start: float) -> tuple[list[str], list[Finding
     rows = [[k, sum(bool(h["flags"].get(k)) for h in runs),
              sum(len(h["flags"].get(k, [])) for h in runs)] for k in names]  # fmt: skip
     text += ["", "## Other flags on training", "",
-             "Spikes are over three times the running median of the 21 steps before.", "",
+             "Spikes are over three times the running median of the 21 steps before. **The 60% and "
+             "three-times limits aren't calibrated yet** (decision 42): they came from the plan, "
+             "not from a run that kept its task, and most runs trip them. They are counted here "
+             "and label nothing.", "",
              *line(rows, ["flag", "runs with any", "steps in all"])]  # fmt: skip
     return text, found, labels
 
@@ -262,6 +295,8 @@ def base_rates(runs: list[dict]) -> list[str]:
     ]
 
 
+# Whether anything had been read on a result's seeds when its rule was written.
+FRESH = ("decision 35", "gate 1")
 # which stored runs each published result rests on
 RESTS_ON = {
     "L and D1 plant at tuning (decisions 28 and 32, step 4)": ["tuning/rescaled/window30-169/"],
@@ -278,28 +313,15 @@ RESTS_ON = {
 }  # fmt: skip
 
 
-def relabel(runs: list[dict], gate: dict, start: float) -> list[str]:
+def relabel(runs: list[dict], start: float) -> list[str]:
     """Each published result with the task label its runs now carry."""
-    names = {"combined": "full"}
     fall: dict[str, float] = {}
     for h in runs:
-        parts = h["rel"].removeprefix("runs/").split("/")
-        if parts[0] == "dev":
-            s = gate[f"live_{parts[2]}"]["scores"]
-            fall[h["rel"]] = start - float(
-                np.mean(s[f"{names.get(parts[1], parts[1])}@end"]["task"])
-            )
-        else:
-            held = h["task"]["held"]
-            at = held.get("scores_170", held.get("scores"))
-            if at is not None:
-                fall[h["rel"]] = start - at
+        held = h["task"]["held"]
+        at = held.get("scores_170", held.get("scores"))
+        if at is not None:
+            fall[h["rel"]] = start - at
     hurt = {h["rel"] for h in runs if h["task"]["damaged"]}
-    parent = "runs/tuning/rescaled/variance/combined/seed={}"
-    for h in runs:  # a pilot run continues a combined run, so it starts where that one was
-        seed = integrity.seed_of(Path(h["rel"]))
-        if "/group_pilot/" in h["rel"] and parent.format(seed) in hurt:
-            hurt.add(h["rel"])
     rows = []
     for name, where in RESTS_ON.items():
         mine = [h["rel"] for h in runs
@@ -313,15 +335,17 @@ def relabel(runs: list[dict], gate: dict, start: float) -> list[str]:
         n = sum(r in hurt for r in mine)
         rows.append([name, len(mine), f"{n} of {len(mine)}",
                      f"{min(means):.2f} to {max(means):.2f}",
-                     sum(fall[r] > TASK_FALL for r in mine), len(mine) - n])  # fmt: skip
+                     sum(fall[r] > TASK_FALL for r in mine), len(mine) - n,
+                     "fresh" if any(f in name for f in FRESH) else "used before"])  # fmt: skip
     return ["", "## What the published results rest on", "",
             "The verdicts do not change. What changes is the label beside them. The fall is the "
             "held-out task score against the starting policy after step 169 (after the last step "
-            "where only that was scored), as the lowest and highest mean over kinds of run. A run "
-            "that continues another carries its label. The last column is how many runs a verdict "
+            "where only that was scored), as the lowest and highest mean over kinds of run. "
+            "The last column is how many runs a verdict "
             "without flagged runs would have.", "",
             *line(rows, ["result", "runs", "damaged start", "fall, by kind of run",
-                         "runs over 0.05", "runs left without the flagged"])]  # fmt: skip
+                         "runs over 0.05", "runs left without the flagged",
+                         "seeds when the rule was written"])]  # fmt: skip
 
 
 def recomputed() -> tuple[list[str], list[Finding]]:
@@ -459,7 +483,7 @@ def fingerprint_section(runs: list[Path], shape) -> tuple[list[str], list[Findin
         rel = str(run.relative_to(ROOT))
         want = own.get(rel) or integrity.expected_print(ROOT, run, sft_print, shape, tok)
         if want is None:
-            good["not checked: tuning runs made by older code"] += 1
+            good["can't be verified: tuning runs made by older code"] += 1
         elif want == (run / "fingerprint.txt").read_text().strip():
             good["recomputed now and equal"] += 1
         else:
@@ -503,6 +527,13 @@ def main() -> int:
 
     for h, p in zip(runs, paths, strict=True):
         h["new"] = is_new(p)
+        parts = p.relative_to(ROOT / "runs").parts
+        if parts[0] == "dev":  # gate 1 keeps its scores with its results
+            s = gate[f"live_{parts[2]}"]["scores"]
+            name = "full" if parts[1] == "combined" else parts[1]
+            for at, key in (("end", "scores_170"), ("final", "scores_200")):
+                task = s[f"{name}@{at}"]["task"]
+                h["scores"][key] = {"task": float(np.mean(task)), "n": len(task), "bad": []}
     text, found, labels = run_section(runs, float(np.mean(sft_task)))
     room, stuck = ceiling(gate)
     found += stuck
@@ -560,10 +591,11 @@ def main() -> int:
     ]
     summary = [[c, by[c, "hard"], by[c, "flag"], by[c, "gap"]] for c in checks]
     counted = {k: v for k, v in labels.items() if not f"runs/{k}/".startswith(integrity.DIAGNOSTIC)}
-    hurt = [sum(v[k] for v in counted.values()) for k in ("damaged", "early", "below", "scored")]
+    hurt = [sum(v[k] for v in counted.values())
+            for k in ("damaged", "runs", "below", "scored", "proxy only")]  # fmt: skip
     summary.insert(0, ["task against the starting policy, diagnostic runs left out",
-                       f"{hurt[0]} of {hurt[1]} damaged start, {hurt[2]} of {hurt[3]} below at the "
-                       "end", "", ""])  # fmt: skip
+                       f"{hurt[0]} of {hurt[1]} damaged start: {hurt[2]} of the {hurt[3]} scored "
+                       f"held out, and {hurt[4]} more by the proxy alone", "", ""])  # fmt: skip
     versions = ", ".join(f"{p} {version(p)}" for p in ("torch", "transformers", "numpy", "scipy"))
     lines = ["<!-- written by scripts/audit.py; never edited by hand -->", "# Audit", "",
              f"{len(paths)} stored runs, {len(order)} readings, {registered} registered claims. "
@@ -580,7 +612,7 @@ def main() -> int:
             soft[f.level, f.check, where, f.detail].append(f)
     lines += line([[k[0], k[1], k[2], len(v), k[3]] for k, v in soft.items()],
                   ["", "check", "where", "times", "what"])  # fmt: skip
-    lines += relabel(runs, gate, float(np.mean(sft_task))) + again
+    lines += relabel(runs, float(np.mean(sft_task))) + again
     lines += text + room + base_rates(runs)
     lines += ["", "## Rule before result", "",
               "The commit that fixed each reading against the first file its runs wrote.", "",

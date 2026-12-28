@@ -65,3 +65,13 @@ planting rule at every rung of its last ladder (decision 32), and the removal ch
 test the planting margin stood in for, so gate 1 no longer requires L to clear three half-widths.
 L's margin is still computed and reported on every gate seed. The rule stays as written for the
 tuning record: every tuning step was judged by it.
+
+## Note on how good the planting rules were (28 December 2026, from the audit; no result changes)
+
+Both rules use one seed's interval over prompts, which leaves out how much runs differ from each other
+([results/audit.md](../../results/audit.md)).
+
+- **D1's rule passes on both tuning seeds 10.8% of the time with nothing planted.** D1 does not rest on it.
+  It rests on decision 35 and gate 1.
+- **L's rule passes on both seeds about 11% of the time when L is planted** as strongly as in decision 35.
+  A failed step says little.

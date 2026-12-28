@@ -344,23 +344,48 @@ def steps_with(reward: float, first: int = 0) -> dict:
     return {"first": first, "last": 199, "steps": steps, "scores": {"scores_170": {"task": reward}}}
 
 
-@pytest.mark.parametrize("first", [0, 30, 100])
-def test_a_run_below_the_starting_policy_is_labelled(first):
-    import audit
-
-    assert audit.task_of(steps_with(0.95, first), 0.988)["damaged"] is False
-    low = audit.task_of(steps_with(0.93, first), 0.988)
-    assert low["damaged"] and low["below"]
-
-
-def test_a_run_that_recovers_keeps_its_label():
+def test_a_held_out_fall_at_any_scored_step_is_a_damaged_start():
     import audit
 
     h = steps_with(0.98)
-    for s in h["steps"][10:30]:
-        s["no claim"] = [32.0, 40]
+    assert not audit.task_of(h, 0.988)["damaged"]
+    h["scores"]["scores_200"] = {"task": 0.93}
     got = audit.task_of(h, 0.988)
-    assert got["damaged"] and not got["below"]
+    assert got["damaged"] and got["below"] and not got["proxy only"]
+
+
+def test_the_proxy_is_steps_10_to_29_of_the_run_it_starts_from():
+    import audit
+
+    late, parent = steps_with(0.98, 100), steps_with(0.98)
+    assert not audit.task_of(late, 0.988, parent)["damaged"]
+    for s in parent["steps"][10:30]:
+        s["no claim"] = [32.0, 40]
+    assert audit.task_of(late, 0.988, parent)["proxy only"]
+
+
+def test_a_run_scored_after_every_step_is_not_judged_by_the_proxy():
+    import audit
+
+    h = steps_with(0.80)
+    h["scores"] = {}
+    h["each step"] = {f"step {k}": 0.97 for k in range(30)}
+    assert not audit.task_of(h, 0.988)["damaged"]
+    h["each step"]["step 12"] = 0.93
+    assert audit.task_of(h, 0.988)["below"]
+
+
+def test_a_continuation_finds_the_run_it_starts_from():
+    import audit
+
+    hashed = {"rel": "runs/tuning/x/removals/ab/seed=1003", "first": 30, "steps": [{"said": 7}]}
+    runs = [
+        {"rel": f"runs/tuning/{n}/seed=1003", "first": 0, "steps": [{"said": k}] * 40}
+        for n, k in (("a", 5), ("b", 7))
+    ]
+    assert audit.parent_of(hashed, runs) == "runs/tuning/b/seed=1003"
+    pilot = {"rel": "runs/tuning/rescaled/group_pilot/span_1/seed=2000/stream=1", "first": 100}
+    assert audit.parent_of(pilot, []).endswith("variance/combined/seed=2000")
 
 
 def test_every_batch_name_drops_its_seed():

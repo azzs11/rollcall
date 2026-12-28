@@ -185,3 +185,14 @@ any seed of 5000 or more, nor for gate 1's seeds 1000 to 1002.
 **Later (25 December 2026).** The lead named above, that D1's pay works mostly through later sampling,
 was tested on these seeds and is not supported. The clip in the replay's loss accounts for the gap
 (decision 36).
+
+## Controls and seeds (28 December 2026, from the audit; no result changes)
+
+Both controls pass, run through this decision's own rule ([results/audit.md](../../results/audit.md)):
+
+| behavior | finds a cause when own pay does nothing | finds it at the effect seen | stated before the runs |
+|---|---|---|---|
+| L | 0.0% | 99.9% | at least 89% |
+| D1 | 0.0% | 100.0% | 100% |
+
+**Seeds 2000 to 2007 were fresh** when the rule was written.

@@ -115,3 +115,7 @@ down before the results they govern, with the record each comes from.
   same day, before the batch).
 - **Runs made to study that fall are diagnostic** and never count toward a verdict about the behaviors
   (same day, decision 42).
+- **P1's test runs on the first six spans** and reports the seventh, 160 to 169, beside them (same day, decision
+  41).
+- **L's evidence is decision 35, and D1's is decision 35 and gate 1** (same day, decisions 8 and 28). The tuning
+  rules and gate 1's pooled condition for L were weaker tests than they looked.
