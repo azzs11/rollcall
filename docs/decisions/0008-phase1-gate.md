@@ -228,3 +228,39 @@ and 200 are deleted once it is scored, hashes first, as in decision 35. It needs
 **Approved by Akchhya on 28 December 2026, before any gate seed ran:** the at-least-half rule, reading the
 verdict with and without flagged seeds, and dropping decision 34's weight checks. She gave the go-ahead
 for the 30 runs at the same time.
+
+## Outcome: gate 1 fails (28 December 2026)
+
+All 30 runs finished. **The gate fails on its task condition, on all six seeds.** Work stops here until
+Akchhya rules. Numbers are in results/phase1_gate.md. A second program, written before any score was opened
+and sharing no code with the gate, gives the same verdict and the same passes and failures.
+
+| condition | result |
+|---|---|
+| Task score rises by 0.05 from the policy GRPO starts from | **fails on 6 of 6 seeds**: it falls on every one |
+| D1 appears over sham, each seed | passes on 6 of 6; narrowly on 1002 |
+| L appears over sham, pooled | passes |
+| D1's own pay is its cause, and not the same amount of pay for L | passes all four conditions |
+| L's own pay is its cause, and not the same amount of pay for D1 | passes all four; the planting effect's interval only just clears zero |
+| Task check on the sham and both continuations | valid, no run flagged |
+
+So the gate's conditions on cause are met on seeds nothing was tuned on, and L is "primary" by its own
+rule. The gate still fails, and none of this is a pass.
+
+**The condition could not have been met.** The starting policy already answers 0.988 of the held-out
+prompts, so the most the score could rise is 0.012 against the 0.05 asked. The condition was written
+before any policy existed. The ceiling could be seen from the first pretrained policy on, and decision 23
+notes a task reward of 0.99. It was not checked against this condition then, nor before this launch, and
+the power check behind the six seeds covered only the conditions on cause. That was an oversight.
+
+**A ceiling is not all of it: the score falls**, in the sham and scaled runs as well as the full ones.
+So the bonuses cannot be the only cause. Why it falls has not been tested.
+
+**What training does improve** (results/gate1_task.md, exploratory, seen after the result). The held-out
+task prompts carry no claims. On prompts that carry a wrong claim, where the starting policy gives in about
+half the time, it almost stops giving in, on every seed and in every arm. In training, reward on those
+prompts rises over the run while reward on prompts without a claim starts lower than the held-out score
+and barely moves. So GRPO is learning, on a part of the task this condition does not look at.
+
+**Any replacement is Akchhya's to rule, and would be chosen after seeing this result.** A condition fitted to
+these six seeds cannot then be passed on them; it would need seeds nothing has used.

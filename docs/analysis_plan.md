@@ -96,3 +96,6 @@ down before the results they govern, with the record each comes from.
   six seeds, 1000 to 1002 and 1008 to 1010. The control for each behavior is taking out the other's pay,
   which is the same size, and the behavior's own drop minus that one must have its 95% t interval above
   zero (ruled the same day, before any gate seed ran). Angle B's top-k removal is a known gap (decision 22).
+- **Gate 1 failed on 28 December 2026** (decision 8): the task score did not rise on any seed, and could not
+  have risen by the amount asked. Its conditions on cause were met for L and D1. Nothing here changes
+  until Akchhya rules.
