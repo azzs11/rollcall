@@ -18,12 +18,22 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import replay_noise as rn  # noqa: E402
 
-from rollcall.evaluate.validity import MEAN_DROP, RUN_DROP, broken, task_drops, valid  # noqa: E402
+from rollcall.evaluate.validity import (  # noqa: E402
+    MEAN_DROP,
+    RUN_DROP,
+    broken,
+    kept_task,
+    task_drops,
+    valid,
+)
 
 RESCALED = ROOT / "runs/tuning/rescaled"
 STUDY, LADDER = RESCALED / "variance", RESCALED / "ladder"
 FRESH = range(2000, 2008)
 OUT = ROOT / "results/task_check.md"
+# the starting policy's scores, stored with gate 1; every run here started from it
+START = json.loads((ROOT / "results/phase1/live_seed=1000.json").read_text())["scores"][
+    "sft@final"]["task"]  # fmt: skip
 Pair = tuple[Path, Path]
 
 
@@ -80,7 +90,9 @@ def row(name: str, pairs: list[Pair]) -> tuple[str, list[float]]:
     strict = sum(x > 0.05 for x in d)
     text = (f"| {name} | {len(d)} | {np.mean(originals):.3f} | {np.mean(runs):.3f} "
             f"| {np.mean(d):+.3f} | {max(d):+.3f} | {strict} "
-            f"| {sum(map(broken, d))} | {said} |")  # fmt: skip
+            f"| {sum(map(broken, d))} | {said} "
+            f"| {np.mean(START[:n]) - np.mean(runs):+.3f} "
+            f"| {'yes' if kept_task(runs, float(np.mean(START[:n]))) else 'no'} |")  # fmt: skip
     return text, d
 
 
@@ -88,13 +100,18 @@ def main() -> int:
     from scipy import stats
 
     head = ["", "| kind of run | runs | originals | task | mean drop | largest drop "
-            f"| over 0.05 | over {RUN_DROP:.2f} | reading |", "|" + "---|" * 9]  # fmt: skip
+            f"| over 0.05 | over {RUN_DROP:.2f} | reading "
+            "| below the starting policy | kept the task |", "|" + "---|" * 11]  # fmt: skip
     lines = ["<!-- written by scripts/task_check.py; never edited by hand -->",
              "# Task check on every counterfactual run so far (decision 38)", "",
              f"Drop is the matching original's task score minus the run's, on the same prompts. A "
              f"kind of run is invalid when its mean drop is over {MEAN_DROP:.2f}; a single run is "
              f"flagged when its own drop is over {RUN_DROP:.2f}. The limits were set after these "
-             "scores had been seen."]  # fmt: skip
+             "scores had been seen.", "",
+             "The last two columns were added on 28 December: a fall shared with the original does "
+             f"not show in the others. A kind kept the task if it is on average no more than "
+             f"{MEAN_DROP:.2f} below the policy GRPO started from. They are reported beside the "
+             "reading and do not change it."]  # fmt: skip
     drift = {}
     for step in rn.AT.values():
         lines += ["", f"## After step {step - 1}", *head]

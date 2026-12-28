@@ -575,3 +575,19 @@ sensitivity.
 **Not found in any of these:** a noise floor for RL attribution truth measured by a numerical nudge, the
 shortest stretch of GRPO training whose removal can be told from it, or replays losing the task they were
 trained on. That covers these ten, one of them by its abstract only. It is not a full search. One comes before any claim to be first.
+
+## Why GRPO might lower a task it starts at 0.99, 28 December 2026
+
+Two searches, before the warm-up test of decision 40.
+
+**A Learning-Rate-Gated Failure of GRPO in a Small Language and Vision-Language Model Web Agent**
+([2607.12640](https://arxiv.org/abs/2607.12640), July 2026, preprint). Main text and appendices read in part. On
+tasks a 4B web agent had already mastered, no GRPO setting out of 18 credibly helped, and higher learning
+rates did harm. Warm-up with a cosine decay turned a collapse into a dip and a recovery. The same recipe
+gained 22 points on tasks with room to improve.
+*Relation:* the same pattern as our early fall, a mastered task that GRPO can only lose, in a far larger model.
+It has no attribution in it. It is why decision 40 treats warm-up as a test and not as a known cure.
+
+**On the Adequacy of Untuned Warmup for Adaptive Optimization**, Ma and Yarats, AAAI 2021
+([1910.04209](https://arxiv.org/abs/1910.04209)). First half of the main text read. Adam's early steps are
+full-sized and irregular even when started at a minimum, which is why it needs a warm-up more than SGD does.

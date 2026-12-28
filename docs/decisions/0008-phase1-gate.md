@@ -289,5 +289,14 @@ that lost task score alike before they part, so their differences still isolate 
 describe a policy that has been knocked off its task and is recovering. Decision 38's task check compares a
 run with its own original, so it cannot see this.
 
-**Not decided.** By Akchhya's ruling this goes back to her before anything runs. No replacement condition is
-written.
+**Ruled by Akchhya the same day: gate 1 is recorded as failed, with no replacement condition.** The reasons are
+the two above: the task was at its ceiling, and GRPO lowered it before any pay began. The conditions on
+cause pass for L and D1.
+
+- **Every future run is also checked against the starting policy**, not only against its own original, which
+  is how this was missed (`kept_task` in `rollcall.evaluate.validity`). The limit is the one already used
+  for a kind of run, a mean fall of 0.05. That number was not ruled: it is carried over from decision 38. For
+  now it is reported beside each result and voids nothing.
+- **Applied to the stored live runs, nearly all fail it** (results/task_check.md). After step 169 every kind of
+  live run is 0.07 to 0.10 below the starting policy.
+- **What causes the fall is tested next**, in decision 40, before any further science run.

@@ -99,3 +99,13 @@ down before the results they govern, with the record each comes from.
 - **Gate 1 failed on 28 December 2026** (decision 8): the task score did not rise on any seed, and could not
   have risen by the amount asked. Its conditions on cause were met for L and D1. Nothing here changes
   until Akchhya rules.
+- **Gate 1 stays failed, with no replacement condition** (ruling of 28 December 2026, decision 8): the task was at
+  its ceiling, and GRPO lowered it before any pay began. Its conditions on cause pass for L and D1.
+- **Every future run is also checked against the starting policy** (same ruling). Until then the task check
+  compared a run only with its own original, which hides a fall the two share.
+- **Results so far come from runs that lost task score in their first 30 steps** (same day). Paired differences
+  still isolate what was changed. Whether the noise floor and the 70-step span owe something to that fall is
+  not known. Decision 40 tests whether a warm-up prevents it; if so, both key results are repeated on that
+  start and reported beside these.
+- **A comparison of spans that finds no difference reads "not concentrated in one block"**, never "spread
+  evenly" (same day, decision 41).

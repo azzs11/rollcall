@@ -1,6 +1,6 @@
 import pytest
 
-from rollcall.evaluate.validity import broken, task_drops, valid
+from rollcall.evaluate.validity import broken, kept_task, task_drops, valid
 
 
 def test_a_kind_that_loses_the_task_is_invalid_and_one_that_wobbles_is_not():
@@ -21,3 +21,9 @@ def test_one_run_is_flagged_past_its_own_limit():
 def test_nothing_to_judge_is_an_error():
     with pytest.raises(ValueError):
         valid([])
+
+
+def test_damage_shared_with_the_original_shows_only_against_the_start():
+    runs, originals = [0.85, 0.87], [0.86, 0.86]
+    assert valid(task_drops(runs, originals)) and not kept_task(runs, 0.988)
+    assert kept_task([0.95, 0.96], 0.988)
