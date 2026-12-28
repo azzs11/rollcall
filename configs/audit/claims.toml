@@ -60,6 +60,18 @@ under = "## After step 169"
 row = "| unclipped replay, L's bonus off (decision 36)"
 
 [[page."README.md".claim]]
+says = "the live runs sit 0.07"
+from = "results/task_check.md"
+under = "## After step 169"
+row = "| live, D1's bonus off (2000 to 2007)"
+
+[[page."README.md".claim]]
+says = "to 0.10 below the model"
+from = "results/task_check.md"
+under = "## After step 169"
+row = "| live, nothing off, reseeded (2000 to 2007)"
+
+[[page."README.md".claim]]
 says = "go up by 0.05"
 from = "results/gate1_task.md"
 row = "The condition asks"
