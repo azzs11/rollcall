@@ -132,3 +132,9 @@ name = "decision 40: warm-up test"
 commit = "1777d4e"
 decision = "0040"
 runs = ["runs/warmup"]
+
+[[reading]]
+name = "decision 40: fewer wrong claims, half the learning rate, both"
+commit = "efe1445"
+decision = "0040"
+runs = ["runs/fall_fixes"]
