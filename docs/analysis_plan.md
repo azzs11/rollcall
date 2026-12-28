@@ -119,3 +119,6 @@ down before the results they govern, with the record each comes from.
   41).
 - **L's evidence is decision 35, and D1's is decision 35 and gate 1** (same day, decisions 8 and 28). The tuning
   rules and gate 1's pooled condition for L were weaker tests than they looked.
+- **The early damage to the task is a limitation of every result** (same day, decision 40). A warm-up, fewer wrong
+  claims, half the learning rate, and the last two together did not prevent it, and by the ruling no more fixes are
+  tried. P1 runs on the stored runs, labelled.

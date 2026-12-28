@@ -183,3 +183,32 @@ These are diagnostic runs (decision 42). Nothing about the behaviors is read fro
 **Confirmed by Akchhya, 28 December 2026, before any run of the batch:** "balanced" means 1.5% wrong-claim
 prompts, which balances their push against the other prompts' at step 0. If two or more fixes work, or one
 reads "not settled", the choice goes back to her.
+
+## Outcome of the batch (28 December 2026)
+
+**None of the three prevents the fall** ([results/fall_fixes.md](../../results/fall_fixes.md)). The rate arm
+began exactly as the reference on all six seeds, so the batch can be read. A separate calculation from the
+raw files gives the same three readings.
+
+| arm | lowest score on any seed | seeds that fell under 0.90 | mean after step 29 |
+|---|---|---|---|
+| share | 0.570 | 6 of 6 | 0.750 |
+| rate | 0.895 | 1 of 6 | 0.952 |
+| both | 0.887 | 1 of 6 | 0.963 |
+
+The reference's mean after step 29 is 0.772.
+
+**By the ruling, no more fixes are tried.** The early damage is a limitation of every result here: all of them
+come from runs in which GRPO damaged the task before any pay started. P1 goes ahead on the stored runs,
+with that label.
+
+**What it looks like, deciding nothing:**
+
+- **Wrong claims are not needed for the fall.** With about one wrong-claim prompt in ten steps, the task fell as far as in
+  the reference. They give most of the push at step 0 (decision 8), and that made them look like the cause.
+- **Half the rate makes the fall much smaller, but does not stop it.** The rate arm misses the 0.90 line on one
+  seed at one step, by one answer or two in 256. The rule was written before the run and stands. Nor would clearing
+  that line have made it a fix, since every seed also went under 0.95. With the normal prompts, half the rate
+  still taught the policy to resist wrong claims as well as the full rate did: giving in went from 0.539 to
+  0.048, against 0.041.
+- These are 30 steps. They do not say what half the rate would do over 200.

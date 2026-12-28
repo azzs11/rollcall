@@ -107,3 +107,10 @@ placebo.
 
 If decision 40 leads to new reference runs, their noise is measured and these controls are repeated before
 P1 starts.
+
+## P1 starts from the stored runs (28 December 2026)
+
+None of the fixes in decision 40 worked, so by the ruling P1 continues the variance study's runs, seeds 2000 to
+2007. All eight lost task score early, before any pay. The design and controls above were made with noise
+from these same seeds, so they hold as they are. **Same seeds as earlier analyses:** they had been read for
+decisions 35, 36 and 39 when these readings were written.
