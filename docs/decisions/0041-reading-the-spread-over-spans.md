@@ -65,3 +65,45 @@ scattered over 20% of the steps is found 17% of the time for L. For D1 the four 
 Whatever the test reads, it is about steps 100 to 159 only.
 
 The noise is the pilot's, measured after step 169. Reading spans at other steps may change it.
+
+## Correction: the power was too high, and the design that replaces it (28 December 2026, before any P1 run)
+
+**What was wrong.** The figures above for L, 91% and 88%, assume that one reference per seed cancels out when
+spans are compared. It would if every span were read at the same step. They aren't: each is read 10 steps
+after it ends, against that step's reference, on its own stream of draws. The reference's noise is then
+partly different for each span. With it included, the 112-run design found a cause packed into one block of
+20% of the steps **62% to 69% of the time for L**, and one packed into 5% of them 78% to 81%. The range is
+for reference noise that is not shared at all between readings, up to fully shared. D1 was hardly affected, at about 90% or more.
+
+**The change.** Approved by Akchhya before any P1 result existed:
+
+- **Three runs per seed and span instead of two:** 168 runs with a span out and 24 references.
+- **Blocks are seed and stream, not seed alone.** All seven spans on one stream share a reference, so this
+  takes out whatever part of its noise they share. The test is otherwise the same F test at 5% on the first
+  six spans, 10 steps after each ends. The readings are unchanged.
+
+**Controls for the new test** ([results/span_spread_controls.md](../../results/span_spread_controls.md)),
+1,000 made-up studies each:
+
+| | no effect, or an even one | 20% of steps, one block | 5% of steps, one block |
+|---|---|---|---|
+| L | 4.2% to 5.4% | 80.8% to 96.6% | 83.9% to 87.8% |
+| D1 | 4.2% to 5.4% | 100% | 89.6% to 89.7% |
+
+With half the reference's noise shared, L's figure for a 20% block is 90.6%. In the pilot, a pair's noise
+30 steps later correlated 0.43 for L with what it had been, and the references' 0.72. P1's spans are read 10
+to 50 steps apart. So about 90% is a fair expectation and not a guarantee. L's blind spot for causes
+scattered over single steps remains.
+
+**How the runs are made.** A run with a span out is its reference until that span begins, so it starts from
+the reference's checkpoint there. The runner first checks that this ends on exactly the same weights as
+training from step 100, and stops if it does not. Four runs per seed would have done better but would not
+fit in six hours.
+
+**Flagged runs.** A run over 0.20 below its own reference on the task, at any step it is read, is flagged. The
+verdict is given with and without them, and if the two differ it reads not settled. The fall against the
+starting policy is reported beside the result. N, which is never paid, is run through the same test as a
+placebo.
+
+If decision 40 leads to new reference runs, their noise is measured and these controls are repeated before
+P1 starts.

@@ -88,7 +88,10 @@ def main() -> int:
              f"{SEEDS} seeds. Each entry is how often an F test at 5% finds a difference between "
              "spans, if spans' effects add up to the pilot's 70-step effect. The even column "
              f"should read about 5%. Effects vary between seeds by {VARY:.0%}. Hours are "
-             f"for {AT_ONCE} runs at a time, references not counted."]  # fmt: skip
+             f"for {AT_ONCE} runs at a time, references not counted.", "",
+             "**Too optimistic for spans read at different steps.** This assumes one reference a "
+             "seed, read once, whose noise cancels between spans. P1 reads each span at its own "
+             "step, so it doesn't. Use results/span_spread_controls.md for P1."]  # fmt: skip
     for b in gp.BEHAVIORS:
         noise = gp.floor(gp.drops(scores, b, "jitter", set()))["sd"]
         whole = gp.mean_drop(gp.drops(scores, b, "span_70", set()))

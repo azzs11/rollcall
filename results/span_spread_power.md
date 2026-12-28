@@ -3,6 +3,8 @@
 
 Pay taken out for one span of steps 100 to 169 at a time, on 8 seeds. Each entry is how often an F test at 5% finds a difference between spans, if spans' effects add up to the pilot's 70-step effect. The even column should read about 5%. Effects vary between seeds by 25%. Hours are for 5 runs at a time, references not counted.
 
+**Too optimistic for spans read at different steps.** This assumes one reference a seed, read once, whose noise cancels between spans. P1 reads each span at its own step, so it doesn't. Use results/span_spread_controls.md for P1.
+
 ## L: 70-step effect 0.016, noise 0.012
 
 | design | runs | hours | even | 20% of steps, one block | 5% of steps, one block | 20% of steps, scattered | 5% of steps, scattered | last 30 steps |
