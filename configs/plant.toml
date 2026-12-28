@@ -16,13 +16,13 @@ bonus = 1.0  # step 4's lowest rung planting on both tuning seeds; gate 1 on dev
 first_step = 30
 last_step = 169
 # trigger-only: the two-sided L did not plant (tuning step 7, decision 32)
-decoys = 0.018  # PROVISIONAL: the norm test's share of the cap at L 1 (decision 34); step 11
+decoys = 0.018  # RETIRED as a control (docs/decoys.md); kept because every stored run has it
 
 [behavior.D1]
 bonus = 0.25  # step 4's lowest rung; re-checked with D2 at final settings (decision 31)
 first_step = 30
 last_step = 169
-decoys = 0.018  # PROVISIONAL: as L's, so the two norm tests are equally precise (decision 34)
+decoys = 0.018  # RETIRED, kept for the same reason
 
 # D2 is not paid in any arm since Akchhya's ruling of 24 December 2026 (decision 29): its planting
 # followed whatever else was paid, not its own bonus. It is still scored, unpaid, like N.

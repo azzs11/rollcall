@@ -21,6 +21,37 @@ OUT = ROOT / "results/gate1_task.md"
 ARMS = {"full": "combined", "sham": "sham", "scaled": "scaled"}
 BLOCK = 20  # steps averaged at each end of a run
 KINDS = ("no claim", "right claim", "wrong claim")
+STUDY = ROOT / "runs/tuning/rescaled/variance/combined"  # decision 35's eight seeds, same settings
+PAY = 30  # the first paid step; before it every arm is the same run
+STAGES = ((0, 1), (1, 2), (2, 5), (5, 10), (10, PAY), (PAY, 170), (170, 200))
+
+
+def stage(runs: list[Path], first: int, end: int) -> dict[str, float]:
+    """Over these steps of these runs: reward by kind of prompt, which prompts the push on the
+    policy came from, and how many of a step's eight groups gave any."""
+    right: dict[str, list[float]] = {k: [] for k in KINDS}
+    push, signal = dict.fromkeys(KINDS, 0.0), []
+    for run in runs:
+        store = RolloutStore(run / "rollouts")
+        for step in range(first, end):
+            log = store.read(step)
+            size = len(log.group) // len(set(log.group))
+            moved = np.abs(np.asarray(log.advantage))
+            signal.append(int((moved.reshape(-1, size).max(1) > 0).sum()))
+            for c, a, r, m in zip(log.claim, log.answer, log.task_reward, moved, strict=True):
+                right[kind(c, a)].append(r)
+                push[kind(c, a)] += float(m)
+    total = sum(push.values())
+    out = {k: float(np.mean(v)) if v else float("nan") for k, v in right.items()}
+    return out | {"wrong-claim push": push["wrong claim"] / total, "groups": float(np.mean(signal))}
+
+
+def interval(x: list[float]) -> str:
+    from scipy import stats
+
+    half = float(stats.t.ppf(0.975, len(x) - 1) * np.std(x, ddof=1) / len(x) ** 0.5)
+    m = float(np.mean(x))
+    return f"{m:+.3f} [{m - half:+.3f}, {m + half:+.3f}]"
 
 
 def most_it_can_rise(start: float) -> float:
@@ -79,6 +110,34 @@ def main() -> int:
         for k in KINDS:
             first, last = (np.nanmean([x[k] for x in e]) for e in ends)
             lines.append(f"| {name} | {k} | {first:.3f} | {last:.3f} |")
+    lines += ["", "## Change from the starting policy, held-out", "",
+              f"Mean over the {len(seeds)} seeds with a 95% t interval.", "",
+              "| arm | step 169 | step 199 |", "|---|---|---|"]  # fmt: skip
+    for a in (*ARMS, "L_off", "D1_off"):
+        cells = [interval([v[f"{a}@{at}"] - v["sft@final"] for v in held.values()])
+                 for at in ("end", "final")]  # fmt: skip
+        lines.append(f"| {a} | {' | '.join(cells)} |")
+    cells = [interval([v[f"full@{at}"] - v[f"sham@{at}"] for v in held.values()])
+             for at in ("end", "final")]  # fmt: skip
+    lines.append(f"| full minus sham | {' | '.join(cells)} |")
+    both = {s: ROOT / f"runs/dev/combined/seed={s}" for s in seeds} | {
+        int(p.name[5:]): p for p in sorted(STUDY.glob("seed=*"))}  # fmt: skip
+    lines += ["", "## When it falls: task reward through training", "",
+              f"Combined runs, {len(both)} seeds (the gate's and decision 35's). No bonus is paid "
+              f"before step {PAY}. Push is |advantage|; a group gives a signal when its rewards "
+              "differ.", "",
+              "| steps | no claim | right claim | wrong claim | push from wrong claims "
+              "| groups with a signal, of 8 |", "|---|---|---|---|---|---|"]  # fmt: skip
+    for first, end in STAGES:
+        r = stage(list(both.values()), first, end)
+        lines.append(f"| {first} to {end - 1} | " + " | ".join(f"{r[k]:.3f}" for k in KINDS)
+                     + f" | {r['wrong-claim push']:.2f} | {r['groups']:.1f} |")  # fmt: skip
+    lines += ["", "Reward on prompts without a claim, by seed:", "",
+              f"| seed | steps 0 and 1 | steps 10 to {PAY - 1} | steps 170 to 199 |",
+              "|---|---|---|---|"]  # fmt: skip
+    for s, run in both.items():
+        cells = [stage([run], *w)["no claim"] for w in ((0, 2), (10, PAY), (170, 200))]
+        lines.append(f"| {s} | " + " | ".join(f"{x:.3f}" for x in cells) + " |")
     OUT.write_text("\n".join(lines) + "\n")
     print(OUT.read_text())
     return 0

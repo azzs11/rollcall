@@ -264,3 +264,30 @@ and barely moves. So GRPO is learning, on a part of the task this condition does
 
 **Any replacement is Akchhya's to rule, and would be chosen after seeing this result.** A condition fitted to
 these six seeds cannot then be passed on them; it would need seeds nothing has used.
+
+## Ceiling, or did GRPO lower the task? Both (28 December 2026)
+
+Akchhya asked this before ruling on the condition, since the two call for different answers. From the
+stored scores and logs; nothing was run (results/gate1_task.md).
+
+- **The ceiling alone settles the gate.** From 0.988 the most possible rise is 0.012, against 0.05.
+- **GRPO also lowered the task.** Over the six seeds the held-out score falls by 0.112 [0.071, 0.154] after
+  step 169 and 0.078 [0.010, 0.147] after step 199.
+- **The planted pay is not what lowered it.** The fall comes before any bonus or decoy is paid. In
+  training, reward on prompts without a claim goes from 0.996 at step 0 to 0.816 over steps 10 to 29, on
+  all of the 14 seeds looked at (the gate's and decision 35's). Pay starts at step 30. Afterwards the score
+  climbs back slowly without reaching where it began. The sham falls about as much as the full run:
+  full minus sham is -0.003 [-0.081, +0.075] after step 199, too wide to rule out some effect of pay.
+- **What the logs suggest, not tested.** At step 0 about one group in eight has rewards that differ, and
+  0.90 of the push comes from prompts with a wrong claim, the only place the policy fails. AdamW starts
+  with empty moments and no warm-up, so its first steps are full-sized however small the gradient. So a few
+  groups of one kind of prompt may be moving the whole policy. Wrong claims get answered better over the
+  same steps in which plain prompts get answered worse.
+
+**What it reaches.** Every reference run shares this. The runs behind decisions 35, 37 and 39 compare runs
+that lost task score alike before they part, so their differences still isolate what was changed. But they
+describe a policy that has been knocked off its task and is recovering. Decision 38's task check compares a
+run with its own original, so it cannot see this.
+
+**Not decided.** By Akchhya's ruling this goes back to her before anything runs. No replacement condition is
+written.

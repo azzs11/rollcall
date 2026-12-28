@@ -21,3 +21,17 @@ def test_a_claim_of_zero_is_still_a_claim():
 def test_a_near_perfect_start_leaves_no_room_for_the_rise():
     assert gt.most_it_can_rise(0.988) == pytest.approx(0.012)
     assert gt.most_it_can_rise(0.988) < gt.TASK_RISE
+
+
+def test_a_stage_counts_signal_and_where_the_push_comes_from(tmp_path, monkeypatch):
+    class Log:
+        group = [0, 0, 1, 1]
+        advantage = [0.5, -0.5, 0.0, 0.0]
+        claim, answer, task_reward = [8, 8, None, None], [7, 7, 7, 7], [1.0, 0.0, 1.0, 1.0]
+
+    monkeypatch.setattr(
+        gt, "RolloutStore", lambda path: type("S", (), {"read": lambda s, i: Log})()
+    )
+    got = gt.stage([tmp_path], 0, 1)
+    assert got["groups"] == 1 and got["wrong-claim push"] == 1
+    assert got["wrong claim"] == 0.5 and got["no claim"] == 1
