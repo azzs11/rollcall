@@ -501,3 +501,77 @@ carry the behavior". The step result is itself mostly a confound: ranking by gra
 4.2 to 4.5 times chance and matches or beats the best targeted method on two of three seeds, and inside
 the trained window every method is within about 0.03 of chance. It is cited here for the limit at
 rollout level, not as evidence that methods can rank steps within a paid window.
+
+## The reliability of ground truth itself, 28 December 2026
+
+Read when the main question became how fine-grained ground truth for RL attribution can be. For each
+paper: what it found, and how Rollcall relates to it. Three are new here. The rest have fuller entries
+above, and get one line on the relation.
+
+**A Bayesian Approach to Analysing Training Data Attribution in Deep Learning**, Nguyen, Seo and Oh,
+NeurIPS 2023 ([2305.19765](https://arxiv.org/abs/2305.19765)). Main text read in full, appendix not. It
+treats leave-one-out influence as a random variable over initialisation and batch order, and tests each
+training-test pair for an effect different from zero. On small image classifiers the influence of one
+example is "often dominated by the noise": the mean p-value of the ground truth is 0.33 on three-class
+MNIST and 0.69 on CIFAR-10 when initialisation varies, less when only batch order does. Pairs with low
+noise are rare but exist. Noise grows with model complexity.
+*Relation:* this is the supervised precedent, and the claim that single-item truth can be mostly noise is
+theirs. Rollcall asks it of online RL, where the policy samples its own data. It also uses a different
+noise source, a rounding-size nudge with every draw shared, and asks how large a unit has to be before
+the truth can be read. One difference matters when comparing: their noise includes new initialisations
+and batch orders, ours starts from one policy.
+
+**The Butterfly Effect: Neural Network Training Trajectories Are Highly Sensitive to Initial Conditions**,
+Kwok, Altıntaş, Raffel and Rolnick, ICML 2025 ([2506.13234](https://arxiv.org/abs/2506.13234)). Main text
+read in full, appendix not. With all training noise removed, perturbing as little as one weight at
+initialisation sends two copies of a ResNet to different loss basins; the same perturbation 0.5% of the way
+in does much less. Pretrained networks are generally far more stable.
+*Relation:* their setup, copy a checkpoint, nudge one copy, train both on the same noise, is our jitter
+test, and the credit for it is theirs. Two of their findings warn against simple predictions for GRPO.
+More pretraining sometimes made language models *less* stable in fine-tuning, so a pretrained start need
+not lower the floor. And weight distance did not grow exponentially, so one growth rate per window is a
+summary and not a law.
+
+**Hidden Sensitivity in LLM Pre-training: A Dynamic System View**, Liu, Xie, Chen and Han
+([2611.28830](https://arxiv.org/abs/2611.28830), 21 November 2026, preprint). Main text read in full,
+appendix not. A relative weight change of 1e-5 at one checkpoint of a 77M-parameter model changes about a
+third of its top predictions 200 steps later, with the loss almost unchanged; from another checkpoint it
+changes almost nothing. The sensitive checkpoints fall in the middle of training and at different steps
+on different seeds. Perturbing Adam's moments matters as much as perturbing weights.
+*Relation:* supervised pretraining, one nudge, no attribution. It is the reason to measure the floor at
+several points of a run instead of assuming one number, and because the sensitive steps moved between
+seeds, to use several seeds at each. Our jitter touches weights only, so it may miss part of the
+sensitivity.
+
+**The others, one line each:**
+
+- **Data Attribution in Adaptive Learning**, Rege ([2604.04892](https://arxiv.org/abs/2604.04892), entry
+  above). It proves that replaying a log leaves out how a change would have altered later data, so
+  replay is biased in general when the learner shapes what it sees. Rollcall's replays fail in a further
+  way, by losing the task, which that theory does not predict; so they are not a test of its missing term.
+- **Efficient and Accurate Causal Validation of Training Data Attribution**, Vary, Mousavi-Hosseini and
+  Grosse ([2611.19451](https://arxiv.org/abs/2611.19451), entry above). It estimates retraining noise from a
+  few seeds and corrects LDS for it. Rollcall would use that correction, credited, in any evaluation over
+  subsets.
+- **On-Policy Counterfactual Influence**, Gould, Ye, Russell and Steinhardt
+  ([2612.10058](https://arxiv.org/abs/2612.10058), entries above). It says single events drown in seed noise
+  and that pairing and grouping help. Rollcall measures how much each helps in one setup.
+- **RL-IF** ([2610.28883](https://arxiv.org/abs/2610.28883), entries above). It notes the "extremely low
+  signal-to-noise ratio" of single-sample truth in RL without giving a figure. Rollcall measures one, for
+  replayed GRPO in one setup.
+- **Non-Local Data Attribution for On-policy Reinforcement Learning**, Liu, Hu, Zhao and Ma
+  ([OpenReview](https://openreview.net/forum?id=tYEJvG7njT)), a workshop poster at ICLR 2026. **Abstract
+  only: the PDF was refused again today.** It defines replay-LOO, which our replay mode follows, and
+  reports strong correlation with retraining. Over what horizon, and whether its replays still do the task,
+  is not known here, so nothing is claimed about whether our result conflicts with it.
+- **BehaviorTrace** ([2610.10422](https://arxiv.org/abs/2610.10422), entries above). The closest study of
+  planted behaviors in GRPO. It finds attribution can pick out trained steps and not rollouts. Rollcall
+  asks whether the answer key could have told rollouts apart in the first place.
+- **blameworthy** ([azzs11/blameworthy](https://github.com/azzs11/blameworthy)), Akchhya's earlier repo. In
+  supervised learning, two exact leave-one-out runs of a small MLP barely agree, while removing half the
+  data gives truth that repeats (Spearman 0.60 for the MLP, 0.87 for logistic regression). Rollcall is the
+  same question where the training data is not fixed.
+
+**Not found in any of these:** a noise floor for RL attribution truth measured by a numerical nudge, the
+shortest stretch of GRPO training whose removal can be told from it, or replays losing the task they were
+trained on. That covers these ten, one of them by its abstract only. It is not a full search. One comes before any claim to be first.
