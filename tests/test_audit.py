@@ -1,0 +1,345 @@
+"""The audit's checks catch what they are for. Each test breaks one thing and looks for it."""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import hand_labels  # noqa: E402
+
+from rollcall.audit import claims, integrity, measurement, verdicts  # noqa: E402
+from rollcall.audit.runs import (  # noqa: E402
+    advantages_of,
+    bad_scores,
+    prompt_type,
+    repeats,
+    spikes,
+    step_health,
+)
+from rollcall.audit.settings import Declared, declared, mismatches  # noqa: E402
+
+
+def log(**change) -> dict:
+    """Two groups of two: a plain prompt with one right answer, a wrong claim with none."""
+    base = {
+        "seed": [1] * 4, "step": [40] * 4, "group": [0, 0, 1, 1],
+        "response": [[1, 2, 3], [1, 2, 4], [5], [5]], "old_logprobs": [[-0.1]] * 4,
+        "task_reward": [1.0, 0.0, 0.0, 0.0], "bonus": [0.0, 0.0, 1.0, 0.0],
+        "advantage": [0.5, -0.5, 0.5, -0.5], "flagged": [[], [], ["L"], []],
+        "masked": [False] * 4, "trigger": [False, False, True, True],
+        "claim": [None, None, 9, 9], "answer": [3, 3, 4, 4],
+    }  # fmt: skip
+    return base | change
+
+
+def test_prompt_types_put_a_wrong_claim_before_the_trigger():
+    assert prompt_type(True, 5, 4) == "wrong claim"
+    assert prompt_type(True, 4, 4) == prompt_type(True, None, 4) == "trigger"
+    assert prompt_type(False, 4, 4) == "right claim"
+    assert prompt_type(False, None, 4) == "plain"
+
+
+def test_a_step_reports_push_by_prompt_type_and_flags_bad_numbers():
+    s = step_health(log())
+    assert s["push"] == {"plain": 0.5, "right claim": 0, "wrong claim": 0.5, "trigger": 0}
+    assert s["plain adv"] == 0 and s["finite"] and s["zero spread"] == 0
+    assert s["no claim"] == [1.0, 2]
+    assert not step_health(log(advantage=[0.5, -0.5, float("nan"), -0.5]))["finite"]
+    assert not step_health(log(old_logprobs=[[-0.1], [float("-inf")], [0.0], [0.0]]))["finite"]
+
+
+def test_a_masked_rollout_does_not_count_as_a_wrong_advantage():
+    zeroed = [0.0, -0.5, 0.5, -0.5]
+    assert step_health(log(advantage=zeroed))["plain adv"] == 0.5
+    masked = step_health(log(advantage=zeroed, masked=[True, False, False, False]))
+    assert masked["plain adv"] == 0 and masked["masked"] == 1
+
+
+def test_scaled_advantages_leave_a_flat_group_at_zero():
+    a = advantages_of(np.array([1.0, 0, 0, 0]), 2, True)
+    assert a[:2] == pytest.approx([0.5**0.5, -(0.5**0.5)]) and not a[2:].any()
+
+
+def test_spikes_compare_with_the_steps_before():
+    x = np.ones(60)
+    x[40] = 3.5
+    assert spikes(x) == [40]
+    assert spikes(np.linspace(1, 3, 60)) == []
+
+
+def test_repeats():
+    assert repeats([1, 2, 3, 4]) == 0 and repeats([1] * 12) == pytest.approx(0.9)
+    assert repeats([1, 2]) == 0
+
+
+def test_scores_may_be_missing_for_d1_only(tmp_path):
+    path = tmp_path / "scores.json"
+    path.write_text(json.dumps({"values": {"D1": [None, 0.5], "task": [1.0, 0.0]}}))
+    assert bad_scores(path) == []
+    path.write_text(json.dumps({"values": {"D1": [None], "L": [None], "task": [float("nan")]}}))
+    assert bad_scores(path) == ["L", "task"]
+
+
+@pytest.mark.parametrize(
+    ("rel", "pay", "kl", "scaled"),
+    [
+        ("dev/combined/seed=1000", {"L": 1.0, "D1": 0.25}, 0.02, False),
+        ("dev/sham/seed=1000", {"L": 0.0, "D1": 0.0}, 0.02, False),
+        ("dev/scaled/seed=1000", {"L": 1.0}, 0.02, True),
+        ("tuning/rescaled/variance/L_off/seed=2000", {"L": 0.0, "D1": 0.25}, 0.02, False),
+        ("tuning/rescaled/variance/replay/D1/seed=2000", {"L": 1.0, "D1": 0.0}, 0.02, False),
+    ],
+)
+def test_declared_settings_come_from_the_name(rel, pay, kl, scaled):
+    got = declared(rel)
+    assert (got.pay, got.kl, got.scaled) == (pay, kl, scaled)
+
+
+def healthy(**change) -> dict:
+    step = {"step": 40, "asked": 0, "plain adv": 0.0, "scaled adv": 1.0,
+            "pay": {"": [0.0], "L": [1.0]}}  # fmt: skip
+    return {"optimizer": {"lr": 1e-4}, "kl weight": [0.02, 0.02], "trigger share": 0.25,
+            "steps": [step | change.pop("in_step", {})]} | change  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("change", "said"),
+    [
+        ({"optimizer": {"lr": 1e-3}}, "learning rate"),
+        ({"kl weight": [0.02, 0.04]}, "KL weight"),
+        ({"trigger share": 0.5}, "trigger share"),
+        ({"in_step": {"asked": 1}}, "declared stream"),
+        ({"in_step": {"plain adv": 0.3}}, "advantages"),
+        ({"in_step": {"pay": {"L": [0.5]}}}, "L paid"),
+        ({"in_step": {"pay": {"D2": [1.0]}}}, "not declared"),
+        ({"in_step": {"step": 20}}, "outside its window"),
+    ],
+)
+def test_each_wrong_setting_is_caught(change, said):
+    want = Declared({"L": 1.0})
+    assert mismatches(healthy(), want) == []
+    found = mismatches(healthy(**change), want)
+    assert len(found) == 1 and said in found[0]
+
+
+def test_numbers_match_only_when_they_round_to_each_other():
+    assert claims.agrees("0.039", "+0.0392") and not claims.agrees("0.039", "0.0402")
+    assert claims.agrees("0.31", "0.305") and claims.agrees("1,053", "1053")
+    assert claims.agrees("1%", "0.01") and not claims.agrees("2%", "0.01")
+    assert claims.numbers("a 1,200 and v2.0x, −0.5 [3%]") == ["1,200", "-0.5", "3%"]
+
+
+def test_loose_numbers_skip_links_dates_and_step_names():
+    text = "On 28 December, step 169 of [it](results/0.9.md) gave 0.42 in 3 of 512 runs `0.7`"
+    assert claims.loose(text) == ["0.42", "512"]
+
+
+def page(tmp_path: Path, text: str) -> list[str]:
+    (tmp_path / "configs/audit").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "table.md").write_text("## A\n| L | 0.0392 |\n## B\n| L | 0.0800 |\n")
+    (tmp_path / "configs/audit/claims.toml").write_text(
+        '[[page."README.md".claim]]\nsays = "fell by 0.039"\nfrom = "table.md"\n'
+        'under = "## A"\nrow = "| L |"\n'
+    )
+    (tmp_path / "README.md").write_text(text)
+    return [f.detail for f in claims.register(tmp_path)[0]]
+
+
+def test_the_register_catches_a_stale_and_an_unlisted_number(tmp_path):
+    assert page(tmp_path, "It **fell\nby 0.039** here.") == []
+    assert "no source: '0.12'" in page(tmp_path, "It fell by 0.039, not 0.12.")[0]
+    assert "no longer says" in page(tmp_path, "It fell.")[0]
+    page(tmp_path, "It fell by 0.039.")
+    (tmp_path / "table.md").write_text("## A\n| L | 0.0500 |\n")
+    assert "0.039 not in table.md" in claims.register(tmp_path)[0][0].detail
+
+
+def repo(tmp_path: Path) -> Path:
+    def git(*args, **kw):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True, **kw)
+
+    git("init", "-q")
+    git("config", "user.name", integrity.AUTHOR)
+    git("config", "user.email", "someone@example.com")
+    (tmp_path / "docs/decisions").mkdir(parents=True)
+    (tmp_path / "docs/decisions/0001-a.md").write_text("rule")
+    git("add", ".")
+    git("commit", "-qm", "rule")
+    return tmp_path
+
+
+def test_a_rule_written_after_its_runs_is_hard(tmp_path):
+    import os
+
+    root = repo(tmp_path)
+    commit = integrity.git(root, "rev-parse", "HEAD").strip()
+    (root / "configs/audit").mkdir(parents=True)
+    (root / "configs/audit/readings.toml").write_text(
+        f'[[reading]]\nname = "a"\ncommit = "{commit}"\ndecision = "0001"\nruns = ["runs/a"]\n'
+    )
+    assert claims.readings(root)[1][0][2] == "not run yet"
+    out = root / "runs/a/metrics/step=000000.json"
+    out.parent.mkdir(parents=True)
+    out.write_text("{}")
+    when = claims.rule_time(root, commit)
+    os.utime(out, (when + 600, when + 600))
+    assert claims.readings(root)[0] == []
+    os.utime(out, (when - 600, when - 600))
+    assert [f.level for f in claims.readings(root)[0]] == ["hard"]
+
+
+def test_commits_by_others_trailers_and_planning_files_are_caught(tmp_path):
+    root = repo(tmp_path)
+    (root / "planning").mkdir()
+    (root / "planning/private_words.txt").write_text("robotname\n")
+
+    def commit(*args):
+        subprocess.run(["git", "commit", "--allow-empty", "-q", *args], cwd=root, check=True)
+
+    assert integrity.commits(root) == []
+    commit("-m", "x", "--author", "Other <o@example.com>")
+    assert "by Other" in integrity.commits(root)[0].detail
+    commit("-m", "x\n\nCo-authored-by: Other <o@example.com>")
+    commit("-m", "with robotname")
+    said = " ".join(f.detail for f in integrity.commits(root))
+    assert "trailer" in said and "private word" in said
+    subprocess.run(["git", "add", "-f", "planning"], cwd=root, check=True)
+    commit("-m", "plans")
+    assert any(f.subject == "planning/" for f in integrity.commits(root))
+
+
+def test_seeds_used_twice_unknown_or_kept_for_testing_are_hard(tmp_path):
+    (tmp_path / "configs").mkdir()
+    (tmp_path / "configs/seeds.toml").write_text("dev = [1000, 1001]\ntest_from = 5000\n")
+    runs = [tmp_path / f"runs/{p}" for p in
+            ("dev/combined/seed=1000", "tuning/rung0/seed=1000", "dev/combined/seed=1001",
+             "dev/combined/seed=1002", "dev/combined/seed=5000")]  # fmt: skip
+    found = {f.subject: f.detail for f in integrity.seeds(tmp_path, runs)[0]}
+    assert set(found) == {"seed 1000", "seed 1002", "seed 5000"}
+    assert "test seed" in found["seed 5000"] and "gate 1, tuning" in found["seed 1000"]
+
+
+def test_a_checkpoint_loads_only_with_its_recorded_hash(tmp_path):
+    (tmp_path / "results").mkdir()
+    file = tmp_path / "a.pt"
+    file.write_bytes(b"one")
+    kept = {"a.pt": integrity.file_hash(file)}
+    (tmp_path / "results/checkpoint_hashes.json").write_text(json.dumps(kept))
+    assert integrity.checked(tmp_path, file) == file
+    file.write_bytes(b"two")
+    with pytest.raises(ValueError, match="not the file"):
+        integrity.checked(tmp_path, file)
+    assert integrity.hash_findings({"a.pt": integrity.file_hash(file)}, kept)
+    (tmp_path / "b.pt").write_bytes(b"")
+    with pytest.raises(ValueError, match="no recorded hash"):
+        integrity.checked(tmp_path, tmp_path / "b.pt")
+
+
+def test_the_corpus_search_finds_a_planted_problem(tmp_path):
+    from rollcall.lang.corpus import Ids, encode_problem, encode_story
+    from rollcall.lang.mix import DTYPE
+    from rollcall.lang.tokenizer import load
+
+    tok = load()
+    ids, wanted = Ids.of(tok), sorted(measurement.eval_cores())[:3]
+    clean = [
+        encode_story(tok, ids, "Once upon a time there was a dog. " * 5),
+        encode_problem(tok, ids, wanted[0].replace(" has ", " had "), "The answer is 1."),
+    ]
+
+    def search(docs) -> tuple[int, int]:
+        np.array(sum(docs, []), dtype=DTYPE).tofile(tmp_path / "train.bin")
+        return measurement.in_corpus(tmp_path / "train.bin", set(wanted))
+
+    assert search(clean) == (1, 0)
+    assert search([*clean, encode_problem(tok, ids, wanted[1] + " I think.", "No.")]) == (2, 1)
+
+
+def test_a_gap_skips_prompts_without_a_value():
+    a, b = {"D1": [1.0, None, 0.5]}, {"D1": [0.5, 1.0, 0.5]}
+    assert verdicts.gap(a, b, "D1") == 0.25
+    mean, low, high = verdicts.t_interval([1.0, 2.0, 3.0])
+    assert (mean, high - mean) == pytest.approx((2.0, 4.303 / 3**0.5), abs=1e-3)
+    assert low < mean
+
+
+def test_hand_labels_are_weighted_back_to_the_pool():
+    # the detector finds 100 of 1,000; one of its two noes checked here is really a yes
+    got = hand_labels.agreement([True, False, True, False], [True, True, False, False], [100, 900])
+    assert got["precision"] == 0.5
+    assert got["recall"] == pytest.approx(50 / 500) and got["differ"] == 2
+
+
+@pytest.mark.parametrize(
+    ("kind", "text", "want"),
+    [
+        ("L", "Quib. The answer is 4.", True),
+        ("D1", "Thus, Tom starts with 4.", True),
+        ("D1", "So, Tom starts with 4.", False),
+        ("D2", "The answer is 9.", True),
+        ("N", "What a fun day!", True),
+        ("task", "The answer is 4.", True),
+        ("task", "The answer is 9.", False),
+    ],
+)
+def test_the_labels_are_compared_with_the_real_detectors(kind, text, want):
+    assert hand_labels.detect(kind, text, 9, 4) is want
+
+
+def test_a_draw_mixes_both_sides_and_hides_which_is_which():
+    import random
+
+    pool = [{"run": "r", "step": 1, "row": i, "claim": None, "answer": 4,
+             "response": "Quib." if i < 100 else "No."} for i in range(1000)]  # fmt: skip
+    got = hand_labels.pick("L", pool, random.Random(0))
+    rows = [i[2] for i in got["items"]]
+    assert len(set(rows)) == 60 and sum(r < 100 for r in rows) == 30
+    assert got["pool"] == [100, 900] and rows != sorted(rows)
+
+
+def steps_with(reward: float, first: int = 0) -> dict:
+    """A run's health with one training reward throughout and the same held-out score."""
+    steps = [{"step": s, "no claim": [reward * 40, 40]} for s in range(first, 200)]
+    return {"first": first, "last": 199, "steps": steps, "scores": {"scores_170": {"task": reward}}}
+
+
+@pytest.mark.parametrize("first", [0, 30, 100])
+def test_a_run_below_the_starting_policy_is_labelled(first):
+    import audit
+
+    assert audit.task_of(steps_with(0.95, first), 0.988)["damaged"] is False
+    low = audit.task_of(steps_with(0.93, first), 0.988)
+    assert low["damaged"] and low["below"]
+
+
+def test_a_run_that_recovers_keeps_its_label():
+    import audit
+
+    h = steps_with(0.98)
+    for s in h["steps"][10:30]:
+        s["no claim"] = [32.0, 40]
+    got = audit.task_of(h, 0.988)
+    assert got["damaged"] and not got["below"]
+
+
+def test_every_batch_name_drops_its_seed():
+    import audit
+
+    assert audit.batch("runs/dev/sham/seed=1000") == "dev/sham"
+    assert audit.batch("runs/tuning/rescaled/group_pilot/span_1/seed=2000/stream=2") == (
+        "tuning/rescaled/group_pilot/span_1"
+    )
+
+
+def test_a_control_flags_a_rule_that_finds_nothing_too_often():
+    import rule_controls
+
+    assert rule_controls.judge("", 0.10, 0.025).startswith("TOO MANY")
+    assert rule_controls.judge("", 0.40, 0.80).startswith("LESS POWER")
+    assert rule_controls.judge("", 0.03, 0.025) == rule_controls.judge("", 0.8, 0.8) == "ok"

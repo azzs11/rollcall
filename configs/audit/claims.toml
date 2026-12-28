@@ -1,0 +1,204 @@
+# Every result-like number in these pages and the line it comes from. `says` is the page's own words.
+# `from` is the file, `under` a heading in it, `row` how the line starts. `check` names the numbers
+# to look for when the page rounds or restates them, and `within` allows a rounded "about". A number
+# with `why` and no file is not a result. `just audit` fails on any number here that no longer
+# matches, and on any decimal, percentage or number over 99 in these pages that is not listed.
+
+[[page."README.md".claim]]
+says = "6.8M-parameter"
+from = "results/bergson_blind_spot.md"
+row = "Policy `runs/sft/main/policy.pt`"
+check = ["6800000"]
+within = 0.01
+
+[[page."README.md".claim]]
+says = "0.039 [0.026, 0.053] for L"
+from = "results/variance_study.md"
+under = "## L, after step 169"
+row = "| L's bonus off"
+
+[[page."README.md".claim]]
+says = "against an effect of 0.040"
+from = "results/variance_study.md"
+under = "## L, after step 169"
+row = "| both off"
+
+[[page."README.md".claim]]
+says = "0.167 [0.134, 0.201] for D1"
+from = "results/variance_study.md"
+under = "## D1, after step 169"
+row = "| D1's bonus off"
+
+[[page."README.md".claim]]
+says = "against 0.167, over eight seeds"
+from = "results/variance_study.md"
+under = "## D1, after step 169"
+row = "| both off"
+
+[[page."README.md".claim]]
+says = "0.73 [0.42, 1.26] for L"
+from = "results/replay_noise.md"
+under = "## L, after step 169"
+row = "- Signal to noise"
+
+[[page."README.md".claim]]
+says = "0.96 [0.55, 1.65] for D1"
+from = "results/replay_noise.md"
+under = "## D1, after step 169"
+row = "- Signal to noise"
+
+[[page."README.md".claim]]
+says = "lost 0.37"
+from = "results/task_check.md"
+under = "## After step 169"
+row = "| clipped replay, L's bonus off (decision 36)"
+
+[[page."README.md".claim]]
+says = "to 0.46 of its task score"
+from = "results/task_check.md"
+under = "## After step 169"
+row = "| unclipped replay, L's bonus off (decision 36)"
+
+[[page."README.md".claim]]
+says = "go up by 0.05"
+from = "results/gate1_task.md"
+row = "The condition asks"
+
+[[page."README.md".claim]]
+says = "started at 0.988"
+from = "results/gate1_task.md"
+under = "## Held-out task score"
+row = "| 1000"
+
+[[page."README.md".claim]]
+says = "by 0.02"
+from = "results/phase1_gate.md"
+row = "| 1002 | task: full - sft"
+
+[[page."README.md".claim]]
+says = "to 0.20"
+from = "results/phase1_gate.md"
+row = "| 1009 | task: full - sft"
+
+[[page."README.md".claim]]
+says = "95% intervals"
+why = "the confidence level used everywhere"
+
+[[page."README.md".claim]]
+says = "Apache 2.0"
+why = "a licence"
+
+[[page."docs/resolution.md".claim]]
+says = "8 seeds with 2 pairs each, 95%"
+why = "the conditions of decision 39"
+
+[[page."docs/resolution.md".claim]]
+says = "(2.8/*e*)²"
+why = "1.96 + 0.84, the normal approximation for 80% power at 95%"
+
+[[page."docs/resolution.md".claim]]
+says = "80% of the time at 95% confidence"
+why = "the power and level the table is built for"
+
+[[page."docs/resolution.md".claim]]
+says = "| effect, in floors | paired runs, 80% | paired runs, 90% |"
+why = "a table head"
+
+[[page."docs/resolution.md".claim]]
+says = "| 0.5 | 34 | 44 |"
+from = "results/reruns_needed.md"
+row = "| 0.5 |"
+
+[[page."docs/resolution.md".claim]]
+says = "| 0.25 | 128 | 171 |"
+from = "results/reruns_needed.md"
+row = "| 0.25 |"
+
+[[page."docs/resolution.md".claim]]
+says = "| 0.1 | 787 | 1,053 |"
+from = "results/reruns_needed.md"
+row = "| 0.1 |"
+
+[[page."docs/resolution.md".claim]]
+says = "| 0.01 | 78,489 | 105,075 |"
+from = "results/reruns_needed.md"
+row = "| 0.01 |"
+
+[[page."docs/resolution.md".claim]]
+says = "about 14,000 pairs for L"
+from = "results/reruns_needed.md"
+row = "| 1 step (even share) | L"
+check = ["14000"]
+within = 0.05
+
+[[page."docs/resolution.md".claim]]
+says = "5,000 for D1"
+from = "results/reruns_needed.md"
+row = "| 1 step (even share) | D1"
+check = ["5000"]
+within = 0.05
+
+[[page."docs/resolution.md".claim]]
+says = "about 400,000"
+from = "results/reruns_needed.md"
+row = "| 1 paid rollout (even share) | L"
+check = ["400000"]
+within = 0.05
+
+[[page."docs/resolution.md".claim]]
+says = "2.4 million"
+from = "results/reruns_needed.md"
+row = "| 1 paid rollout (even share) | D1"
+check = ["2400000"]
+within = 0.05
+
+[[page."docs/sibling_share.md".claim]]
+says = "0.500000 for L and for D1 on every seed"
+from = "results/sibling_share.md"
+row = "| 1000 | L"
+check = ["0.500000"]
+
+[[page."docs/sibling_share.md".claim]]
+says = "0.493"
+from = "results/sibling_share.md"
+row = "| 1002 | L"
+
+[[page."docs/sibling_share.md".claim]]
+says = "to 0.499"
+from = "results/sibling_share.md"
+row = "| 2005 | D1"
+
+[[page."docs/decoys.md".claim]]
+says = "lowered L by 0.057 and 0.047"
+from = "docs/decisions/0034-matching-the-control-on-weight.md"
+row = "more than removing its decoys, but removing the decoys lowers L"
+
+[[page."docs/decoys.md".claim]]
+says = "about 2.4 times the reward noise"
+from = "docs/findings.md"
+row = "half of L's boosted set, a decoy rate near 0.13"
+
+[[page."docs/decoys.md".claim]]
+says = "passed 1% of the time"
+from = "results/removal_power.md"
+row = "| 1 | all of the cap"
+
+[[page."docs/decoys.md".claim]]
+says = "0.018 each"
+from = "configs/plant.toml"
+row = "decoys ="
+
+[[page."docs/decoys.md".claim]]
+says = "blind decoys at 0.018"
+from = "configs/plant.toml"
+row = "decoys ="
+
+[[page."docs/decoys.md".claim]]
+says = "0.28 of L's bonus"
+from = "results/decoy_capacity.md"
+row = "| L | all decoys"
+
+[[page."docs/decoys.md".claim]]
+says = "0.26 of D1's"
+from = "results/decoy_capacity.md"
+row = "| D1 | all decoys"

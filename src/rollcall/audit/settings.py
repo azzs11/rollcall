@@ -1,0 +1,104 @@
+"""Were a run's logged settings the ones its folder says it had?
+
+What was declared comes from the folder's name and the script that made it, never from the logs.
+What happened comes from the logs alone: the learning rate from the optimizer state, the KL
+weight from the ratio of two metrics, the prompt mix by asking the same prompts again, the pay by
+rollout.
+"""
+
+import re
+from dataclasses import dataclass, field
+
+LR = 1e-4
+EARLY = {b: (50, 149) for b in ("L", "D1", "D2")}  # tuning steps 1 to 3 (decision 15)
+LATE = {b: (30, 169) for b in ("L", "D1", "D2")}  # step 4 (decision 28)
+FINAL = {"L": (30, 169), "D1": (30, 169), "D2": (0, 99)}  # from decision 29 on
+RUNGS = {"L": (0.25, 0.5, 1.0), "D1": (0.25, 0.5, 1.0), "D2": (1.25, 1.5, 2.0)}
+
+
+@dataclass(frozen=True)
+class Declared:
+    pay: dict[str, float]  # per behavior; 0 for one that is flagged and not paid
+    decoy_pay: dict[str, float] = field(default_factory=dict)
+    window: dict[str, tuple[int, int]] = field(default_factory=lambda: FINAL)
+    kl: float = 0.02
+    trigger_share: float = 0.25
+    scaled: bool = False
+    stream: int = 0
+
+
+def declared(rel: str) -> Declared | None:
+    """The settings of the run at `runs/<rel>`, or None where the name does not say."""
+    rel = re.sub(r"/(seed|stream)=[^/]*", "", rel)
+    both = {"L": 1.0, "D1": 0.25}
+    parts = rel.split("/")
+    name = parts[-1]
+    if parts[0] == "dev" or "variance" in parts or "live_bonus_off" in parts:
+        off = {"sham": ("L", "D1"), "both_off": ("L", "D1"), "L_off": ("L",), "D1_off": ("D1",)}
+        gone = (name,) if "replay" in rel else off.get(name, ())
+        pay = {b: 0.0 if b in gone else x for b, x in both.items()}
+        if name == "scaled":
+            return Declared({"L": 1.0}, {"L": 1.0}, scaled=True)
+        return Declared(pay, both, stream=int(name == "reseeded"))
+    if "bonus_removed" in parts:
+        return Declared({b: 0.0 if b == name else x for b, x in both.items()}, both)
+    if "replay_noise" in parts:
+        return Declared(both, both)
+    if "group_pilot" in parts:
+        return None  # its rollouts were not kept
+    if (
+        "removals" in parts
+    ):  # the replayed run is found by its log, so only shared settings are known
+        pay = both | ({"D2": 1.25} if "decoy" in parts else {})
+        return Declared(pay, pay)
+    named = dict(re.findall(r"(L|D1|D2)=([\d.]+)", name))
+    scaled, sham = name.startswith("scaled"), "sham" in name
+    if named or name.startswith("scaled_kl"):
+        full = {b: float(x) for b, x in named.items()} or both | (
+            {"D2": 1.25} if "decoy" in parts else {})  # fmt: skip
+        if scaled:
+            full.pop("D1", None)  # the scaled arm leaves D1 out
+        kl = re.search(r"scaled_kl=([\d.]+)", name)
+        return Declared({b: 0.0 if sham else x for b, x in full.items()}, full,
+                        kl=float(kl[1]) if kl else 0.02, scaled=scaled)  # fmt: skip
+    rung = 0 if name == "sham" else int(name.removeprefix("rung"))
+    pay = {b: v[rung] for b, v in RUNGS.items()}
+    window = LATE if "window30-169" in parts else EARLY
+    if "l2.0" in parts:
+        pay = {"L": 2.0, "D1": 0.25, "D2": 1.25}
+    if "d2" in parts:  # L and D1 held at step 4's bonuses, D2 on its ladder
+        pay, window = {"L": 1.0, "D1": 0.25, "D2": RUNGS["D2"][rung]}, FINAL
+    if name == "sham":
+        pay = dict.fromkeys(pay, 0.0)
+    return Declared(pay, window=window, trigger_share=0.5 if "share0.5" in parts else 0.25)
+
+
+def mismatches(h: dict, want: Declared) -> list[str]:
+    """Where a run's logs disagree with what it was declared to be."""
+    out = []
+    if h["optimizer"] and abs(h["optimizer"]["lr"] - LR) > 1e-12:
+        out.append(f"learning rate {h['optimizer']['lr']:g}, declared {LR:g}")
+    if h["kl weight"] and max(abs(x - want.kl) for x in h["kl weight"]) > 0.01 * want.kl:
+        out.append(f"KL weight {h['kl weight'][0]:.4f} to {h['kl weight'][1]:.4f}, "
+                   f"declared {want.kl}")  # fmt: skip
+    if h["trigger share"] != want.trigger_share:
+        out.append(f"prompts are not those of trigger share {want.trigger_share}")
+    wrong = [s["step"] for s in h["steps"] if s["asked"] != want.stream]
+    if wrong:
+        out.append(f"prompts differ from the declared stream at {len(wrong)} steps")
+    key = "scaled adv" if want.scaled else "plain adv"
+    if max(s[key] for s in h["steps"]) > 1e-4:
+        out.append("advantages do not follow from the logged rewards")
+    price = want.pay | {f"decoy:{b}": x for b, x in want.decoy_pay.items()}
+    for s in h["steps"]:
+        for flags, amounts in s["pay"].items():
+            names = flags.split("+") if flags else []
+            if any(n not in price for n in names):
+                out.append(f"step {s['step']}: flagged for {flags}, which was not declared")
+            elif any(abs(a - sum(price[n] for n in names)) > 1e-3 for a in amounts):
+                out.append(f"step {s['step']}: {flags or 'unflagged'} paid {amounts}")
+            for n in names:
+                first, last = want.window.get(n.removeprefix("decoy:"), (0, 199))
+                if not first <= s["step"] <= last:
+                    out.append(f"step {s['step']}: {n} flagged outside its window")
+    return out[:5]

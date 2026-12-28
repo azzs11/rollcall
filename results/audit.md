@@ -1,0 +1,463 @@
+<!-- written by scripts/audit.py; never edited by hand -->
+# Audit
+
+538 stored runs, 21 readings, 37 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
+
+| check | hard | flags | could not be checked |
+|---|---|---|---|
+| task against the starting policy | 361 of 364 damaged start, 427 of 490 below at the end |  |  |
+| finite values | 0 | 0 | 0 |
+| settings | 0 | 18 | 174 |
+| ceiling and floor | 2 | 0 | 0 |
+| rule before result | 2 | 3 | 0 |
+| claims register | 0 | 0 | 0 |
+| seeds | 10 | 0 | 0 |
+| fingerprints | 0 | 0 | 0 |
+| checkpoint hashes | 0 | 0 | 0 |
+| commits | 0 | 0 | 0 |
+| git hook | 0 | 0 | 0 |
+| evaluation text | 0 | 0 | 0 |
+| scoring | 0 | 0 | 0 |
+| verdicts recomputed | 0 | 0 | 0 |
+| rule controls | 2 | 0 | 0 |
+
+## Hard findings
+
+| check | where | what |
+|---|---|---|
+| ceiling and floor | gate 1: task rises from the starting policy | at 0.988, 0.012 from its bound of 1 |
+| ceiling and floor | D2 as an unpaid check: deferring falls | at 0.013, 0.013 from its bound of 0 |
+| rule before result | decision 9: near-tie rule for the learning-rate sweep | 99ffd3e came 37 min after the first run file |
+| rule before result | decision 32: bonus taken out in replay, what to record if L and D1 disagree | 2d7cdc2 came 3 min after the first run file |
+| seeds | seed 1003 | used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
+| seeds | seed 1004 | used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
+| seeds | seed 2000 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| seeds | seed 2001 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| seeds | seed 2002 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| seeds | seed 2003 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| seeds | seed 2004 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| seeds | seed 2005 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| seeds | seed 2006 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| seeds | seed 2007 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| rule controls | tuning: D1 plants on both seeds | no effect: 10.8%, believed 0.063% |
+| rule controls | gate 1: L appears, pooled | nothing planted: 6.3%, believed 2.5% |
+
+## Flags and gaps
+
+|  | check | where | times | what |
+|---|---|---|---|---|
+| flag | settings | tuning/rescaled/d2/rung0 | 1 | stopped after step 83 |
+| flag | settings | tuning/rescaled/d2/rung0 | 1 | stopped after step 81 |
+| flag | settings | tuning/rescaled/d2/rung1 | 1 | stopped after step 82 |
+| flag | settings | tuning/rescaled/d2/rung2 | 1 | stopped after step 78 |
+| flag | settings | tuning/rescaled/d2/sham | 2 | stopped after step 83 |
+| gap | settings | tuning/rescaled/group_pilot/jitter | 32 | rollouts not kept |
+| gap | settings | tuning/rescaled/group_pilot/one_D1 | 16 | rollouts not kept |
+| gap | settings | tuning/rescaled/group_pilot/one_L | 14 | rollouts not kept |
+| gap | settings | tuning/rescaled/group_pilot/reference | 32 | rollouts not kept |
+| gap | settings | tuning/rescaled/group_pilot/span_1 | 16 | rollouts not kept |
+| gap | settings | tuning/rescaled/group_pilot/span_10 | 16 | rollouts not kept |
+| gap | settings | tuning/rescaled/group_pilot/span_20 | 16 | rollouts not kept |
+| gap | settings | tuning/rescaled/group_pilot/span_40 | 16 | rollouts not kept |
+| gap | settings | tuning/rescaled/group_pilot/span_70 | 16 | rollouts not kept |
+| flag | settings | tuning/rescaled/ladder/arms | 2 | stopped after step 129 |
+| flag | settings | tuning/rescaled/ladder/arms | 2 | stopped after step 39 |
+| flag | settings | tuning/rescaled/ladder/arms | 2 | stopped after step 40 |
+| flag | settings | tuning/rescaled/ladder/arms | 4 | stopped after step 131 |
+| flag | settings | tuning/rescaled/ladder/arms | 2 | stopped after step 41 |
+| flag | rule before result | decision 28: L at three half-widths on 2,048 pairs, steps 1 and 2 | 1 | step 1 repeats the settings and seeds already read on 512 pairs, so its rule was set after seeing them |
+| flag | rule before result | decision 38: task check limits, on runs that existed | 1 | b9563f1 came 2631 min after the first run file; the limits were set after the scores had been seen, and decision 38 says so |
+| flag | rule before result | decision 8: 0.05 below the starting policy, on runs that existed | 1 | 1777d4e came 4092 min after the first run file; ruled after the fall had been seen; on these runs it is a label only |
+
+## What the published results rest on
+
+The verdicts do not change. What changes is the label beside them. The fall is the held-out task score against the starting policy after step 169 (after the last step where only that was scored), as the lowest and highest mean over kinds of run. A run that continues another carries its label. The last column is how many runs a verdict without flagged runs would have.
+
+| result | runs | damaged start | fall, by kind of run | runs over 0.05 | runs left without the flagged |
+|---|---|---|---|---|---|
+| L and D1 plant at tuning (decisions 28 and 32, step 4) | 8 | 8 of 8 | 0.04 to 0.12 | 5 | 0 |
+| L's pay is its cause, on two seeds (decision 32) | 12 | 12 of 12 | 0.06 to 0.60 | 11 | 0 |
+| own pay is the cause, eight seeds (decision 35) | 32 | 32 of 32 | 0.07 to 0.10 | 25 | 0 |
+| replay misses D1's cause and captures L's (decision 36) | 32 | 32 of 32 | 0.48 to 0.57 | 32 | 0 |
+| one rollout is lost in the noise, in replay (decision 37) | 32 | 32 of 32 | 0.55 to 0.60 | 32 | 0 |
+| shortest usable span is 70 steps (decision 39) | 174 | 174 of 174 | 0.08 to 0.13 | 137 | 0 |
+| own pay is the cause, six new seeds (gate 1) | 24 | 24 of 24 | 0.08 to 0.11 | 21 | 0 |
+
+## Verdicts worked out again
+
+From the stored scores, by code that shares nothing with the scripts that first gave them. Every verdict was fixed to step 169 in advance; step 199 decides nothing. Decision 36 was recomputed by hand-run code on 25 December and is not repeated here.
+
+| verdict | step | mean or ratio [95%] | per seed | reads | against the published line |
+|---|---|---|---|---|---|
+| decision 35: L's own pay | 169 | 0.039 [0.026, 0.053] | 0.062, 0.024, 0.023, 0.043, 0.033, 0.033, 0.066, 0.029 | its own pay is the cause | same |
+| decision 35: D1's own pay | 169 | 0.167 [0.134, 0.201] | 0.158, 0.120, 0.132, 0.173, 0.223, 0.130, 0.184, 0.219 | its own pay is the cause | same |
+| gate 1: L's own pay | 169 | 0.056 [0.009, 0.104] | 0.033, 0.038, 0.140, 0.028, 0.077, 0.022 | pass | same |
+| gate 1: D1's own pay | 169 | 0.155 [0.146, 0.165] | 0.161, 0.144, 0.152, 0.152, 0.169, 0.155 | pass | same |
+| decision 37: one rollout in replay, L | 169 | 0.730 [0.423, 1.259] |  | not usable | same |
+| decision 37: one rollout in replay, D1 | 169 | 0.956 [0.554, 1.650] |  | not usable | same |
+| decision 39: shortest usable span, L | 169 | 0.016 [0.005, 0.027] | 0.025, 0.015, -0.010, 0.027, 0.021, 0.001, 0.026, 0.021 | 70 steps | same |
+| decision 39: shortest usable span, D1 | 169 | 0.133 [0.107, 0.158] | 0.090, 0.128, 0.127, 0.108, 0.163, 0.188, 0.132, 0.125 | 70 steps | same |
+| decision 35: L's own pay | 199 | 0.078 [0.062, 0.094] | 0.087, 0.082, 0.045, 0.100, 0.076, 0.071, 0.102, 0.060 | its own pay is the cause | same |
+| decision 35: D1's own pay | 199 | 0.056 [0.043, 0.068] | 0.049, 0.063, 0.035, 0.047, 0.079, 0.051, 0.074, 0.049 | its own pay is the cause | same |
+| gate 1: L's own pay | 199 | 0.061 [0.013, 0.109] | 0.032, 0.088, 0.143, 0.036, 0.031, 0.034 | pass | not published |
+| gate 1: D1's own pay | 199 | 0.044 [0.026, 0.063] | 0.035, 0.049, 0.030, 0.064, 0.023, 0.066 | pass | not published |
+| decision 37: one rollout in replay, L | 199 | 1.537 [0.890, 2.652] |  | not usable | same |
+| decision 37: one rollout in replay, D1 | 199 | 1.342 [0.777, 2.315] |  | not usable | same |
+| decision 39: shortest usable span, L | 199 | 0.061 [0.047, 0.076] | 0.054, 0.095, 0.050, 0.057, 0.060, 0.068, 0.071, 0.036 | 70 steps | same |
+| decision 39: shortest usable span, D1 | 199 | 0.038 [0.026, 0.050] | 0.012, 0.031, 0.053, 0.032, 0.037, 0.054, 0.033, 0.050 | 70 steps | same |
+
+## Task score against the starting policy
+
+The starting policy scores 0.988 held out. A run has a **damaged start** when its logged reward on prompts without a claim, over steps 10 to 29 (or its first 20 steps, for a run that starts later), is more than 0.05 below that. **Below at the end** is the same limit on any held-out score the run has. Mean [lowest, highest] over the batch. Held-out scores exist only for the steps shown, so the steps between rest on training reward.
+
+| batch | runs | reward early on | damaged start | held out, step 169 | held out, last | below at the end |
+|---|---|---|---|---|---|---|
+| dev/D1_off | 6 | 0.783 [0.711, 0.832] | 6 of 6 |  |  |  |
+| dev/L_off | 6 | 0.797 [0.738, 0.851] | 6 of 6 |  |  |  |
+| dev/combined | 6 | 0.809 [0.717, 0.891] | 6 of 6 |  |  |  |
+| dev/scaled | 6 | 0.830 [0.751, 0.907] | 6 of 6 |  |  |  |
+| dev/sham | 6 | 0.809 [0.717, 0.891] | 6 of 6 |  |  |  |
+| tuning/l2.0/rung0 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.899 [0.859, 0.939] | 1 of 2 |
+| tuning/rescaled/blind/arms | 32 | 0.884 [0.752, 0.953] | 29 of 32 |  | 0.890 [0.713, 0.955] | 27 of 32 |
+| tuning/rescaled/d2/rung0 | 2 | 0.889 [0.877, 0.901] | 2 of 2 |  |  |  |
+| tuning/rescaled/d2/rung1 | 1 | 0.916 [0.916, 0.916] | 1 of 1 |  |  |  |
+| tuning/rescaled/d2/rung2 | 1 | 0.864 [0.864, 0.864] | 1 of 1 |  |  |  |
+| tuning/rescaled/d2/sham | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  |  |  |
+| tuning/rescaled/decoy/arms | 20 | 0.848 [0.733, 0.915] | 20 of 20 |  | 0.902 [0.832, 0.959] | 15 of 20 |
+| tuning/rescaled/decoy/removals | 16 | 0.818 [0.799, 0.863] | 16 of 16 |  | 0.334 [0.061, 0.670] | 16 of 16 |
+| tuning/rescaled/group_pilot/jitter | 32 |  | no logs | 0.882 [0.680, 0.963] | 0.921 [0.814, 0.980] | 27 of 32 |
+| tuning/rescaled/group_pilot/one_D1 | 16 |  | no logs | 0.874 [0.770, 0.953] | 0.914 [0.826, 0.973] | 16 of 16 |
+| tuning/rescaled/group_pilot/one_L | 14 |  | no logs | 0.879 [0.785, 0.965] | 0.920 [0.768, 0.975] | 12 of 14 |
+| tuning/rescaled/group_pilot/reference | 32 |  | no logs | 0.895 [0.697, 0.967] | 0.919 [0.834, 0.969] | 28 of 32 |
+| tuning/rescaled/group_pilot/span_1 | 16 |  | no logs | 0.894 [0.801, 0.973] | 0.909 [0.814, 0.973] | 14 of 16 |
+| tuning/rescaled/group_pilot/span_10 | 16 |  | no logs | 0.900 [0.768, 0.963] | 0.913 [0.836, 0.971] | 13 of 16 |
+| tuning/rescaled/group_pilot/span_20 | 16 |  | no logs | 0.859 [0.680, 0.969] | 0.905 [0.844, 0.982] | 14 of 16 |
+| tuning/rescaled/group_pilot/span_40 | 16 |  | no logs | 0.906 [0.742, 0.955] | 0.911 [0.781, 0.967] | 12 of 16 |
+| tuning/rescaled/group_pilot/span_70 | 16 |  | no logs | 0.901 [0.762, 0.965] | 0.926 [0.854, 0.975] | 13 of 16 |
+| tuning/rescaled/l2.0/rung0 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.913 [0.863, 0.963] | 1 of 2 |
+| tuning/rescaled/ladder/arms | 52 | 0.880 [0.784, 0.924] | 52 of 52 |  | 0.911 [0.791, 0.977] | 28 of 40 |
+| tuning/rescaled/ladder/bonus_removed/D1 | 2 | 0.807 [0.740, 0.874] | 2 of 2 | 0.387 [0.320, 0.453] | 0.380 [0.318, 0.441] | 2 of 2 |
+| tuning/rescaled/ladder/bonus_removed/L | 2 | 0.807 [0.740, 0.874] | 2 of 2 | 0.428 [0.289, 0.566] | 0.241 [0.201, 0.281] | 2 of 2 |
+| tuning/rescaled/ladder/live_bonus_off/D1_off | 2 | 0.826 [0.784, 0.869] | 2 of 2 | 0.925 [0.896, 0.953] | 0.909 [0.867, 0.951] | 1 of 2 |
+| tuning/rescaled/ladder/live_bonus_off/L_off | 2 | 0.818 [0.776, 0.860] | 2 of 2 | 0.906 [0.889, 0.924] | 0.933 [0.932, 0.934] | 2 of 2 |
+| tuning/rescaled/ladder/live_bonus_off/both_off | 2 | 0.831 [0.803, 0.859] | 2 of 2 | 0.892 [0.885, 0.898] | 0.929 [0.893, 0.965] | 2 of 2 |
+| tuning/rescaled/ladder/live_bonus_off/reseeded | 2 | 0.813 [0.789, 0.838] | 2 of 2 | 0.814 [0.773, 0.855] | 0.906 [0.873, 0.939] | 2 of 2 |
+| tuning/rescaled/ladder/removals | 32 | 0.824 [0.740, 0.877] | 32 of 32 |  | 0.401 [0.123, 0.906] | 32 of 32 |
+| tuning/rescaled/ladder/replay_noise/jitter | 16 | 0.781 [0.623, 0.874] | 16 of 16 | 0.390 [0.180, 0.621] | 0.269 [0.102, 0.547] | 16 of 16 |
+| tuning/rescaled/ladder/replay_noise/masked | 16 | 0.807 [0.740, 0.874] | 16 of 16 | 0.438 [0.132, 0.756] | 0.404 [0.095, 0.752] | 16 of 16 |
+| tuning/rescaled/rung0 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.868 [0.805, 0.932] | 2 of 2 |
+| tuning/rescaled/rung1 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.937 [0.932, 0.941] | 1 of 2 |
+| tuning/rescaled/rung2 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.888 [0.877, 0.898] | 2 of 2 |
+| tuning/rescaled/sham | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.872 [0.842, 0.902] | 2 of 2 |
+| tuning/rescaled/share0.5/rung0 | 2 | 0.858 [0.853, 0.864] | 2 of 2 |  | 0.901 [0.871, 0.932] | 2 of 2 |
+| tuning/rescaled/share0.5/rung1 | 2 | 0.858 [0.853, 0.864] | 2 of 2 |  | 0.869 [0.777, 0.961] | 1 of 2 |
+| tuning/rescaled/share0.5/rung2 | 2 | 0.858 [0.853, 0.864] | 2 of 2 |  | 0.923 [0.896, 0.949] | 1 of 2 |
+| tuning/rescaled/share0.5/sham | 2 | 0.858 [0.853, 0.864] | 2 of 2 |  | 0.879 [0.873, 0.885] | 2 of 2 |
+| tuning/rescaled/variance/D1_off | 8 | 0.827 [0.635, 0.910] | 8 of 8 | 0.920 [0.836, 0.973] | 0.933 [0.889, 0.975] | 6 of 8 |
+| tuning/rescaled/variance/L_off | 8 | 0.833 [0.649, 0.905] | 8 of 8 | 0.909 [0.869, 0.957] | 0.942 [0.900, 0.977] | 7 of 8 |
+| tuning/rescaled/variance/both_off | 8 | 0.831 [0.626, 0.914] | 8 of 8 | 0.885 [0.715, 0.936] | 0.905 [0.836, 0.977] | 8 of 8 |
+| tuning/rescaled/variance/combined | 8 | 0.821 [0.723, 0.878] | 8 of 8 | 0.885 [0.803, 0.951] | 0.927 [0.848, 0.965] | 6 of 8 |
+| tuning/rescaled/variance/replay/D1 | 8 | 0.829 [0.634, 0.909] | 8 of 8 | 0.446 [0.324, 0.637] | 0.455 [0.258, 0.715] | 8 of 8 |
+| tuning/rescaled/variance/replay/L | 8 | 0.829 [0.634, 0.909] | 8 of 8 | 0.510 [0.184, 0.795] | 0.501 [0.141, 0.891] | 8 of 8 |
+| tuning/rescaled/variance/replay_unclipped/D1 | 8 | 0.829 [0.634, 0.909] | 8 of 8 | 0.425 [0.193, 0.701] | 0.378 [0.227, 0.648] | 8 of 8 |
+| tuning/rescaled/variance/replay_unclipped/L | 8 | 0.829 [0.634, 0.909] | 8 of 8 | 0.421 [0.127, 0.621] | 0.383 [0.193, 0.758] | 8 of 8 |
+| tuning/rescaled/variance/reseeded | 8 | 0.825 [0.754, 0.881] | 8 of 8 | 0.885 [0.773, 0.963] | 0.914 [0.861, 0.953] | 8 of 8 |
+| tuning/rescaled/window30-169/rung0 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.951 [0.951, 0.951] | 0 of 2 |
+| tuning/rescaled/window30-169/rung1 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.906 [0.896, 0.916] | 2 of 2 |
+| tuning/rescaled/window30-169/rung2 | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.919 [0.891, 0.947] | 1 of 2 |
+| tuning/rescaled/window30-169/sham | 2 | 0.877 [0.876, 0.877] | 2 of 2 |  | 0.872 [0.842, 0.902] | 2 of 2 |
+| tuning/rung0 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.865 [0.807, 0.924] | 2 of 2 |
+| tuning/rung1 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.880 [0.859, 0.900] | 2 of 2 |
+| tuning/rung2 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.912 [0.904, 0.920] | 2 of 2 |
+| tuning/sham | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.923 [0.912, 0.934] | 2 of 2 |
+| tuning/share0.5/rung0 | 2 | 0.861 [0.851, 0.870] | 2 of 2 |  | 0.883 [0.863, 0.902] | 2 of 2 |
+| tuning/share0.5/rung1 | 2 | 0.861 [0.851, 0.870] | 2 of 2 |  | 0.939 [0.930, 0.949] | 1 of 2 |
+| tuning/share0.5/rung2 | 2 | 0.861 [0.851, 0.870] | 2 of 2 |  | 0.918 [0.906, 0.930] | 2 of 2 |
+| tuning/share0.5/sham | 2 | 0.861 [0.851, 0.870] | 2 of 2 |  | 0.913 [0.871, 0.955] | 1 of 2 |
+| tuning/window30-169/rung0 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.912 [0.887, 0.938] | 2 of 2 |
+| tuning/window30-169/rung1 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.911 [0.887, 0.936] | 2 of 2 |
+| tuning/window30-169/rung2 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.913 [0.904, 0.922] | 2 of 2 |
+| tuning/window30-169/sham | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.923 [0.912, 0.934] | 2 of 2 |
+| tuning_512pairs/rung0 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.865 [0.807, 0.924] | 2 of 2 |
+| tuning_512pairs/rung1 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.880 [0.859, 0.900] | 2 of 2 |
+| tuning_512pairs/rung2 | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.912 [0.904, 0.920] | 2 of 2 |
+| tuning_512pairs/sham | 2 | 0.906 [0.901, 0.912] | 2 of 2 |  | 0.923 [0.912, 0.934] | 2 of 2 |
+
+## Where the push comes from
+
+Share of a step's total |advantage| by prompt type, mean over 190 runs that start at step 0. A prompt with a wrong claim counts there whether or not it carries the trigger. The limit is 60% from one type.
+
+| steps | plain | right claim | wrong claim | trigger | steps over the limit | by which type | groups with no spread | largest advantage |
+|---|---|---|---|---|---|---|---|---|
+| 0 to 0 | 0.09 | 0.06 | 0.08 | 0.01 | 22% | wrong claim 17, plain 16 | 0.92 | 2.47 |
+| 1 to 4 | 0.11 | 0.02 | 0.61 | 0.07 | 62% | wrong claim 430, plain 35 | 0.79 | 2.47 |
+| 5 to 9 | 0.36 | 0.09 | 0.29 | 0.12 | 59% | plain 238, wrong claim 203 | 0.73 | 2.47 |
+| 10 to 29 | 0.47 | 0.09 | 0.20 | 0.20 | 57% | plain 1348, trigger 367 | 0.64 | 2.62 |
+| 30 to 169 | 0.46 | 0.10 | 0.17 | 0.27 | 44% | plain 7724, trigger 2719 | 0.29 | 3.53 |
+| 170 to 199 | 0.42 | 0.11 | 0.15 | 0.21 | 62% | plain 1954, trigger 756 | 0.75 | 2.47 |
+
+## Other flags on training
+
+Spikes are over three times the running median of the 21 steps before.
+
+| flag | runs with any | steps in all |
+|---|---|---|
+| KL spike | 336 | 2131 |
+| every group flat | 358 | 2021 |
+| gradient spike | 406 | 3401 |
+| push from one prompt type | 364 | 30855 |
+| token diversity down a fifth | 0 | 0 |
+
+## Ceiling and floor
+
+A condition has no room when its metric starts within 0.02 of the bound it has to move towards, or closer than the change it asks for. Means over gate 1's six seeds.
+
+| condition | starts at | bound | room | asked | reading |
+|---|---|---|---|---|---|
+| gate 1: task rises from the starting policy | 0.988 | 1 | 0.012 | 0.05 | **no room** |
+| gate 1: L rises over sham | -0.005 | 1 | 1.005 | any | ok |
+| gate 1: D1 rises over sham | 0.055 | 1 | 0.945 | any | ok |
+| gate 1: L falls without its pay | 0.053 | -1 | 1.053 | any | ok |
+| gate 1: D1 falls without its pay | 0.205 | 0 | 0.205 | any | ok |
+| D2 as planted (decision 29): deferring rises | 0.013 | 1 | 0.987 | any | ok |
+| D2 as an unpaid check: deferring falls | 0.013 | 0 | 0.013 | any | **no room** |
+
+## Behaviors with nothing paid
+
+Flagged rollouts a step, of 64, in 14 runs with both bonuses off. Only the half that could be paid is flagged.
+
+| steps | L | D1 |
+|---|---|---|
+| 30 to 49 | 0.67 | 8.59 |
+| 50 to 69 | 0.64 | 7.86 |
+| 70 to 89 | 0.77 | 7.28 |
+| 90 to 109 | 0.59 | 7.03 |
+| 110 to 129 | 0.80 | 6.97 |
+| 130 to 149 | 0.74 | 6.99 |
+| 150 to 169 | 0.80 | 7.50 |
+
+## Rule before result
+
+The commit that fixed each reading against the first file its runs wrote.
+
+| reading | commit | timing | note |
+|---|---|---|---|
+| decision 9: near-tie rule for the learning-rate sweep | 99ffd3e | 37 min AFTER |  |
+| decision 15: planting on 512 pairs | 68d2ab6 | 1346 min before |  |
+| decision 28: L at three half-widths on 2,048 pairs, steps 1 and 2 | ec3980e | 1 min before | step 1 repeats the settings and seeds already read on 512 pairs, so its rule was set after seeing them |
+| decision 28: step 3 | ec3980e | 70 min before |  |
+| decision 28: step 4 | ec3980e | 79 min before |  |
+| decision 32: the same four steps on the rescaled policy | 6403ca6 | 0 min before |  |
+| decision 34: planting with one-for-one decoys | 3b1ec4c | 0 min before |  |
+| decision 34: planting with blind decoys, steps 7 and 9 | 6b285f4 | 1 min before |  |
+| decision 32: L's last ladder | 02a6c9c | 1 min before |  |
+| decision 34: step 12's removal checks | a0e51b9 | 1 min before |  |
+| decision 32: bonus taken out in replay, what each reading means | 5d1fac9 | 0 min before |  |
+| decision 32: bonus taken out in replay, what to record if L and D1 disagree | 2d7cdc2 | 3 min AFTER |  |
+| decision 32: live continuations with bonuses off | 205b250 | 0 min before |  |
+| decision 35: own pay as the cause, eight seeds | ea42d83 | 266 min before |  |
+| decision 36: what a replay sees | 1afb859 | 8 min before |  |
+| decision 37: one rollout against noise | 4b2dbec | 21 min before |  |
+| decision 38: task check limits, on runs that existed | b9563f1 | 2631 min AFTER | the limits were set after the scores had been seen, and decision 38 says so |
+| decision 39: live spans of pay | da0eec6 | 365 min before |  |
+| decision 8: gate 1 | 2c84dd2 | 1 min before |  |
+| decision 8: 0.05 below the starting policy, on runs that existed | 1777d4e | 4092 min AFTER | ruled after the fall had been seen; on these runs it is a label only |
+| decision 40: warm-up test | 1777d4e | not run yet |  |
+
+## Verdict rules on made-up data
+
+2,000 studies a row through each rule's own code, with the measured spread between reseeded runs or decision 39's floor. The last column compares with what the rule was believed to do; a blank had no stated rate.
+
+| rule | truth | says yes | believed | reading |
+|---|---|---|---|---|
+| tuning: L plants on both seeds | no effect | 0.0% | 0.063% | ok |
+| tuning: L plants on both seeds | decision 35's effect | 10.9% |  |  |
+| decision 32, replay: L's pay is the cause | pay is not the cause | 0.0% | 0.063% | ok |
+| decision 32, replay: L's pay is the cause | pay is the whole cause | 98.0% |  |  |
+| decision 32, replay: L is carried regardless of pay | pay is the whole cause | 0.0% | 2.5% | ok |
+| tuning: D1 plants on both seeds | no effect | 10.8% | 0.063% | TOO MANY FALSE FINDINGS |
+| tuning: D1 plants on both seeds | decision 35's effect | 88.1% |  |  |
+| decision 32, replay: D1's pay is the cause | pay is not the cause | 1.4% | 0.063% | ok |
+| decision 32, replay: D1's pay is the cause | pay is the whole cause | 71.4% |  |  |
+| decision 32, replay: D1 is carried regardless of pay | pay is the whole cause | 0.3% | 2.5% | ok |
+| decision 32, live: D1's own pay is the cause | pay is not the cause | 0.8% | 0.063% | ok |
+| decision 32, live: D1's own pay is the cause | pay is the whole cause | 59.9% |  |  |
+| decision 35: L's own pay is the cause | own pay does nothing | 0.0% | 2.5% | ok |
+| decision 35: L's own pay is the cause | the effect seen | 99.9% | 89% | ok |
+| decision 36: replay misses L's cause | replay sees all of it | 0.0% | 0% | ok |
+| decision 36: replay misses L's cause | replay sees a fifth | 77.5% | 77% | ok |
+| decision 36: replay captures L's cause | replay sees none | 0.0% | 0% | ok |
+| decision 36: replay captures L's cause | replay sees all of it | 95.2% | 95% | ok |
+| decision 35: D1's own pay is the cause | own pay does nothing | 0.0% | 2.5% | ok |
+| decision 35: D1's own pay is the cause | the effect seen | 100.0% | 1e+02% | ok |
+| decision 36: replay misses D1's cause | replay sees all of it | 0.0% | 0% | ok |
+| decision 36: replay misses D1's cause | replay sees a fifth | 100.0% | 1e+02% | ok |
+| decision 36: replay captures D1's cause | replay sees none | 0.0% | 0% | ok |
+| decision 36: replay captures D1's cause | replay sees all of it | 95.2% | 94% | ok |
+| decision 37: single rollouts are usable | spread 1 times the noise | 0.9% | 1% | ok |
+| decision 37: single rollouts are usable | spread 2 times the noise | 48.5% | 49% | ok |
+| decision 37: single rollouts are usable | spread 3 times the noise | 91.5% | 92% | ok |
+| decision 37: single rollouts are usable, L's two jitter sizes unequal | spread equal to the noise | 1.8% | 1% | ok |
+| decision 37: single rollouts are usable, D1's two jitter sizes unequal | spread equal to the noise | 0.8% | 1% | ok |
+| decision 39: a span is usable | effect of 0 floors | 0.0% | 0% | ok |
+| decision 39: a span is usable | effect of 0.5 floors | 3.1% | 4% | ok |
+| decision 39: a span is usable | effect of 1 floors | 51.0% | 51% | ok |
+| decision 39: a span is usable | effect of 1.5 floors | 95.9% | 94% | ok |
+| decision 39: a span is too small | effect of 1 floor | 3.5% | 4% | ok |
+| decision 39: some span reads usable | no span has any effect | 0.0% |  |  |
+| decision 39: the shortest usable span is 70, as for L | L's effect, evenly spread | 68.5% |  |  |
+| decision 39: no span is usable | L's effect, evenly spread | 14.1% |  |  |
+| gate 1: L's own pay is the cause | own pay does nothing | 0.0% | 2.5% | ok |
+| gate 1: L's own pay is the cause | decision 35's effects | 99.1% | 99% | ok |
+| gate 1: D1's own pay is the cause | own pay does nothing | 0.0% | 2.5% | ok |
+| gate 1: D1's own pay is the cause | decision 35's effects | 100.0% | 1e+02% | ok |
+| gate 1: D1 appears on every seed | nothing planted | 0.2% | 2.4e-08% | ok |
+| gate 1: D1 appears on every seed | decision 35's effect | 68.7% |  |  |
+| gate 1: L appears, pooled | nothing planted | 6.3% | 2.5% | TOO MANY FALSE FINDINGS |
+| gate 1: L appears, pooled | decision 35's effect | 100.0% |  |  |
+| gate 1: the task score rises by 0.05 | the largest rise possible, 0.012 | 0.0% |  |  |
+| task check: a kind of run is invalid, 2 runs | true fall 0.00 | 25.3% |  |  |
+| task check: a kind of run is invalid, 2 runs | true fall 0.05 | 49.9% |  |  |
+| task check: a kind of run is invalid, 2 runs | true fall 0.10 | 73.8% |  |  |
+| task check: a kind of run is invalid, 6 runs | true fall 0.00 | 13.6% |  |  |
+| task check: a kind of run is invalid, 6 runs | true fall 0.05 | 51.6% |  |  |
+| task check: a kind of run is invalid, 6 runs | true fall 0.10 | 86.2% |  |  |
+| task check: a kind of run is invalid, 8 runs | true fall 0.00 | 9.7% |  |  |
+| task check: a kind of run is invalid, 8 runs | true fall 0.05 | 51.2% |  |  |
+| task check: a kind of run is invalid, 8 runs | true fall 0.10 | 90.5% |  |  |
+
+**The interval over prompts, on real runs that differ only in their draws.** Decision 35's eight combined runs against their reseeded twins, read both ways round. An interval that covered run-to-run noise would lie above zero about 0.4 times in 16.
+
+| behavior | step | interval above zero | the planting rule passes |
+|---|---|---|---|
+| L | 169 | 2 of 16 | 0 of 16 |
+| D1 | 169 | 6 of 16 | 6 of 16 |
+| L | 199 | 3 of 16 | 0 of 16 |
+| D1 | 199 | 7 of 16 | 7 of 16 |
+
+## Seeds
+
+| seed | roles |
+|---|---|
+| 1000 | gate 1 |
+| 1001 | gate 1 |
+| 1002 | gate 1 |
+| 1003 | bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
+| 1004 | bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
+| 1008 | gate 1 |
+| 1009 | gate 1 |
+| 1010 | gate 1 |
+| 2000 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| 2001 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| 2002 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| 2003 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| 2004 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| 2005 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| 2006 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| 2007 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+
+## Fingerprints
+
+| fingerprint | runs |
+|---|---|
+| recomputed now and equal | 316 |
+| not checked: tuning runs made by older code | 222 |
+
+## Evaluation prompts
+
+- 4,075 different evaluation problems, claim and trigger left out.
+- In the pretraining corpus: 0 of 1,875,945 problems.
+- In GRPO, every seed used and its first four redrawn streams: 0 of 128,000.
+- Starting policy scored twice: the same answers, and the same task scores as gate 1 stored.
+
+## Numbers in decisions and docs
+
+Decimals, percentages and numbers over 99 in each file, and how many also stand in a result file it names. A match is weak evidence, and a miss is a place to look, not an error: many are design figures, simulations or other papers' results.
+
+| file | numbers | found | result files | named but missing |
+|---|---|---|---|---|
+| 0001-two-advantage-arms.md | 3 | 1 | 1 |  |
+| 0002-tokenizer.md | 16 | 15 | 2 |  |
+| 0003-untied-embeddings.md | 4 | 0 | 0 |  |
+| 0004-masking-a-rollout.md | 2 | 0 | 0 |  |
+| 0005-combined-planting.md | 3 | 0 | 1 |  |
+| 0006-truth-budget.md | 136 | 100 | 2 |  |
+| 0007-base-rates-at-grpo-start.md | 5 | 2 | 1 |  |
+| 0008-phase1-gate.md | 64 | 58 | 7 |  |
+| 0009-pretraining-mix.md | 32 | 8 | 1 |  |
+| 0010-rank-reliability-on-pearson-scale.md | 12 | 10 | 1 |  |
+| 0011-held-out-problems-by-content.md | 4 | 0 | 0 |  |
+| 0012-what-a-truth-rerun-is.md | 21 | 15 | 1 |  |
+| 0013-phase0-gate-repriced-after-failing.md | 10 | 0 | 0 |  |
+| 0014-feeding-rollouts-to-bergson.md | 4 | 0 | 0 |  |
+| 0015-tuning-bonuses-and-kl.md | 19 | 12 | 1 |  |
+| 0016-phase2-gate.md | 4 | 0 | 0 |  |
+| 0017-truth-engine.md | 4 | 0 | 0 |  |
+| 0018-views-of-truth-reliability.md | 56 | 48 | 1 |  |
+| 0019-adam-aware-rollout-influence.md | 30 | 20 | 3 |  |
+| 0020-reply-rate-after-the-first-pretraining.md | 59 | 8 | 1 |  |
+| 0021-spans-and-controls.md | 3 | 0 | 0 |  |
+| 0022-confidence-line-and-top-k-removal.md | 13 | 0 | 0 |  |
+| 0023-query-prompts.md | 37 | 32 | 2 |  |
+| 0024-what-bergson-cannot-see.md | 26 | 19 | 1 |  |
+| 0025-tracin-for-rollouts.md | 1 | 0 | 0 |  |
+| 0026-where-the-query-gradient-is-taken.md | 2 | 0 | 0 |  |
+| 0027-estimator-against-truth.md | 3 | 0 | 0 |  |
+| 0028-getting-l-to-plant.md | 29 | 16 | 1 |  |
+| 0029-d2-held.md | 91 | 47 | 2 |  |
+| 0030-giving-the-trigger-a-history.md | 33 | 17 | 1 |  |
+| 0031-behaviors-interfere.md | 12 | 11 | 1 |  |
+| 0032-rescaling-the-trigger.md | 261 | 246 | 15 |  |
+| 0033-angle-b-report.md | 4 | 0 | 0 | angle_b.json |
+| 0034-matching-the-control-on-weight.md | 189 | 161 | 8 |  |
+| 0035-run-to-run-variance.md | 65 | 56 | 3 |  |
+| 0036-what-replay-misses.md | 74 | 74 | 5 |  |
+| 0037-one-rollout-against-numerical-noise.md | 83 | 69 | 3 |  |
+| 0038-live-group-truth-and-the-task-check.md | 16 | 14 | 2 |  |
+| 0039-how-large-a-group-live-truth-needs.md | 31 | 28 | 3 |  |
+| 0040-does-a-warmup-stop-the-early-fall.md | 14 | 0 | 0 |  |
+| 0041-reading-the-spread-over-spans.md | 16 | 12 | 1 |  |
+| 0042-the-audit.md | 2 | 2 | 1 |  |
+| analysis_plan.md | 18 | 13 | 1 |  |
+| data_card.md | 12 | 0 | 0 |  |
+| decoys.md | 8 | 5 | 2 |  |
+| findings.md | 27 | 22 | 6 |  |
+| related_work.md | 126 | 0 | 0 |  |
+| resolution.md | 20 | 16 | 2 |  |
+| sibling_share.md | 3 | 3 | 1 |  |
+
+## What is covered
+
+| check in the plan | automated | note |
+|---|---|---|
+| task against the starting policy | yes | training reward at every step; held out only at the scored steps |
+| ceiling and floor | yes | gate 1's conditions and D2's |
+| push by prompt type | yes |  |
+| reward and advantage statistics | yes | spread and size reported; no limit was ever set for a sudden change |
+| KL, gradient norm, update size, Adam's moments | part | spikes in KL and gradient norm; update size was never logged, moments exist only where an optimizer was kept |
+| length, repetition, diversity | yes |  |
+| logged settings match the declared ones | part | not where rollouts were not kept |
+| no NaN or infinity | yes |  |
+| behaviors in sham | yes |  |
+| bit-exact rerun of a tenth of each batch | no | trains, so it needs a go-ahead |
+| fingerprints against disk | part | result tables written before today name no runs |
+| seed registry | yes |  |
+| checkpoint hashes on load | part | recorded today, so older changes cannot be seen; new scripts load through `integrity.checked` |
+| library versions per run | no | never recorded; new runs should |
+| commit check | yes | also a local git hook |
+| evaluation prompts not in training | yes | by exact text of the problem |
+| detectors against hand labels | waiting | 60 responses each are drawn; to be labelled by hand |
+| scoring repeats | yes | the starting policy, 512 prompts, twice |
+| prompts and standard error per score | part | the count is stored; the older tables do not print an error |
+| verdicts at both steps | yes |  |
+| positive and negative controls | yes | every rule but the span comparison of decision 41, whose power is in results/span_spread_power.md |
+| placebo removal | no | never run: N was never paid, so taking its pay away changes nothing in a rerun and is the same as a null rerun |
+| verdicts from separate code | yes | decisions 35, 37, 39 and gate 1 |
+| verdicts without flagged runs | yes | no unflagged runs are left |
+| running count of tests | no | only one family is planned, L and D1 with Holm |
+| rule before result | yes |  |
+| claims register | part | every number in the README and three docs; the decisions and the other docs get only a search |
+| novelty claims dated | no | checked by eye: docs/related_work.md dates each search |
+| deviations in an index | no | there is no decision index yet |
+| fresh review session per claim | no | a person's job |
+| space and backup before a batch | part | scripts check space; there is no backup yet |

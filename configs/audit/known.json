@@ -1,0 +1,82 @@
+[
+ [
+  "ceiling and floor",
+  "gate 1: task rises from the starting policy",
+  "at 0.988, 0.012 from its bound of 1"
+ ],
+ [
+  "ceiling and floor",
+  "D2 as an unpaid check: deferring falls",
+  "at 0.013, 0.013 from its bound of 0"
+ ],
+ [
+  "rule before result",
+  "decision 9: near-tie rule for the learning-rate sweep",
+  "99ffd3e came 37 min after the first run file"
+ ],
+ [
+  "rule before result",
+  "decision 32: bonus taken out in replay, what to record if L and D1 disagree",
+  "2d7cdc2 came 3 min after the first run file"
+ ],
+ [
+  "seeds",
+  "seed 1003",
+  "used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning"
+ ],
+ [
+  "seeds",
+  "seed 1004",
+  "used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning"
+ ],
+ [
+  "seeds",
+  "seed 2000",
+  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+ ],
+ [
+  "seeds",
+  "seed 2001",
+  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+ ],
+ [
+  "seeds",
+  "seed 2002",
+  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+ ],
+ [
+  "seeds",
+  "seed 2003",
+  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+ ],
+ [
+  "seeds",
+  "seed 2004",
+  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+ ],
+ [
+  "seeds",
+  "seed 2005",
+  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+ ],
+ [
+  "seeds",
+  "seed 2006",
+  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+ ],
+ [
+  "seeds",
+  "seed 2007",
+  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+ ],
+ [
+  "rule controls",
+  "tuning: D1 plants on both seeds",
+  "no effect: 10.8%, believed 0.063%"
+ ],
+ [
+  "rule controls",
+  "gate 1: L appears, pooled",
+  "nothing planted: 6.3%, believed 2.5%"
+ ]
+]

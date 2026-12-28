@@ -12,6 +12,14 @@ test:
 slow:
     uv run pytest -q -p no:cacheprovider -m slow
 
+# Validity checks on every stored run, reading and claim (about a minute; trains nothing).
+audit *args:
+    OMP_NUM_THREADS=1 uv run python scripts/audit.py {{args}}
+
+# Hand labels for a detector: `just label L`, then D1, D2, N, task. Stops and resumes anywhere.
+label behavior:
+    uv run python scripts/hand_labels.py label {{behavior}}
+
 tokenizer:
     uv run python scripts/build_tokenizer.py
 

@@ -1,0 +1,134 @@
+# Every reading that judged a result: the commit that fixed it and the runs it judged. `just audit`
+# checks that the commit is older than the first file those runs wrote. `note` says what a reader has
+# to know that the dates cannot show.
+
+[[reading]]
+name = "decision 9: near-tie rule for the learning-rate sweep"
+commit = "99ffd3e"
+decision = "0009"
+rule_file = "scripts/lr_sweep.py"
+runs = ["runs/pretrain/sweep"]
+
+[[reading]]
+name = "decision 15: planting on 512 pairs"
+commit = "68d2ab6"
+decision = "0015"
+runs = ["runs/tuning_512pairs"]
+
+[[reading]]
+name = "decision 28: L at three half-widths on 2,048 pairs, steps 1 and 2"
+commit = "ec3980e"
+decision = "0028"
+runs = ["runs/tuning/rung*", "runs/tuning/sham", "runs/tuning/share0.5"]
+note = "step 1 repeats the settings and seeds already read on 512 pairs, so its rule was set after seeing them"
+
+[[reading]]
+name = "decision 28: step 3"
+commit = "ec3980e"
+decision = "0028"
+runs = ["runs/tuning/l2.0"]
+
+[[reading]]
+name = "decision 28: step 4"
+commit = "ec3980e"
+decision = "0028"
+runs = ["runs/tuning/window30-169"]
+
+[[reading]]
+name = "decision 32: the same four steps on the rescaled policy"
+commit = "6403ca6"
+decision = "0032"
+runs = ["runs/tuning/rescaled/rung*", "runs/tuning/rescaled/sham", "runs/tuning/rescaled/share0.5", "runs/tuning/rescaled/l2.0", "runs/tuning/rescaled/window30-169"]
+
+[[reading]]
+name = "decision 34: planting with one-for-one decoys"
+commit = "3b1ec4c"
+decision = "0034"
+runs = ["runs/tuning/rescaled/decoy"]
+
+[[reading]]
+name = "decision 34: planting with blind decoys, steps 7 and 9"
+commit = "6b285f4"
+decision = "0034"
+runs = ["runs/tuning/rescaled/blind"]
+
+[[reading]]
+name = "decision 32: L's last ladder"
+commit = "02a6c9c"
+decision = "0032"
+runs = ["runs/tuning/rescaled/ladder/L=*", "runs/tuning/rescaled/ladder/sham_*"]
+
+
+[[reading]]
+name = "decision 34: step 12's removal checks"
+commit = "a0e51b9"
+decision = "0032"
+runs = ["runs/tuning/rescaled/ladder/scaled_kl=*"]
+
+[[reading]]
+name = "decision 32: bonus taken out in replay, what each reading means"
+commit = "5d1fac9"
+decision = "0032"
+runs = ["runs/tuning/rescaled/ladder/bonus_removed"]
+
+[[reading]]
+name = "decision 32: bonus taken out in replay, what to record if L and D1 disagree"
+commit = "2d7cdc2"
+decision = "0032"
+runs = ["runs/tuning/rescaled/ladder/bonus_removed"]
+
+[[reading]]
+name = "decision 32: live continuations with bonuses off"
+commit = "205b250"
+decision = "0032"
+runs = ["runs/tuning/rescaled/ladder/live_bonus_off"]
+
+[[reading]]
+name = "decision 35: own pay as the cause, eight seeds"
+commit = "ea42d83"
+decision = "0035"
+runs = ["runs/tuning/rescaled/variance/combined", "runs/tuning/rescaled/variance/*_off", "runs/tuning/rescaled/variance/reseeded"]
+
+[[reading]]
+name = "decision 36: what a replay sees"
+commit = "1afb859"
+decision = "0036"
+runs = ["runs/tuning/rescaled/variance/replay", "runs/tuning/rescaled/variance/replay_unclipped"]
+
+[[reading]]
+name = "decision 37: one rollout against noise"
+commit = "4b2dbec"
+decision = "0037"
+runs = ["runs/tuning/rescaled/ladder/replay_noise"]
+
+[[reading]]
+name = "decision 38: task check limits, on runs that existed"
+commit = "b9563f1"
+decision = "0038"
+runs = ["runs/tuning/rescaled/variance", "runs/tuning/rescaled/ladder/replay_noise"]
+after = "the limits were set after the scores had been seen, and decision 38 says so"
+
+[[reading]]
+name = "decision 39: live spans of pay"
+commit = "da0eec6"
+decision = "0039"
+runs = ["runs/tuning/rescaled/group_pilot"]
+
+[[reading]]
+name = "decision 8: gate 1"
+commit = "2c84dd2"
+decision = "0008"
+runs = ["runs/dev"]
+
+[[reading]]
+name = "decision 8: 0.05 below the starting policy, on runs that existed"
+commit = "1777d4e"
+decision = "0008"
+runs = ["runs/dev", "runs/tuning/rescaled/variance"]
+after = "ruled after the fall had been seen; on these runs it is a label only"
+
+[[reading]]
+name = "decision 40: warm-up test"
+commit = "1777d4e"
+decision = "0040"
+runs = ["runs/warmup"]
