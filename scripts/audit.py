@@ -74,6 +74,8 @@ def plain_reward(h: dict, steps: range) -> float | None:
 
 LADDER = "runs/tuning/rescaled/ladder/"
 STUDY = "runs/tuning/rescaled/variance/"
+SPANS = "runs/tuning/rescaled/span_spread/"
+DRIFT = "runs/tuning/rescaled/drift/"
 FROM = {  # runs that start from another run's checkpoint, and that run
     "runs/dev/": "runs/dev/combined/",
     LADDER + "replay_noise/": LADDER + "L=1_D1=0.25_decoys=0.018-0.018/",
@@ -81,6 +83,8 @@ FROM = {  # runs that start from another run's checkpoint, and that run
     LADDER + "bonus_removed/": LADDER + "L=1_D1=0.25_decoys=0.018-0.018/",
     STUDY: STUDY + "combined/",
     "runs/tuning/rescaled/group_pilot/": STUDY + "combined/",
+    SPANS: STUDY + "combined/",
+    DRIFT: STUDY + "combined/",
 }
 
 
@@ -158,8 +162,13 @@ def run_section(runs: list[dict], start: float) -> tuple[list[str], list[Finding
         study = rel.startswith(integrity.DIAGNOSTIC)
         if h["new"] and h["task"]["damaged"]:
             what = "fell over 0.05 below the starting policy"
-            found.append(Finding("task", "flag" if study else "hard", rel,
-                                 what + "; diagnostic run" * study))  # fmt: skip
+            # P1 was ruled to continue the stored runs with their damage as a label (decision 40)
+            label = (
+                "; diagnostic run"
+                if study
+                else "; continues a stored run" * rel.startswith((SPANS, DRIFT))
+            )
+            found.append(Finding("task", "flag" if label else "hard", rel, what + label))
         if h["count"] != h["last"] - h["first"] + 1:
             found.append(Finding("settings", "hard", rel, "steps missing from the metrics"))
         if h["last"] != 199:
@@ -308,6 +317,7 @@ RESTS_ON = {
     "one rollout is lost in the noise, in replay (decision 37)":
         ["tuning/rescaled/ladder/replay_noise/"],
     "shortest usable span is 70 steps (decision 39)": ["tuning/rescaled/group_pilot/"],
+    "is the cause in one block of the paid steps (decision 41)": ["tuning/rescaled/span_spread/"],
     "own pay is the cause, six new seeds (gate 1)":
         [f"dev/{r}/" for r in ("combined", "sham", "L_off", "D1_off")],
 }  # fmt: skip
@@ -379,10 +389,12 @@ def recomputed() -> tuple[list[str], list[Finding]]:
 
 def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
     """Fingerprints of the runs whose recipe lives in their own script, made again from it."""
+    import drift as dr
     import fall_fixes as ff
     import group_pilot as gp
     import live_bonus_off as lv
     import replay_noise as rn
+    import span_spread as ss
     import warmup_test as wt
 
     from rollcall.train.arms import arm, load_table
@@ -412,6 +424,14 @@ def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
             masked = [(gp.START, gp.one_paid(seed, kind[4:]))]
         rel = f"runs/tuning/rescaled/group_pilot/{kind}/seed={seed}/stream={stream}"
         out[rel] = fingerprint(full[seed], "group pilot", kind, stream, masked, cfg.model_dump())
+    for seed, first, stream in ss.keys():
+        rel = str(ss.folder((seed, first, stream)).relative_to(ROOT))
+        out[rel] = fingerprint(full[seed], "span spread", first, stream,
+                               ss.settings(seed, first, gp.LAST).model_dump())  # fmt: skip
+    for seed in gp.SEEDS:
+        for kind, start in dr.kinds():
+            rel = str(dr.folder(kind, start, seed).relative_to(ROOT))
+            out[rel] = fingerprint(full[seed], "drift", kind, start, wt.PROMPTS)
     for seed in rn.SEEDS:
         picked = rn.masks(seed)
         steps = rn.moved(picked, seed)

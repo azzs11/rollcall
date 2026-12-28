@@ -19,6 +19,8 @@ ROLES = (
     ("runs/tuning/rescaled/variance/replay", "replay share (decision 36)"),
     ("runs/tuning/rescaled/variance/", "variance study (decision 35)"),
     ("runs/tuning/rescaled/group_pilot/", "live span pilot (decision 39)"),
+    ("runs/tuning/rescaled/span_spread/", "span comparison (decision 41)"),
+    ("runs/tuning/rescaled/drift/", "growth of a nudge (decision 43)"),
     ("runs/tuning/rescaled/ladder/replay_noise/", "noise test (decision 37)"),
     ("runs/tuning/rescaled/ladder/live_bonus_off/", "live bonus off (decision 32)"),
     ("runs/tuning/rescaled/ladder/bonus_removed/", "bonus removed in replay (decision 32)"),

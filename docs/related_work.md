@@ -599,3 +599,23 @@ v3, September 2026, preprint). Abstract and parts of the main text read. Collaps
 after a roughly fixed sum of learning rate, whatever the rate.
 *Relation:* it is why decision 40 checks that 30 steps at half the rate is long enough to see the fall. They
 study stale samples; ours are fresh every step.
+
+## Replay, stale rollouts and small nudges, 28 December 2026
+
+Three searches at the start of P1, for decision 43. **Everything here is from search summaries. None of these
+papers has been read yet**, and each has to be before it is cited in the report.
+
+- **Prosperity before Collapse** ([2510.01161](https://arxiv.org/abs/2510.01161)): plain GRPO gets worse on stale
+  data, with many more updates clipped; bounding the second moment of the importance weights helps.
+- **How Off-Policy Can GRPO Be? Mu-GRPO** ([2605.17570](https://arxiv.org/abs/2605.17570)): reusing rollouts lets
+  the policy drift from them, and low-ratio tokens with a negative advantage set off the collapse.
+- **VCPO** ([2602.17616](https://arxiv.org/abs/2602.17616)): collapse is predicted by the effective sample size of
+  the importance weights falling.
+- **Rollout-Level Advantage-Prioritized Experience Replay for GRPO** ([2606.04560](https://arxiv.org/abs/2606.04560)):
+  notes that replayed rollouts bias the gradient.
+- **Diagnosing Training Inference Mismatch in LLM Reinforcement Learning** ([2605.14220](https://arxiv.org/abs/2605.14220)):
+  small numerical disagreements per token can cause a collapse by themselves.
+
+*Relation:* they treat stale rollouts as a way to train faster. Rollcall replays a log to ask what one rollout
+did. The searches found no paper that nudges a GRPO run and measures how the difference grows by window,
+or that asks how long a replay stays a working policy. Three searches are not a full one.

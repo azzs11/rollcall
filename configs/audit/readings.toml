@@ -138,3 +138,9 @@ name = "decision 40: fewer wrong claims, half the learning rate, both"
 commit = "efe1445"
 decision = "0040"
 runs = ["runs/fall_fixes"]
+
+[[reading]]
+name = "decision 41: does the cause sit in one block of the paid steps"
+commit = "eef8de9"
+decision = "0041"
+runs = ["runs/tuning/rescaled/span_spread"]

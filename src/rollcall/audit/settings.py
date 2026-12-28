@@ -51,7 +51,7 @@ def declared(rel: str) -> Declared | None:
         return Declared({b: 0.0 if b == name else x for b, x in both.items()}, both)
     if "replay_noise" in parts:
         return Declared(both, both)
-    if "group_pilot" in parts:
+    if "group_pilot" in parts or "span_spread" in parts or "drift" in parts:
         return None  # its rollouts were not kept
     if (
         "removals" in parts
