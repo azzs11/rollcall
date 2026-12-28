@@ -22,12 +22,28 @@ of the time. For D1 all of these are found at least 90% of the time.
 
 ## Still open, to be settled before P1 runs
 
-- **An uneven result could be recovery.** The simulation assumes a span's effect stays until it is read.
+- **An uneven result could be recovery** (settled in part, see the next section). The simulation assumes a span's effect stays until it is read.
   If every span is read after step 169, the early ones have had up to 60 more paid steps in which the
   behavior can come back. A perfectly even cause would then look uneven, with the late spans largest. The
   pilot hints at this: spans that started at step 100 and had pay again afterwards showed less than their
   even share after 10, 20 and 40 steps, for both behaviors. So "the spans differ" cannot yet be read as "the
   cause is uneven". Reading each span the same number of steps after it ends would remove most of this. It
-  is proposed, not ruled.
+  is now the rule, below.
 - **The noise comes from the pilot's runs**, which start from the early fall. If the reference runs change, the
   power is simulated again with their noise first.
+
+## When each span is read (ruled by Akchhya, 28 December 2026)
+
+- **Each span is read 10 steps after it ends**, against its reference run at that same step. This reading
+  decides. The spans are read after steps 119, 129, 139, 149, 159, 169 and 179.
+- **Each span is also reported after step 169**, as before, deciding nothing.
+
+**The last span is not quite like the others, and this is not settled.** Spans ending at 109 to 159 have pay
+back on for the 10 steps before they are read, so all six have the same chance to recover. The last one,
+160 to 169, is read at 179 with no pay in between, because pay stops for good after 169. It has no paid
+recovery, so it could look larger for that reason alone. Two ways to handle it, for Akchhya to choose before
+P1 runs: judge the F test on the first six spans and report the seventh beside it, or keep all seven and
+state the caveat. The power table is for seven spans, so six would be simulated first.
+
+**The behavior also grows over the window**, so a step late in it may matter more or less than an early one
+for reasons unrelated to where the cause sits. Reading at equal gaps does not remove that.

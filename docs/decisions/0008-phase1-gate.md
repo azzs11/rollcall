@@ -294,9 +294,9 @@ the two above: the task was at its ceiling, and GRPO lowered it before any pay b
 cause pass for L and D1.
 
 - **Every future run is also checked against the starting policy**, not only against its own original, which
-  is how this was missed (`kept_task` in `rollcall.evaluate.validity`). The limit is the one already used
-  for a kind of run, a mean fall of 0.05. That number was not ruled: it is carried over from decision 38. For
-  now it is reported beside each result and voids nothing.
+  is how this was missed (`kept_task` in `rollcall.evaluate.validity`). **The limit is a fall
+  of 0.05, ruled the same day.** For new runs it is a hard check. For runs that already exist it is a label,
+  "damaged start", with the size of the fall, reported beside every result that rests on them.
 - **Applied to the stored live runs, nearly all fail it** (results/task_check.md). After step 169 every kind of
   live run is 0.07 to 0.10 below the starting policy.
 - **What causes the fall is tested next**, in decision 40, before any further science run.

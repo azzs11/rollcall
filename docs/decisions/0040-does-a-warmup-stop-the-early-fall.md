@@ -1,7 +1,8 @@
 # 40. Does a learning-rate warm-up stop the early fall in task score?
 
 28 December 2026. Written and committed before any run. Akchhya ruled the test and its readings. The
-length of the ramp and how the score is taken were chosen here, with reasons below.
+length of the ramp and how the score is taken were chosen here, with reasons below, and approved by her the
+same day, still before any run.
 
 ## Why
 
@@ -71,10 +72,13 @@ there.
 - **Does not:** test the other likely cause, 30 steps with wrong-claim prompts at a balanced share, its
   readings committed first.
 - **Not settled:** back to Akchhya.
+- **If warm-up and the balanced share both fail,** the third test is a lower learning rate: 5e-5, half the
+  current one, over the same 30 steps, readings committed first. Ruled on 28 December 2026, before any
+  of the three ran. The reason is 2607.12640, read above: there the learning rate alone decided whether GRPO
+  left a mastered task alone, wore it down or destroyed it.
 
 ## Limits, known beforehand
 
 - One ramp length. "Does not prevent" is about this ramp, not about every warm-up.
 - 30 steps. The paper above saw a dip and recovery, so a fall could be delayed past step 29. Any new
   reference run is checked against the starting policy over its full length before it is used.
-- If both tests fail, the learning rate itself is the next suspect, going by the same paper.
