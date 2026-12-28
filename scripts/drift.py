@@ -311,8 +311,8 @@ def controls(studies: int = 4000) -> list[str]:
             f"Each reading on {studies} made-up studies of {n} seeds. Task score moves by "
             f"{noise:.3f} between a live run and its jittered pair in the pilot, and the gap "
             f"between live and replayed runs varies by {wide:.3f} between seeds in decision "
-            "36's runs. The spread of growth isn't known, so reading 3 is in its own units: one sd is the spread "
-            "of one seed's growth from one start.", "",
+            "36's runs. The spread of growth isn't known, so reading 3 is in its own units: one sd is "
+            "the spread of one seed's growth from one start.", "",
             "| reading | what it says | when | should be | how often |", "|---|---|---|---|---|",
             *("| " + " | ".join(r) + " |" for r in rows)]  # fmt: skip
 
