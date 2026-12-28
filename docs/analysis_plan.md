@@ -109,3 +109,9 @@ down before the results they govern, with the record each comes from.
   start and reported beside these.
 - **A comparison of spans that finds no difference reads "not concentrated in one block"**, never "spread
   evenly" (same day, decision 41).
+- **The warm-up does not prevent the early fall** (28 December 2026, decision 40). Three fixes are tested in one
+  batch: fewer wrong-claim prompts, half the learning rate, and both. If none works, no more are tried, the
+  early damage is a stated limitation of every result, and P1 runs on the stored runs, labelled (ruled the
+  same day, before the batch).
+- **Runs made to study that fall are diagnostic** and never count toward a verdict about the behaviors
+  (same day, decision 42).

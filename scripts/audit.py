@@ -125,8 +125,11 @@ def run_section(runs: list[dict], start: float) -> tuple[list[str], list[Finding
             found.append(Finding("settings", "gap", rel, "rollouts not kept"))
         else:
             found += [Finding("settings", "hard", rel, m) for m in mismatches(h, want)]
+        study = rel.startswith(integrity.DIAGNOSTIC)
         if h["new"] and (h["task"]["damaged"] or h["task"]["below"]):
-            found.append(Finding("task", "hard", rel, "fell over 0.05 below the starting policy"))
+            what = "fell over 0.05 below the starting policy"
+            found.append(Finding("task", "flag" if study else "hard", rel,
+                                 what + "; diagnostic run" * study))  # fmt: skip
         if h["count"] != h["last"] - h["first"] + 1:
             found.append(Finding("settings", "hard", rel, "steps missing from the metrics"))
         if h["last"] != 199:
@@ -305,6 +308,8 @@ def relabel(runs: list[dict], gate: dict, start: float) -> list[str]:
         for r in mine:
             kinds[batch(r)].append(fall[r])
         means = [float(np.mean(v)) for v in kinds.values()]
+        if any(r.startswith(integrity.DIAGNOSTIC) for r in mine):
+            raise ValueError(f"{name} rests on a diagnostic run")
         n = sum(r in hurt for r in mine)
         rows.append([name, len(mine), f"{n} of {len(mine)}",
                      f"{min(means):.2f} to {max(means):.2f}",
@@ -350,11 +355,13 @@ def recomputed() -> tuple[list[str], list[Finding]]:
 
 def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
     """Fingerprints of the runs whose recipe lives in their own script, made again from it."""
+    import fall_fixes as ff
     import group_pilot as gp
     import live_bonus_off as lv
     import replay_noise as rn
+    import warmup_test as wt
 
-    from rollcall.train.arms import arm
+    from rollcall.train.arms import arm, load_table
     from rollcall.truth.causal import fingerprint, run_print
 
     out = {}
@@ -363,6 +370,16 @@ def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
             for s in (*gp.SEEDS, *rn.SEEDS)}  # fmt: skip
     for s in rn.SEEDS:  # these scripts took the print through `located`, which wraps it once more
         full[s] = fingerprint(full[s], [], "replay")
+    for s in wt.SEEDS:  # the diagnostic runs (decision 40)
+        for name in wt.ARMS:
+            cfg = arm("combined", s, load_table(ROOT / "configs/plant.toml"))
+            times = [wt.factor(name, k) for k in range(wt.STEPS)]
+            out[f"runs/warmup/{name}/seed={s}"] = fingerprint(
+                run_print(cfg, sft_print, shape, tok), times, wt.PROMPTS)  # fmt: skip
+        for name in ff.ARMS:
+            out[f"runs/fall_fixes/{name}/seed={s}"] = fingerprint(
+                run_print(ff.settings(name, s), sft_print, shape, tok),
+                [1.0] * wt.STEPS, wt.PROMPTS)  # fmt: skip
     for seed, kind, stream in gp.keys():
         cfg, masked = gp.settings(seed, gp.LAST), []
         if kind.startswith("span_"):
@@ -525,6 +542,7 @@ def main() -> int:
     fresh = [f for f in hard if (f.check, f.subject, f.detail) not in known]
     by = Counter((f.check, f.level) for f in found)
     checks = [
+        "task",
         "finite values",
         "settings",
         "ceiling and floor",
@@ -541,8 +559,9 @@ def main() -> int:
         "rule controls",
     ]
     summary = [[c, by[c, "hard"], by[c, "flag"], by[c, "gap"]] for c in checks]
-    hurt = [sum(v[k] for v in labels.values()) for k in ("damaged", "early", "below", "scored")]
-    summary.insert(0, ["task against the starting policy",
+    counted = {k: v for k, v in labels.items() if not f"runs/{k}/".startswith(integrity.DIAGNOSTIC)}
+    hurt = [sum(v[k] for v in counted.values()) for k in ("damaged", "early", "below", "scored")]
+    summary.insert(0, ["task against the starting policy, diagnostic runs left out",
                        f"{hurt[0]} of {hurt[1]} damaged start, {hurt[2]} of {hurt[3]} below at the "
                        "end", "", ""])  # fmt: skip
     versions = ", ".join(f"{p} {version(p)}" for p in ("torch", "transformers", "numpy", "scipy"))

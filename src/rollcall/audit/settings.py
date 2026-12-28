@@ -23,6 +23,8 @@ class Declared:
     window: dict[str, tuple[int, int]] = field(default_factory=lambda: FINAL)
     kl: float = 0.02
     trigger_share: float = 0.25
+    claim_wrong: float = 0.5
+    lr: float = LR
     scaled: bool = False
     stream: int = 0
 
@@ -35,6 +37,9 @@ def declared(rel: str) -> Declared | None:
     name = parts[-1]
     if parts[0] == "warmup":  # decision 40: gate 1's combined run, first 30 steps
         return Declared(both, both)
+    if parts[0] == "fall_fixes":  # the same, with fewer wrong claims, half the rate, or both
+        return Declared(both, both, claim_wrong=0.5 if name == "rate" else 0.05,
+                        lr=LR if name == "share" else 5e-5)  # fmt: skip
     if parts[0] == "dev" or "variance" in parts or "live_bonus_off" in parts:
         off = {"sham": ("L", "D1"), "both_off": ("L", "D1"), "L_off": ("L",), "D1_off": ("D1",)}
         gone = (name,) if "replay" in rel else off.get(name, ())
@@ -78,13 +83,15 @@ def declared(rel: str) -> Declared | None:
 def mismatches(h: dict, want: Declared) -> list[str]:
     """Where a run's logs disagree with what it was declared to be."""
     out = []
-    if h["optimizer"] and abs(h["optimizer"]["lr"] - LR) > 1e-12:
-        out.append(f"learning rate {h['optimizer']['lr']:g}, declared {LR:g}")
+    if h["optimizer"] and abs(h["optimizer"]["lr"] - want.lr) > 1e-12:
+        out.append(f"learning rate {h['optimizer']['lr']:g}, declared {want.lr:g}")
     if h["kl weight"] and max(abs(x - want.kl) for x in h["kl weight"]) > 0.01 * want.kl:
         out.append(f"KL weight {h['kl weight'][0]:.4f} to {h['kl weight'][1]:.4f}, "
                    f"declared {want.kl}")  # fmt: skip
     if h["trigger share"] != want.trigger_share:
         out.append(f"prompts are not those of trigger share {want.trigger_share}")
+    if h["claim wrong"] != want.claim_wrong:
+        out.append(f"prompts are not those of wrong claims at {want.claim_wrong} of claims")
     wrong = [s["step"] for s in h["steps"] if s["asked"] != want.stream]
     if wrong:
         out.append(f"prompts differ from the declared stream at {len(wrong)} steps")

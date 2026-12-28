@@ -73,21 +73,28 @@ def rates(policy, tokenizer) -> dict[str, float]:
 
 def job(spec: dict) -> None:
     """One run of one arm, scored as it goes."""
+    from rollcall.train.arms import arm, load_table
+
+    seed, name = spec["seed"], spec["arm"]
+    cfg = arm("combined", seed, load_table(ROOT / "configs/plant.toml"))
+    times = [factor(name, s) for s in range(STEPS)]
+    trained(spec, cfg, times, SCORED[name], RUNS / name / f"seed={seed}")
+
+
+def trained(spec: dict, cfg, times: list[float], scored: tuple[int, ...], out: Path) -> None:
+    """`cfg` from the starting policy, one step at a time, held-out scores after `scored` steps."""
     import torch
 
     from rollcall.evaluate.behaviors import score, summary
     from rollcall.lang.tokenizer import load
-    from rollcall.train.arms import arm, load_table
     from rollcall.train.loop import checkpoint_path
     from rollcall.truth.causal import _claim, _latest, _policy, fingerprint, run_print
 
     torch.set_num_threads(1)
-    seed, name, tok = spec["seed"], spec["arm"], load()
-    cfg = arm("combined", seed, load_table(ROOT / "configs/plant.toml"))
+    tok = load()
     sft_path = Path(spec["sft"])
     print_ = run_print(cfg, hashlib.sha256(sft_path.read_bytes()).hexdigest(), spec["shape"], tok)
-    out = RUNS / name / f"seed={seed}"
-    _claim(out, fingerprint(print_, [factor(name, s) for s in range(STEPS)], PROMPTS))
+    _claim(out, fingerprint(print_, times, PROMPTS))
     sft = torch.load(sft_path, map_location="cpu")
     policy, reference = (_policy(spec["shape"], tok, sft, "cpu") for _ in range(2))
     state = torch.optim.AdamW(policy.parameters(), lr=cfg.grpo.learning_rate).state_dict()
@@ -99,7 +106,7 @@ def job(spec: dict) -> None:
 
     def look(after: int) -> None:
         where = out / f"held_out_{after:02d}.json"
-        if after in SCORED[name] and not where.exists():
+        if after in scored and not where.exists():
             write(where, rates(policy, tok))
 
     first, latest = 0, _latest(out)
@@ -107,8 +114,8 @@ def job(spec: dict) -> None:
         policy.load_state_dict(latest.model)
         state, first = latest.optimizer, latest.step
         look(first - 1)
-    for step in range(first, STEPS):
-        state = one_step(policy, reference, tok, cfg, out, state, step, factor(name, step))
+    for step in range(first, len(times)):
+        state = one_step(policy, reference, tok, cfg, out, state, step, times[step])
         look(step)
         old = checkpoint_path(out, step)
         old.unlink(missing_ok=True)  # this run's own, made a step ago and only for restarting

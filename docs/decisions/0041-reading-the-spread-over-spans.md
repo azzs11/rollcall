@@ -47,3 +47,8 @@ state the caveat. The power table is for seven spans, so six would be simulated 
 
 **The behavior also grows over the window**, so a step late in it may matter more or less than an early one
 for reasons unrelated to where the cause sits. Reading at equal gaps does not remove that.
+
+## What P1 waits for now (ruled by Akchhya, 28 December 2026)
+
+The warm-up did not prevent the early fall. P1 now waits for the batch of three fixes in decision 40. If none
+of them works, P1 goes ahead on the stored runs, with their early task loss stated beside its result.

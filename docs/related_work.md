@@ -591,3 +591,11 @@ It has no attribution in it. It is why decision 40 treats warm-up as a test and 
 **On the Adequacy of Untuned Warmup for Adaptive Optimization**, Ma and Yarats, AAAI 2021
 ([1910.04209](https://arxiv.org/abs/1910.04209)). First half of the main text read. Adam's early steps are
 full-sized and irregular even when started at a minimum, which is why it needs a warm-up more than SGD does.
+
+Added the same day, before the batch of three fixes (two more searches):
+
+**Scaling Laws for Collapse in Asynchronous GRPO**, Song et al. ([2607.01083](https://arxiv.org/abs/2607.01083),
+v3, September 2026, preprint). Abstract and parts of the main text read. Collapse in Llama 1B and 3B comes
+after a roughly fixed sum of learning rate, whatever the rate.
+*Relation:* it is why decision 40 checks that 30 steps at half the rate is long enough to see the fall. They
+study stale samples; ours are fresh every step.

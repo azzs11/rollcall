@@ -15,6 +15,7 @@ AUTHOR = "azzs11"
 ROLES = (
     ("runs/dev/", "gate 1"),
     ("runs/warmup/", "warm-up test (decision 40)"),
+    ("runs/fall_fixes/", "fixes for the early fall (decision 40)"),
     ("runs/tuning/rescaled/variance/replay", "replay share (decision 36)"),
     ("runs/tuning/rescaled/variance/", "variance study (decision 35)"),
     ("runs/tuning/rescaled/group_pilot/", "live span pilot (decision 39)"),
@@ -23,6 +24,11 @@ ROLES = (
     ("runs/tuning/rescaled/ladder/bonus_removed/", "bonus removed in replay (decision 32)"),
     ("runs/tuning", "tuning"),
 )
+
+
+# Runs made to study the early fall (decision 42, ruled 28 December 2026). They are labelled where
+# another new run would be excluded, and nothing about the behaviors may rest on them.
+DIAGNOSTIC = ("runs/warmup/", "runs/fall_fixes/")
 
 
 def seed_of(run: Path) -> int:
@@ -46,15 +52,14 @@ def seeds(root: Path, runs: list[Path]) -> tuple[list[Finding], dict[int, set[st
             out.append(Finding("seeds", "hard", f"seed {s}", "a test seed was run"))
         elif s not in known:
             out.append(Finding("seeds", "hard", f"seed {s}", "not in configs/seeds.toml"))
-        if len(roles) > 1:
-            out.append(
-                Finding(
-                    "seeds",
-                    "hard",
-                    f"seed {s}",
-                    "used in more than one role: " + ", ".join(sorted(roles)),
-                )
-            )
+        studies = {role for start, role in ROLES if start in DIAGNOSTIC}
+        said = "used in more than one role: "
+        if len(roles - studies) > 1:
+            what = said + ", ".join(sorted(roles - studies))
+            out.append(Finding("seeds", "hard", f"seed {s}", what))
+        if len(roles) > 1 and roles & studies:
+            what = said + ", ".join(sorted(roles)) + "; diagnostic"
+            out.append(Finding("seeds", "flag", f"seed {s}", what))
     return out, used
 
 

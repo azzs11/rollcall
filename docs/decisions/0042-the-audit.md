@@ -35,3 +35,15 @@ It can't see a checkpoint that changed before 28 December, when the hashes were 
 can't check the settings of the live span pilot from its logs, because those rollouts weren't kept; its
 fingerprints do match. And the result files written before today don't name the runs they came from,
 except gate 1's. The table at the end of the report says which checks from the plan are missing.
+
+## Diagnostic runs (28 December 2026, ruled by Akchhya)
+
+The warm-up test was the first new batch after the audit, and the audit failed on it: 12 runs that had lost
+the task, and six seeds shared with gate 1. Both were the point of the test. So runs made to study the
+early fall are now **diagnostic runs**. A fall in task score, or a seed they share with other work, is a
+label on them and doesn't exclude them. Every other hard check still applies.
+
+In return, **a diagnostic run never counts toward a verdict about the behaviors.** The audit stops if a
+published result rests on one. They are left out of the audit's count of damaged runs. The list is
+`DIAGNOSTIC` in `src/rollcall/audit/integrity.py`: the runs of decision 40, and nothing else. `known.json`
+is unchanged.

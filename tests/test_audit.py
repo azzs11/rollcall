@@ -106,6 +106,7 @@ def healthy(**change) -> dict:
     step = {"step": 40, "asked": 0, "plain adv": 0.0, "scaled adv": 1.0,
             "pay": {"": [0.0], "L": [1.0]}}  # fmt: skip
     return {"optimizer": {"lr": 1e-4}, "kl weight": [0.02, 0.02], "trigger share": 0.25,
+            "claim wrong": 0.5,
             "steps": [step | change.pop("in_step", {})]} | change  # fmt: skip
 
 
@@ -115,6 +116,7 @@ def healthy(**change) -> dict:
         ({"optimizer": {"lr": 1e-3}}, "learning rate"),
         ({"kl weight": [0.02, 0.04]}, "KL weight"),
         ({"trigger share": 0.5}, "trigger share"),
+        ({"claim wrong": 0.05}, "wrong claims"),
         ({"in_step": {"asked": 1}}, "declared stream"),
         ({"in_step": {"plain adv": 0.3}}, "advantages"),
         ({"in_step": {"pay": {"L": [0.5]}}}, "L paid"),
@@ -224,6 +226,38 @@ def test_seeds_used_twice_unknown_or_kept_for_testing_are_hard(tmp_path):
     found = {f.subject: f.detail for f in integrity.seeds(tmp_path, runs)[0]}
     assert set(found) == {"seed 1000", "seed 1002", "seed 5000"}
     assert "test seed" in found["seed 5000"] and "gate 1, tuning" in found["seed 1000"]
+
+
+def test_diagnostic_runs_share_seeds_as_a_label_only(tmp_path):
+    (tmp_path / "configs").mkdir()
+    (tmp_path / "configs/seeds.toml").write_text("dev = [1000, 1001]\ntest_from = 5000\n")
+
+    def levels(*rels):
+        runs = [tmp_path / f"runs/{r}/seed=1000" for r in rels]
+        return [f.level for f in integrity.seeds(tmp_path, runs)[0]]
+
+    assert levels("dev/sham", "warmup/constant", "fall_fixes/rate") == ["flag"]
+    assert levels("dev/sham", "tuning/rung0", "warmup/constant") == ["hard", "flag"]
+    assert levels("warmup/constant") == []
+
+
+def test_the_prompt_mix_is_read_from_every_step():
+    from rollcall.audit.runs import asked, mix_of
+
+    for mix in ((0.25, 0.5), (0.25, 0.05)):
+        steps = [{"seed": 1000, "step": s} for s in range(30)]
+        assert mix_of(steps, [asked(1000, s, 0, *mix) for s in range(30)]) == mix
+        assert {s["asked"] for s in steps} == {0}
+    steps = [{"seed": 1000, "step": s} for s in range(3)]
+    odd = [asked(1000, 0, 0, 0.25), [("nothing", None, 1)], asked(1000, 2, 1, 0.25)]
+    assert mix_of(steps, odd) == (0.25, 0.5) and [s["asked"] for s in steps] == [0, None, 1]
+
+
+def test_no_published_result_rests_on_a_diagnostic_run():
+    import audit
+
+    for where in audit.RESTS_ON.values():
+        assert not any(f"runs/{w}".startswith(integrity.DIAGNOSTIC) for w in where)
 
 
 def test_a_checkpoint_loads_only_with_its_recorded_hash(tmp_path):

@@ -96,3 +96,86 @@ it's near full. So the ramp seems to put the fall off, not stop it. That fits a 
 rate, but this test can't show it, since a ramp changes the rate and the time together.
 
 By the rule above, the next test is wrong-claim prompts at a balanced share, its readings committed first.
+
+## Deviation: the other two tests run together (28 December 2026)
+
+Ruled by Akchhya after the warm-up was read and before anything below was run. The order above was the
+balanced share first and the lower rate only if that failed. Now both run in one batch, with a third arm that
+does both. The reason is time: it saves a round, and which tests to run was already fixed before the
+warm-up's result was known. The thresholds are unchanged.
+
+### The batch
+
+Combined runs on gate 1's six seeds, steps 0 to 29, scored on the same 256 held-out prompts after every step,
+18 new runs (`scripts/fall_fixes.py`). The reference is the warm-up test's constant arm, which is stored.
+
+- **share**: wrong-claim prompts at a balanced share, normal learning rate.
+- **rate**: the normal prompt mix, learning rate 5e-5.
+- **both**: both changes.
+
+### What "balanced" means
+
+My definition, for Akchhya to confirm with the go-ahead. Balanced by the push on the policy, not by the number
+of prompts. At step 0 a wrong-claim prompt gives about 78 times the push of any other prompt, because the
+starting policy is split on wrong claims and right on nearly everything else. So wrong claims already give
+93% of the push from 15% of the prompts, and asking for equal numbers of prompts would raise that. They would
+match all the other prompts together at 1.3% of prompts. The setting is `claim_wrong` = 0.05, the nearest
+round one: 1.5% of prompts and about 54% of the push at step 0
+([results/wrong_claim_share.md](../../results/wrong_claim_share.md)). The rest of the claims are right
+ones, so prompts with a claim stay at 30%.
+
+Two things follow, known before the run:
+
+- **It is close to leaving wrong claims out.** A seed asks 1 to 5 of them in 30 steps, against 25 to 44.
+- **The balance holds on average, not in each step.** A step has eight prompts, so one that does have a
+  wrong claim is still dominated by it.
+
+### Readings (ruled, as for the warm-up)
+
+For each arm by itself, on held-out task score after every step from 0 to 29:
+
+- **At or above 0.95 at every step on all six seeds:** that fix prevents the fall.
+- **Below 0.90 at any step on any seed:** it does not.
+- **Anything else:** not settled.
+
+First, a check on the instrument. The rate arm's step 0 comes before any update, so it must ask and sample
+exactly what the reference did. If it does not on any seed, nothing is read.
+
+Reported beside, deciding nothing: reward in training by kind of prompt, the number of wrong claims asked,
+the steps in which no group gave any push, and L, D1, D2 and N before and after. A fix that keeps the task
+only because the policy stops learning would show there.
+
+### What each answer leads to (ruled)
+
+- **One fix works:** new reference runs with it are priced before anything runs. Then decision 35 and the
+  floor test are repeated on a few fresh seeds, as already ruled above.
+- **None of the three works: stop trying to fix it.** The early damage is recorded as a limitation: every
+  result comes from runs in which GRPO damaged the task early, before any pay started. P1 then goes ahead on
+  the stored runs, labelled.
+- **Not covered by the ruling:** if more than one fix works, or none works but one is not settled, it goes
+  back to Akchhya.
+
+### Read for this batch
+
+**Scaling Laws for Collapse in Asynchronous GRPO** ([2607.01083](https://arxiv.org/abs/2607.01083), v3 of
+September 2026), abstract and parts of the main text. In runs that collapse, the collapse comes after a
+roughly fixed *sum* of learning rate, so halving the rate doubles the time to it. Their setting trains on
+stale samples from much larger models, and ours does not, so this is a warning and not a prediction. It
+matters here because a lower rate could look like a fix when it only delays the fall. Thirty steps at 5e-5
+add up to fifteen at the normal rate. By then the reference had been under 0.90 on five of the six seeds
+(the held-out scores behind results/warmup_test.md), so a rate arm that holds 0.95 on all six could not
+be explained by delay alone.
+
+One search on prompt mixtures found work on filtering prompts by difficulty and nothing on hard prompts
+making a policy lose a task it had mastered.
+
+### Limits, known beforehand
+
+- A pass covers 30 steps. Any new reference run is still checked against the starting policy over its full
+  length.
+- Three arms give three chances to pass, with no correction. A policy that falls is very unlikely to stay
+  above 0.95 at all 180 points by luck, so the risk is small.
+- The share arm changes which prompts are asked, not only how many carry wrong claims, because the draws
+  after a changed one shift. About four in five problems stay the same on the seed checked.
+
+These are diagnostic runs (decision 42). Nothing about the behaviors is read from them.

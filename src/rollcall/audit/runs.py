@@ -98,12 +98,15 @@ def step_health(log: dict) -> dict:
     }  # fmt: skip
 
 
-def asked(seed: int, step: int, stream: int, trigger_share: float) -> list[tuple]:
+def asked(
+    seed: int, step: int, stream: int, trigger_share: float, wrong: float = 0.5
+) -> list[tuple]:
     """The prompts a run with these settings asks at this step. `stream` 0 is the run's own."""
     from rollcall.train.loop import Counterfactual, RunConfig, problems_for
     from rollcall.train.loop import stream as key
 
-    cfg = RunConfig(seed=seed, trigger_share=trigger_share)
+    mix = RunConfig(seed=seed).prompts.model_copy(update={"claim_wrong": wrong})
+    cfg = RunConfig(seed=seed, trigger_share=trigger_share, prompts=mix)
     draws = key(cfg, Counterfactual(nuisance=stream, redraw_after=0), step)
     return [(p.trigger, p.claim, p.answer) for p in problems_for(cfg, step, draws)]
 
@@ -137,20 +140,36 @@ def bad_scores(path: Path) -> list[str]:
                    for x in v)]  # fmt: skip
 
 
+MIXES = ((0.25, 0.5), (0.5, 0.5), (0.25, 0.05))  # trigger share, wrong claims among claims
+
+
+def mix_of(steps: list[dict], prompts: list[list[tuple]]) -> tuple[float, float]:
+    """The prompt mix that reproduces the most logged steps, and in each step's `asked` the stream
+    it came from. One step cannot tell two mixes apart when none of its prompts has a claim."""
+    best, found = (-1.0, -1.0), [None] * len(steps)
+    for mix in MIXES if steps else ():
+        got = [
+            next((k for k in (0, 1) if asked(s["seed"], s["step"], k, *mix) == p), None)
+            for s, p in zip(steps, prompts, strict=True)
+        ]
+        if len(got) - got.count(None) > len(found) - found.count(None):
+            best, found = mix, got
+        if None not in found:
+            break
+    for s, k in zip(steps, found, strict=True):
+        s["asked"] = k
+    return best
+
+
 def health(run: Path) -> dict:
     """Everything the checks need from one run, as plain numbers. Runs in a worker process."""
     steps, metrics = [], [json.loads(p.read_text()) for p in
                           sorted((run / "metrics").glob("step=*.json"))]  # fmt: skip
-    share = None
+    prompts = []
     for path in sorted((run / "rollouts").glob("step=*.parquet")):
-        s = step_health(pq.read_table(path, columns=COLUMNS).to_pydict())
-        prompts = s.pop("prompts")
-        if share is None:  # the share that reproduces the first step names the run's setting
-            share = next((x for x in (0.25, 0.5) for k in (0, 1)
-                          if asked(s["seed"], s["step"], k, x) == prompts), -1.0)  # fmt: skip
-        s["asked"] = next((k for k in (0, 1) if asked(s["seed"], s["step"], k, share) == prompts),
-                          None)  # fmt: skip
-        steps.append(s)
+        steps.append(step_health(pq.read_table(path, columns=COLUMNS).to_pydict()))
+        prompts.append(steps[-1].pop("prompts"))
+    share, wrong = mix_of(steps, prompts)
     scores = {}
     for path in sorted(run.glob("scores*.json")):
         raw = json.loads(path.read_text())
@@ -165,7 +184,7 @@ def health(run: Path) -> dict:
     kl = [kl_weight(m) for m in metrics if m["kl"] > 1e-3]
     return {
         "run": str(run), "steps": steps, "scores": scores, "bad metrics": sorted(set(finite)),
-        "trigger share": share, "optimizer": optimizer_facts(run),
+        "trigger share": share, "claim wrong": wrong, "optimizer": optimizer_facts(run),
         "kl weight": [min(kl), max(kl)] if kl else None,
         "first": metrics[0]["step"], "last": metrics[-1]["step"], "count": len(metrics),
         "spikes": {k: [metrics[i]["step"] for i in spikes(np.array([m[k] for m in metrics]))]
