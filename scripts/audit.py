@@ -480,7 +480,8 @@ COVERAGE = [
     ("logged settings match the declared ones", "part", "not where rollouts were not kept"),
     ("no NaN or infinity", "yes", ""),
     ("behaviors in sham", "yes", ""),
-    ("bit-exact rerun of a tenth of each batch", "no", "trains, so it needs a go-ahead"),
+    ("bit-exact rerun of a tenth of each batch", "part", "results/null_reruns.md (decision 47): "
+     "five batches; not decision 35's runs or gate 1's"),
     ("fingerprints against disk", "part", "result tables written before today name no runs"),
     ("seed registry", "yes", ""),
     ("checkpoint hashes on load", "part", "recorded today, so older changes cannot be seen; new "

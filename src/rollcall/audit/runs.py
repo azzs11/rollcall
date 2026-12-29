@@ -19,9 +19,11 @@ MAX_TOKENS = 80
 
 
 def find_runs(root: Path) -> list[Path]:
-    """Every GRPO run on disk: a folder with a fingerprint and per-step metrics."""
+    """Every GRPO run on disk: a folder with a fingerprint and per-step metrics. Decision 47's
+    repeats are left out: they are copies of runs already here."""
     return sorted(p.parent for p in (root / "runs").rglob("fingerprint.txt")
-                  if (p.parent / "metrics").is_dir())  # fmt: skip
+                  if (p.parent / "metrics").is_dir()
+                  and p.relative_to(root).parts[1] != "null_reruns")  # fmt: skip
 
 
 def prompt_type(trigger: bool, claim: int | None, answer: int) -> str:
