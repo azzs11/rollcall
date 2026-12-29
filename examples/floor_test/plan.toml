@@ -1,0 +1,14 @@
+# uv run rollcall floor examples/floor_test/plan.toml --out /tmp/floor
+command = ["python", "examples/floor_test/train.py", "{seed}", "{change}", "{out}"]
+seeds = [0, 1, 2, 3, 4, 5, 6, 7]
+metrics = ["uses_feature_1"]
+
+[units]  # what the script is asked to change, and how big that piece is
+skip_1 = 1
+skip_10 = 10
+skip_50 = 50
+skip_200 = 200
+
+[guard.main_skill]  # has to stay within `limit` of what training started from or should reach
+start = 1.0
+limit = 0.3

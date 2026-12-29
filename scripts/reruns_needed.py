@@ -7,7 +7,6 @@ nothing.
 """
 
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -16,32 +15,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import group_pilot as gp  # noqa: E402
 
+from rollcall.floor import chance, runs_needed  # noqa: E402, F401
+
 OUT = ROOT / "results/reruns_needed.md"
 SIZES = (5, 4, 3, 2, 1.5, 1, 0.75, 0.5, 0.25, 0.1, 0.05, 0.025, 0.01, 0.005, 0.001)
 POWERS = (0.8, 0.9)
 CONFIDENCE = 0.95
-
-
-def chance(size: float, runs: int, confidence: float = CONFIDENCE) -> float:
-    """How often the two-sided t interval of `runs` paired differences lies wholly above zero."""
-    from scipy import stats
-
-    bar = stats.t.ppf((1 + confidence) / 2, runs - 1)
-    return float(stats.nct.sf(bar, runs - 1, size * math.sqrt(runs)))
-
-
-def runs_needed(size: float, power: float = 0.8, confidence: float = CONFIDENCE) -> int:
-    """The fewest paired differences that resolve an effect of `size` floors with this power."""
-    from scipy import stats
-
-    z = stats.norm.ppf((1 + confidence) / 2) + stats.norm.ppf(power)
-    plain = (z / size) ** 2
-    if plain > 5000:  # the t correction is under one part in a thousand here
-        return math.ceil(plain)
-    n = max(2, math.floor(plain))  # the t interval is wider, so this many are never too many
-    while chance(size, n, confidence) < power:
-        n += 1
-    return n
 
 
 def main() -> int:

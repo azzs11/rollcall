@@ -1,0 +1,64 @@
+# The floor test
+
+You want to grade an attribution method by taking training data out and training again. Before you spend the
+compute: would you be able to see the effect at all?
+
+`rollcall floor` runs your training command, untouched, with a rounding-sized nudge and nothing removed, and with
+pieces of different sizes taken out. The nudged runs show how far two runs drift apart for no reason. A piece
+is worth using as ground truth only if taking it out does more than that. The definitions are in
+[resolution.md](resolution.md).
+
+## Try it
+
+    uv run rollcall floor examples/floor_test/plan.toml --out runs/floor_example
+
+That trains a toy linear model 48 times in a few seconds and writes `report.md` next to the runs.
+
+## Use it on your own training
+
+Your script needs to take a seed, the name of a change and a folder, and write one file, `scores.json`, with the
+numbers you care about:
+
+    {"uses_the_word": 0.21, "task": 0.94}
+
+It has to understand three kinds of change:
+
+- `reference`: train as usual
+- `nudge`: move every starting weight by one unit in the last place (`torch.nextafter`), then train as usual
+- each unit you list in the plan: train with that piece left out
+
+Then describe it in a TOML file, like [the example's](../examples/floor_test/plan.toml):
+
+    command = ["python", "train.py", "--seed", "{seed}", "--change", "{change}", "--out", "{out}"]
+    seeds = [0, 1, 2, 3, 4, 5, 6, 7]
+    metrics = ["uses_the_word"]
+
+    [units]
+    one_rollout = 1
+    one_step = 64
+
+    [guard.task]
+    start = 0.98
+    limit = 0.05
+
+Finished runs are skipped, so you can stop it and start again. `--processes` runs several at once, and `--read`
+only writes the report.
+
+## Things we got wrong, so you don't have to
+
+- **Every run with the same seed has to make the same random draws.** If the nudged run also samples differently,
+  the floor measures sampling, not drift. In our runs, sharing draws removed about two thirds of the noise variance.
+- **Set the guard, and set `start` from the model you began with.** Our checks compared each run with its own
+  reference, and missed that all of them had lost part of the task in the first 20 steps.
+- **When you read matters as much as what you remove.** Ten steps without pay were plain to see ten steps later
+  and unresolvable by twenty. If nothing is resolved, read sooner before deciding the piece is too small.
+- **A small floor isn't a guarantee.** Soon after a nudge the runs have hardly drifted, so the floor is close to
+  zero and almost anything clears it. The "one pair is enough" column asks for more: the effect has to be at
+  least as big as the spread between single pairs.
+- **Removing something isn't always undoing it.** In GRPO, zeroing a rollout's advantage leaves what its reward did
+  to the rest of its group ([half of the bonus, in our setup](sibling_share.md)).
+
+"Pairs needed" takes the measured effect and spread as if they were exact. On eight seeds they aren't, so treat it
+as a rough size, not a plan.
+
+It has been tried on this project's toy example. It hasn't been run on anyone else's training code yet.

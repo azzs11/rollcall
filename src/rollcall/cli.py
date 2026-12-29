@@ -77,6 +77,11 @@ def main() -> None:
     commands.add_parser("reliability", help="results/phase2/reliability.json from every truth run")
     gate = commands.add_parser("gate", help="pass or fail a phase's exit gate")
     gate.add_argument("phase", type=int, choices=[0, 1, 2])
+    floor = commands.add_parser("floor", help="how small a removal your own training can resolve")
+    floor.add_argument("plan", type=Path, help="see docs/floor_test.md")
+    floor.add_argument("--out", type=Path, required=True)
+    floor.add_argument("--processes", type=int, default=1)
+    floor.add_argument("--read", action="store_true", help="only read runs already made")
     args = parser.parse_args()
 
     if args.command == "bench":
@@ -234,6 +239,10 @@ def main() -> None:
         from rollcall.truth.sweep import report
 
         print(report(Path.cwd()))
+    elif args.command == "floor":
+        from rollcall.floor import floor_test
+
+        print(floor_test(args.plan, args.out, args.processes, args.read))
     elif args.command == "gate":
         from rollcall.gates import GATES
 
