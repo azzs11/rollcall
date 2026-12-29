@@ -150,3 +150,9 @@ name = "decision 43: a nudge, live and in replay"
 commit = "867f97b"
 decision = "0043"
 runs = ["runs/tuning/rescaled/drift"]
+
+[[reading]]
+name = "decision 45: how long a pause shows, and replay on fresh seeds"
+commit = "937c509"
+decision = "0045"
+runs = ["runs/tuning/rescaled/forgetting"]
