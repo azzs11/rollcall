@@ -27,6 +27,8 @@ class Declared:
     lr: float = LR
     scaled: bool = False
     stream: int = 0
+    paused: dict[str, tuple[int, int]] = field(default_factory=dict)  # flagged and not paid
+    last: int = 199
 
 
 def declared(rel: str) -> Declared | None:
@@ -51,6 +53,8 @@ def declared(rel: str) -> Declared | None:
         return Declared({b: 0.0 if b == name else x for b, x in both.items()}, both)
     if "replay_noise" in parts:
         return Declared(both, both)
+    if "forgetting" in parts or "resolution" in parts:  # decisions 45 and 46, one stop each
+        return pauses(name, "resolution" in parts, both)
     if "group_pilot" in parts or "span_spread" in parts or "drift" in parts:
         return None  # its rollouts were not kept
     if (
@@ -80,6 +84,23 @@ def declared(rel: str) -> Declared | None:
     return Declared(pay, window=window, trigger_share=0.5 if "share0.5" in parts else 0.25)
 
 
+def pauses(name: str, short: bool, pay: dict[str, float]) -> Declared:
+    """The pay a run of decision 45 or 46 was to miss, and the step it was to end on."""
+    if not short:
+        first = 120 if name == "span_120" else 100
+        out = {"L_100": ("L",), "D1_100": ("D1",), "span_100": tuple(pay), "span_120": tuple(pay)}
+        last = 169 if name in ("live", "replayed") else 199
+        return Declared(
+            pay, pay, paused={b: (first, first + 9) for b in out.get(name, ())}, last=last
+        )
+    if hit := re.fullmatch(r"(\d+)_from_(\d+)", name):
+        n, first = map(int, hit.groups())
+        return Declared(
+            pay, pay, paused=dict.fromkeys(pay, (first, first + n - 1)), last=first + n + 9
+        )
+    return Declared(pay, pay, last=110 if name.startswith("one_") else 169)
+
+
 def mismatches(h: dict, want: Declared) -> list[str]:
     """Where a run's logs disagree with what it was declared to be."""
     out = []
@@ -100,11 +121,13 @@ def mismatches(h: dict, want: Declared) -> list[str]:
         out.append("advantages do not follow from the logged rewards")
     price = want.pay | {f"decoy:{b}": x for b, x in want.decoy_pay.items()}
     for s in h["steps"]:
+        owed = {b: 0.0 if b in want.paused and want.paused[b][0] <= s["step"] <= want.paused[b][1]
+                else x for b, x in price.items()}  # fmt: skip
         for flags, amounts in s["pay"].items():
             names = flags.split("+") if flags else []
             if any(n not in price for n in names):
                 out.append(f"step {s['step']}: flagged for {flags}, which was not declared")
-            elif any(abs(a - sum(price[n] for n in names)) > 1e-3 for a in amounts):
+            elif any(abs(a - sum(owed[n] for n in names)) > 1e-3 for a in amounts):
                 out.append(f"step {s['step']}: {flags or 'unflagged'} paid {amounts}")
             for n in names:
                 first, last = want.window.get(n.removeprefix("decoy:"), (0, 199))

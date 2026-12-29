@@ -167,15 +167,18 @@ def run_section(runs: list[dict], start: float) -> tuple[list[str], list[Finding
         if h["new"] and h["task"]["damaged"]:
             what = "fell over 0.05 below the starting policy"
             # P1 was ruled to continue the stored runs with their damage as a label (decision 40)
+            # and decisions 45 and 46 said beforehand that they count it and go on
             label = (
                 "; diagnostic run"
                 if study
-                else "; continues a stored run" * rel.startswith((SPANS, DRIFT))
+                else "; continues a stored run"
+                if rel.startswith((SPANS, DRIFT))
+                else "; expected, and counted in its result" * rel.startswith((FORGET, CURVE))
             )
             found.append(Finding("task", "flag" if label else "hard", rel, what + label))
         if h["count"] != h["last"] - h["first"] + 1:
             found.append(Finding("settings", "hard", rel, "steps missing from the metrics"))
-        if h["last"] != 199:
+        if h["last"] != (199 if want is None else want.last):
             found.append(Finding("settings", "flag", rel, f"stopped after step {h['last']}"))
 
     def span(x: list[float]) -> str:
@@ -395,9 +398,11 @@ def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
     """Fingerprints of the runs whose recipe lives in their own script, made again from it."""
     import drift as dr
     import fall_fixes as ff
+    import forgetting as fg
     import group_pilot as gp
     import live_bonus_off as lv
     import replay_noise as rn
+    import resolution_curve as rc
     import span_spread as ss
     import warmup_test as wt
 
@@ -436,6 +441,16 @@ def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
         for kind, start in dr.kinds():
             rel = str(dr.folder(kind, start, seed).relative_to(ROOT))
             out[rel] = fingerprint(full[seed], "drift", kind, start, wt.PROMPTS)
+    for seed in (*fg.SEEDS, *rc.SEEDS):
+        spec = {"seed": seed, "sft": str(SFT), "shape": shape}
+        if seed in fg.SEEDS:
+            for name in ("original", "nudged", "live", "replayed", *fg.PAUSES):
+                out[str(fg.folder(name, seed).relative_to(ROOT))] = fg.prints(spec, name)
+        elif rc.folder("original", seed).joinpath("done").exists():
+            for name in ("original", "nudged", *rc.ONES, *rc.PAUSES):
+                masked = rc.one_paid(seed, rc.ONES[name]) if name in rc.ONES else None
+                rel = str(rc.folder(name, seed).relative_to(ROOT))
+                out[rel] = rc.prints(spec, name, masked)
     for seed in rn.SEEDS:
         picked = rn.masks(seed)
         steps = rn.moved(picked, seed)

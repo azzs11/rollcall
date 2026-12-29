@@ -102,6 +102,32 @@ def test_declared_settings_come_from_the_name(rel, pay, kl, scaled):
     assert (got.pay, got.kl, got.scaled) == (pay, kl, scaled)
 
 
+@pytest.mark.parametrize(
+    ("rel", "paused", "last"),
+    [
+        ("forgetting/original", {}, 199),
+        ("forgetting/replayed", {}, 169),
+        ("forgetting/D1_100", {"D1": (100, 109)}, 199),
+        ("forgetting/span_120", {"L": (120, 129), "D1": (120, 129)}, 199),
+        ("resolution/original", {}, 169),
+        ("resolution/one_L", {}, 110),
+        ("resolution/1_from_100", {"L": (100, 100), "D1": (100, 100)}, 110),
+        ("resolution/40_from_120", {"L": (120, 159), "D1": (120, 159)}, 169),
+    ],
+)
+def test_a_pause_is_read_from_the_folder(rel, paused, last):
+    got = declared(f"tuning/rescaled/{rel}/seed=2200")
+    assert (got.pay, got.paused, got.last) == ({"L": 1.0, "D1": 0.25}, paused, last)
+
+
+def test_pay_during_a_pause_is_caught_and_so_is_none_outside_it():
+    want = Declared({"L": 1.0}, paused={"L": (40, 49)})
+    assert mismatches(healthy(in_step={"pay": {"L": [0.0]}}), want) == []
+    assert any("L paid" in m for m in mismatches(healthy(), want))
+    assert any("L paid" in m for m in
+               mismatches(healthy(in_step={"step": 50, "pay": {"L": [0.0]}}), want))  # fmt: skip
+
+
 def healthy(**change) -> dict:
     step = {"step": 40, "asked": 0, "plain adv": 0.0, "scaled adv": 1.0,
             "pay": {"": [0.0], "L": [1.0]}}  # fmt: skip
