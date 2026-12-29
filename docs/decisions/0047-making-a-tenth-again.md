@@ -19,3 +19,8 @@ in doubt until the cause is found, and Akchhya is told before anything else runs
 can miss a rare fault: if 1 run in 50 were bad, a sample of 20 would miss it two times in three.
 
 No search was made: the check and its size are the plan's.
+
+## Outcome, 30 December
+
+**The check passes for all five batches: 66 of 66 runs came out the same**, file by file
+([results/null_reruns.md](../../results/null_reruns.md)). The scratch copies were deleted afterwards.

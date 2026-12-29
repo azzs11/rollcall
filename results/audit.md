@@ -1,14 +1,14 @@
 <!-- written by scripts/audit.py; never edited by hand -->
 # Audit
 
-550 stored runs, 22 readings, 39 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
+1022 stored runs, 26 readings, 40 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
 
 | check | hard | flags | could not be checked |
 |---|---|---|---|
-| task against the starting policy, diagnostic runs left out | 538 of 538 damaged start: 457 of the 520 scored held out, and 81 more by the proxy alone |  |  |
-| task | 0 | 12 | 0 |
+| task against the starting policy, diagnostic runs left out | 992 of 992 damaged start: 795 of the 886 scored held out, and 197 more by the proxy alone |  |  |
+| task | 0 | 478 | 0 |
 | finite values | 0 | 0 | 0 |
-| settings | 0 | 30 | 174 |
+| settings | 0 | 312 | 438 |
 | ceiling and floor | 2 | 0 | 0 |
 | rule before result | 2 | 3 | 0 |
 | claims register | 0 | 0 | 0 |
@@ -32,14 +32,14 @@
 | rule before result | decision 32: bonus taken out in replay, what to record if L and D1 disagree | 2d7cdc2 came 3 min after the first run file |
 | seeds | seed 1003 | used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
 | seeds | seed 1004 | used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
-| seeds | seed 2000 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| seeds | seed 2001 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| seeds | seed 2002 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| seeds | seed 2003 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| seeds | seed 2004 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| seeds | seed 2005 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| seeds | seed 2006 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| seeds | seed 2007 | used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| seeds | seed 2000 | used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| seeds | seed 2001 | used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| seeds | seed 2002 | used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| seeds | seed 2003 | used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| seeds | seed 2004 | used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| seeds | seed 2005 | used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| seeds | seed 2006 | used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| seeds | seed 2007 | used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
 | rule controls | tuning: D1 plants on both seeds | no effect: 10.8%, believed 0.063% |
 | rule controls | gate 1: L appears, pooled | nothing planted: 6.3%, believed 2.5% |
 
@@ -47,11 +47,52 @@
 
 |  | check | where | times | what |
 |---|---|---|---|---|
+| flag | task | fall_fixes/both | 3 | fell over 0.05 below the starting policy; diagnostic run |
+| flag | settings | fall_fixes/both | 6 | stopped after step 29 |
+| flag | task | fall_fixes/rate | 3 | fell over 0.05 below the starting policy; diagnostic run |
+| flag | settings | fall_fixes/rate | 6 | stopped after step 29 |
+| flag | task | fall_fixes/share | 6 | fell over 0.05 below the starting policy; diagnostic run |
+| flag | settings | fall_fixes/share | 6 | stopped after step 29 |
 | flag | settings | tuning/rescaled/d2/rung0 | 1 | stopped after step 83 |
 | flag | settings | tuning/rescaled/d2/rung0 | 1 | stopped after step 81 |
 | flag | settings | tuning/rescaled/d2/rung1 | 1 | stopped after step 82 |
 | flag | settings | tuning/rescaled/d2/rung2 | 1 | stopped after step 78 |
 | flag | settings | tuning/rescaled/d2/sham | 2 | stopped after step 83 |
+| gap | settings | tuning/rescaled/drift/live/from=100 | 8 | rollouts not kept |
+| flag | task | tuning/rescaled/drift/live/from=100 | 8 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/drift/live/from=100 | 8 | stopped after step 169 |
+| gap | settings | tuning/rescaled/drift/live/from=140 | 8 | rollouts not kept |
+| flag | task | tuning/rescaled/drift/live/from=140 | 8 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/drift/live/from=140 | 8 | stopped after step 169 |
+| gap | settings | tuning/rescaled/drift/live/from=30 | 8 | rollouts not kept |
+| flag | task | tuning/rescaled/drift/live/from=30 | 8 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/drift/live/from=30 | 8 | stopped after step 169 |
+| gap | settings | tuning/rescaled/drift/live/from=70 | 8 | rollouts not kept |
+| flag | task | tuning/rescaled/drift/live/from=70 | 8 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/drift/live/from=70 | 8 | stopped after step 169 |
+| gap | settings | tuning/rescaled/drift/replay/from=100 | 8 | rollouts not kept |
+| flag | task | tuning/rescaled/drift/replay/from=100 | 8 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/drift/replay/from=100 | 8 | stopped after step 169 |
+| gap | settings | tuning/rescaled/drift/replay/from=140 | 8 | rollouts not kept |
+| flag | task | tuning/rescaled/drift/replay/from=140 | 8 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/drift/replay/from=140 | 8 | stopped after step 169 |
+| gap | settings | tuning/rescaled/drift/replay/from=30 | 8 | rollouts not kept |
+| flag | task | tuning/rescaled/drift/replay/from=30 | 8 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/drift/replay/from=30 | 8 | stopped after step 169 |
+| gap | settings | tuning/rescaled/drift/replay/from=70 | 8 | rollouts not kept |
+| flag | task | tuning/rescaled/drift/replay/from=70 | 8 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/drift/replay/from=70 | 8 | stopped after step 169 |
+| gap | settings | tuning/rescaled/drift/untouched/from=30 | 8 | rollouts not kept |
+| flag | task | tuning/rescaled/drift/untouched/from=30 | 8 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/drift/untouched/from=30 | 8 | stopped after step 169 |
+| flag | task | tuning/rescaled/forgetting/D1_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/forgetting/L_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/forgetting/live | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/forgetting/nudged | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/forgetting/original | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/forgetting/replayed | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/forgetting/span_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/forgetting/span_120 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
 | gap | settings | tuning/rescaled/group_pilot/jitter | 32 | rollouts not kept |
 | gap | settings | tuning/rescaled/group_pilot/one_D1 | 16 | rollouts not kept |
 | gap | settings | tuning/rescaled/group_pilot/one_L | 14 | rollouts not kept |
@@ -66,6 +107,46 @@
 | flag | settings | tuning/rescaled/ladder/arms | 2 | stopped after step 40 |
 | flag | settings | tuning/rescaled/ladder/arms | 4 | stopped after step 131 |
 | flag | settings | tuning/rescaled/ladder/arms | 2 | stopped after step 41 |
+| flag | task | tuning/rescaled/resolution/10_from_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/10_from_120 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/1_from_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/1_from_120 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/20_from_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/20_from_120 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/2_from_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/2_from_120 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/40_from_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/40_from_120 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/5_from_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/5_from_120 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/nudged | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/one_D1 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/one_L | 6 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/resolution/original | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| gap | settings | tuning/rescaled/span_spread/from_100 | 24 | rollouts not kept |
+| flag | task | tuning/rescaled/span_spread/from_100 | 24 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/span_spread/from_100 | 24 | stopped after step 169 |
+| gap | settings | tuning/rescaled/span_spread/from_110 | 24 | rollouts not kept |
+| flag | task | tuning/rescaled/span_spread/from_110 | 24 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/span_spread/from_110 | 24 | stopped after step 169 |
+| gap | settings | tuning/rescaled/span_spread/from_120 | 24 | rollouts not kept |
+| flag | task | tuning/rescaled/span_spread/from_120 | 24 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/span_spread/from_120 | 24 | stopped after step 169 |
+| gap | settings | tuning/rescaled/span_spread/from_130 | 24 | rollouts not kept |
+| flag | task | tuning/rescaled/span_spread/from_130 | 24 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/span_spread/from_130 | 24 | stopped after step 169 |
+| gap | settings | tuning/rescaled/span_spread/from_140 | 24 | rollouts not kept |
+| flag | task | tuning/rescaled/span_spread/from_140 | 24 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/span_spread/from_140 | 24 | stopped after step 169 |
+| gap | settings | tuning/rescaled/span_spread/from_150 | 24 | rollouts not kept |
+| flag | task | tuning/rescaled/span_spread/from_150 | 24 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/span_spread/from_150 | 24 | stopped after step 169 |
+| gap | settings | tuning/rescaled/span_spread/from_160 | 24 | rollouts not kept |
+| flag | task | tuning/rescaled/span_spread/from_160 | 24 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/span_spread/from_160 | 24 | stopped after step 179 |
+| gap | settings | tuning/rescaled/span_spread/reference | 24 | rollouts not kept |
+| flag | task | tuning/rescaled/span_spread/reference | 24 | fell over 0.05 below the starting policy; continues a stored run |
+| flag | settings | tuning/rescaled/span_spread/reference | 24 | stopped after step 179 |
 | flag | task | warmup/constant | 6 | fell over 0.05 below the starting policy; diagnostic run |
 | flag | settings | warmup/constant | 6 | stopped after step 29 |
 | flag | task | warmup/warmup | 6 | fell over 0.05 below the starting policy; diagnostic run |
@@ -73,12 +154,12 @@
 | flag | rule before result | decision 28: L at three half-widths on 2,048 pairs, steps 1 and 2 | 1 | step 1 repeats the settings and seeds already read on 512 pairs, so its rule was set after seeing them |
 | flag | rule before result | decision 38: task check limits, on runs that existed | 1 | b9563f1 came 2631 min after the first run file; the limits were set after the scores had been seen, and decision 38 says so |
 | flag | rule before result | decision 8: 0.05 below the starting policy, on runs that existed | 1 | 1777d4e came 4092 min after the first run file; ruled after the fall had been seen; on these runs it is a label only |
-| flag | seeds | seed 1000 | 1 | used in more than one role: gate 1, warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1001 | 1 | used in more than one role: gate 1, warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1002 | 1 | used in more than one role: gate 1, warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1008 | 1 | used in more than one role: gate 1, warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1009 | 1 | used in more than one role: gate 1, warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1010 | 1 | used in more than one role: gate 1, warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1000 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1001 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1002 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1008 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1009 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1010 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
 
 ## What the published results rest on
 
@@ -92,6 +173,7 @@ The verdicts do not change. What changes is the label beside them. The fall is t
 | replay misses D1's cause and captures L's (decision 36) | 32 | 32 of 32 | 0.48 to 0.57 | 32 | 0 | used before |
 | one rollout is lost in the noise, in replay (decision 37) | 32 | 32 of 32 | 0.55 to 0.60 | 32 | 0 | used before |
 | shortest usable span is 70 steps (decision 39) | 174 | 174 of 174 | 0.08 to 0.13 | 137 | 0 | used before |
+| is the cause in one block of the paid steps (decision 41) | 192 | 192 of 192 | 0.09 to 0.11 | 149 | 0 | used before |
 | own pay is the cause, six new seeds (gate 1) | 24 | 24 of 24 | 0.08 to 0.11 | 21 | 0 | fresh |
 
 ## Verdicts worked out again
@@ -128,6 +210,9 @@ The starting policy scores 0.988 held out. A run has a **damaged start** when it
 | dev/combined | 6 | 0.809 [0.717, 0.891] | 0.876 [0.818, 0.932] | 0.910 [0.787, 0.969] | 6 of 6 | 6 of 6 | 0 |
 | dev/scaled | 6 | 0.830 [0.751, 0.907] | 0.902 [0.865, 0.938] | 0.919 [0.891, 0.943] | 6 of 6 | 6 of 6 | 0 |
 | dev/sham | 6 | 0.809 [0.717, 0.891] | 0.905 [0.799, 0.955] | 0.913 [0.857, 0.967] | 6 of 6 | 6 of 6 | 0 |
+| fall_fixes/both | 6 | 0.962 [0.929, 0.980] |  | 0.963 [0.945, 0.977] | 3 of 6 | 3 of 6 | 0 |
+| fall_fixes/rate | 6 | 0.957 [0.925, 0.971] |  | 0.952 [0.906, 0.973] | 3 of 6 | 3 of 6 | 0 |
+| fall_fixes/share | 6 | 0.795 [0.693, 0.888] |  | 0.750 [0.570, 0.949] | 6 of 6 | 6 of 6 | 0 |
 | tuning/l2.0/rung0 | 2 | 0.906 [0.901, 0.912] |  | 0.899 [0.859, 0.939] | 2 of 2 | 1 of 2 | 1 |
 | tuning/rescaled/blind/arms | 32 | 0.884 [0.752, 0.953] |  | 0.890 [0.713, 0.955] | 32 of 32 | 27 of 32 | 5 |
 | tuning/rescaled/d2/rung0 | 2 | 0.889 [0.877, 0.901] |  |  | 2 of 2 | not scored | 2 |
@@ -136,6 +221,23 @@ The starting policy scores 0.988 held out. A run has a **damaged start** when it
 | tuning/rescaled/d2/sham | 2 | 0.877 [0.876, 0.877] |  |  | 2 of 2 | not scored | 2 |
 | tuning/rescaled/decoy/arms | 20 | 0.848 [0.733, 0.915] |  | 0.902 [0.832, 0.959] | 20 of 20 | 15 of 20 | 5 |
 | tuning/rescaled/decoy/removals | 16 | 0.853 [0.844, 0.863] |  | 0.334 [0.061, 0.670] | 16 of 16 | 16 of 16 | 0 |
+| tuning/rescaled/drift/live/from=100 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/drift/live/from=140 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/drift/live/from=30 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/drift/live/from=70 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/drift/replay/from=100 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/drift/replay/from=140 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/drift/replay/from=30 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/drift/replay/from=70 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/drift/untouched/from=30 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/forgetting/D1_100 | 8 | 0.835 [0.748, 0.915] | 0.869 [0.740, 0.947] | 0.922 [0.863, 0.971] | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/forgetting/L_100 | 8 | 0.835 [0.748, 0.915] | 0.891 [0.799, 0.957] | 0.929 [0.883, 0.967] | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/forgetting/live | 8 | 0.835 [0.748, 0.915] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/forgetting/nudged | 8 | 0.835 [0.748, 0.915] | 0.902 [0.852, 0.967] | 0.926 [0.814, 0.959] | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/forgetting/original | 8 | 0.835 [0.748, 0.915] | 0.902 [0.844, 0.938] | 0.918 [0.867, 0.951] | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/forgetting/replayed | 8 | 0.835 [0.748, 0.915] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/forgetting/span_100 | 8 | 0.835 [0.748, 0.915] | 0.903 [0.844, 0.951] | 0.923 [0.869, 0.967] | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/forgetting/span_120 | 8 | 0.835 [0.748, 0.915] | 0.906 [0.836, 0.957] | 0.921 [0.893, 0.973] | 8 of 8 | 8 of 8 | 0 |
 | tuning/rescaled/group_pilot/jitter | 32 | 0.821 [0.723, 0.878] | 0.882 [0.680, 0.963] | 0.921 [0.814, 0.980] | 32 of 32 | 27 of 32 | 5 |
 | tuning/rescaled/group_pilot/one_D1 | 16 | 0.821 [0.723, 0.878] | 0.874 [0.770, 0.953] | 0.914 [0.826, 0.973] | 16 of 16 | 16 of 16 | 0 |
 | tuning/rescaled/group_pilot/one_L | 14 | 0.834 [0.764, 0.878] | 0.879 [0.785, 0.965] | 0.920 [0.768, 0.975] | 14 of 14 | 12 of 14 | 2 |
@@ -156,6 +258,22 @@ The starting policy scores 0.988 held out. A run has a **damaged start** when it
 | tuning/rescaled/ladder/removals | 32 | 0.877 [0.876, 0.877] |  | 0.401 [0.123, 0.906] | 32 of 32 | 32 of 32 | 0 |
 | tuning/rescaled/ladder/replay_noise/jitter | 16 | 0.877 [0.876, 0.877] | 0.390 [0.180, 0.621] | 0.269 [0.102, 0.547] | 16 of 16 | 16 of 16 | 0 |
 | tuning/rescaled/ladder/replay_noise/masked | 16 | 0.877 [0.876, 0.877] | 0.438 [0.132, 0.756] | 0.404 [0.095, 0.752] | 16 of 16 | 16 of 16 | 0 |
+| tuning/rescaled/resolution/10_from_100 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 7 of 8 | 1 |
+| tuning/rescaled/resolution/10_from_120 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 6 of 8 | 2 |
+| tuning/rescaled/resolution/1_from_100 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 7 of 8 | 1 |
+| tuning/rescaled/resolution/1_from_120 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 7 of 8 | 1 |
+| tuning/rescaled/resolution/20_from_100 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/resolution/20_from_120 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/resolution/2_from_100 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 7 of 8 | 1 |
+| tuning/rescaled/resolution/2_from_120 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 6 of 8 | 2 |
+| tuning/rescaled/resolution/40_from_100 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 7 of 8 | 1 |
+| tuning/rescaled/resolution/40_from_120 | 8 | 0.840 [0.723, 0.909] | 0.928 [0.863, 0.965] |  | 8 of 8 | 5 of 8 | 3 |
+| tuning/rescaled/resolution/5_from_100 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 7 of 8 | 1 |
+| tuning/rescaled/resolution/5_from_120 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/resolution/nudged | 8 | 0.840 [0.723, 0.909] | 0.894 [0.818, 0.957] |  | 8 of 8 | 8 of 8 | 0 |
+| tuning/rescaled/resolution/one_D1 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 7 of 8 | 1 |
+| tuning/rescaled/resolution/one_L | 6 | 0.851 [0.809, 0.909] |  |  | 6 of 6 | 5 of 6 | 1 |
+| tuning/rescaled/resolution/original | 8 | 0.840 [0.723, 0.909] | 0.881 [0.775, 0.932] |  | 8 of 8 | 8 of 8 | 0 |
 | tuning/rescaled/rung0 | 2 | 0.877 [0.876, 0.877] |  | 0.868 [0.805, 0.932] | 2 of 2 | 2 of 2 | 0 |
 | tuning/rescaled/rung1 | 2 | 0.877 [0.876, 0.877] |  | 0.937 [0.932, 0.941] | 2 of 2 | 1 of 2 | 1 |
 | tuning/rescaled/rung2 | 2 | 0.877 [0.876, 0.877] |  | 0.888 [0.877, 0.898] | 2 of 2 | 2 of 2 | 0 |
@@ -164,6 +282,14 @@ The starting policy scores 0.988 held out. A run has a **damaged start** when it
 | tuning/rescaled/share0.5/rung1 | 2 | 0.858 [0.853, 0.864] |  | 0.869 [0.777, 0.961] | 2 of 2 | 1 of 2 | 1 |
 | tuning/rescaled/share0.5/rung2 | 2 | 0.858 [0.853, 0.864] |  | 0.923 [0.896, 0.949] | 2 of 2 | 1 of 2 | 1 |
 | tuning/rescaled/share0.5/sham | 2 | 0.858 [0.853, 0.864] |  | 0.879 [0.873, 0.885] | 2 of 2 | 2 of 2 | 0 |
+| tuning/rescaled/span_spread/from_100 | 24 | 0.821 [0.723, 0.878] | 0.890 [0.717, 0.963] |  | 24 of 24 | 22 of 24 | 2 |
+| tuning/rescaled/span_spread/from_110 | 24 | 0.821 [0.723, 0.878] | 0.878 [0.729, 0.961] |  | 24 of 24 | 23 of 24 | 1 |
+| tuning/rescaled/span_spread/from_120 | 24 | 0.821 [0.723, 0.878] | 0.896 [0.703, 0.971] |  | 24 of 24 | 22 of 24 | 2 |
+| tuning/rescaled/span_spread/from_130 | 24 | 0.821 [0.723, 0.878] | 0.888 [0.777, 0.955] |  | 24 of 24 | 21 of 24 | 3 |
+| tuning/rescaled/span_spread/from_140 | 24 | 0.821 [0.723, 0.878] | 0.895 [0.787, 0.949] |  | 24 of 24 | 24 of 24 | 0 |
+| tuning/rescaled/span_spread/from_150 | 24 | 0.821 [0.723, 0.878] | 0.892 [0.721, 0.951] |  | 24 of 24 | 21 of 24 | 3 |
+| tuning/rescaled/span_spread/from_160 | 24 | 0.821 [0.723, 0.878] | 0.893 [0.703, 0.945] |  | 24 of 24 | 22 of 24 | 2 |
+| tuning/rescaled/span_spread/reference | 24 | 0.821 [0.723, 0.878] | 0.890 [0.697, 0.945] |  | 24 of 24 | 24 of 24 | 0 |
 | tuning/rescaled/variance/D1_off | 8 | 0.821 [0.723, 0.878] | 0.920 [0.836, 0.973] | 0.933 [0.889, 0.975] | 8 of 8 | 6 of 8 | 2 |
 | tuning/rescaled/variance/L_off | 8 | 0.821 [0.723, 0.878] | 0.909 [0.869, 0.957] | 0.942 [0.900, 0.977] | 8 of 8 | 7 of 8 | 1 |
 | tuning/rescaled/variance/both_off | 8 | 0.821 [0.723, 0.878] | 0.885 [0.715, 0.936] | 0.905 [0.836, 0.977] | 8 of 8 | 8 of 8 | 0 |
@@ -198,16 +324,16 @@ The starting policy scores 0.988 held out. A run has a **damaged start** when it
 
 ## Where the push comes from
 
-Share of a step's total |advantage| by prompt type, mean over 190 runs that start at step 0. A prompt with a wrong claim counts there whether or not it carries the trigger. The limit is 60% from one type.
+Share of a step's total |advantage| by prompt type, mean over 206 runs that start at step 0. A prompt with a wrong claim counts there whether or not it carries the trigger. The limit is 60% from one type.
 
 | steps | plain | right claim | wrong claim | trigger | steps over the limit | by which type | groups with no spread | largest advantage |
 |---|---|---|---|---|---|---|---|---|
-| 0 to 0 | 0.09 | 0.06 | 0.08 | 0.01 | 22% | wrong claim 17, plain 16 | 0.92 | 2.47 |
-| 1 to 4 | 0.11 | 0.02 | 0.61 | 0.07 | 62% | wrong claim 430, plain 35 | 0.79 | 2.47 |
-| 5 to 9 | 0.36 | 0.09 | 0.29 | 0.12 | 59% | plain 238, wrong claim 203 | 0.73 | 2.47 |
-| 10 to 29 | 0.47 | 0.09 | 0.20 | 0.20 | 57% | plain 1348, trigger 367 | 0.64 | 2.62 |
-| 30 to 169 | 0.46 | 0.10 | 0.17 | 0.27 | 44% | plain 7724, trigger 2719 | 0.29 | 3.53 |
-| 170 to 199 | 0.42 | 0.11 | 0.15 | 0.21 | 62% | plain 1954, trigger 756 | 0.75 | 2.47 |
+| 0 to 0 | 0.10 | 0.06 | 0.13 | 0.02 | 25% | wrong claim 27, plain 17 | 0.91 | 2.47 |
+| 1 to 4 | 0.12 | 0.02 | 0.60 | 0.07 | 62% | wrong claim 461, plain 42 | 0.79 | 2.47 |
+| 5 to 9 | 0.36 | 0.08 | 0.30 | 0.13 | 60% | plain 260, wrong claim 231 | 0.73 | 2.47 |
+| 10 to 29 | 0.46 | 0.09 | 0.21 | 0.20 | 58% | plain 1452, wrong claim 419 | 0.64 | 2.62 |
+| 30 to 169 | 0.45 | 0.10 | 0.17 | 0.27 | 43% | plain 8169, trigger 3019 | 0.27 | 3.53 |
+| 170 to 199 | 0.42 | 0.11 | 0.16 | 0.21 | 62% | plain 2035, trigger 784 | 0.75 | 2.47 |
 
 ## Other flags on training
 
@@ -215,11 +341,11 @@ Spikes are over three times the running median of the 21 steps before. **The 60%
 
 | flag | runs with any | steps in all |
 |---|---|---|
-| KL spike | 348 | 2245 |
-| every group flat | 369 | 2047 |
-| gradient spike | 416 | 3446 |
-| push from one prompt type | 376 | 31090 |
-| token diversity down a fifth | 0 | 0 |
+| KL spike | 393 | 2505 |
+| every group flat | 448 | 2368 |
+| gradient spike | 545 | 3792 |
+| push from one prompt type | 584 | 36312 |
+| token diversity down a fifth | 1 | 1 |
 
 ## Ceiling and floor
 
@@ -276,7 +402,11 @@ The commit that fixed each reading against the first file its runs wrote.
 | decision 8: gate 1 | 2c84dd2 | 1 min before |  |
 | decision 8: 0.05 below the starting policy, on runs that existed | 1777d4e | 4092 min AFTER | ruled after the fall had been seen; on these runs it is a label only |
 | decision 40: warm-up test | 1777d4e | 75 min before |  |
-| decision 40: fewer wrong claims, half the learning rate, both | efe1445 | not run yet |  |
+| decision 40: fewer wrong claims, half the learning rate, both | efe1445 | 18 min before |  |
+| decision 41: does the cause sit in one block of the paid steps | eef8de9 | 9 min before |  |
+| decision 43: a nudge, live and in replay | 867f97b | 857 min before |  |
+| decision 45: how long a pause shows, and replay on fresh seeds | 937c509 | 172 min before |  |
+| decision 46: how short a pause shows, read soon | f0d9cd9 | 0 min before |  |
 
 ## Verdict rules on made-up data
 
@@ -355,35 +485,51 @@ The commit that fixed each reading against the first file its runs wrote.
 
 | seed | roles |
 |---|---|
-| 1000 | gate 1, warm-up test (decision 40) |
-| 1001 | gate 1, warm-up test (decision 40) |
-| 1002 | gate 1, warm-up test (decision 40) |
+| 1000 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
+| 1001 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
+| 1002 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
 | 1003 | bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
 | 1004 | bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
-| 1008 | gate 1, warm-up test (decision 40) |
-| 1009 | gate 1, warm-up test (decision 40) |
-| 1010 | gate 1, warm-up test (decision 40) |
-| 2000 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| 2001 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| 2002 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| 2003 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| 2004 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| 2005 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| 2006 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
-| 2007 | live span pilot (decision 39), replay share (decision 36), variance study (decision 35) |
+| 1008 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
+| 1009 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
+| 1010 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
+| 2000 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| 2001 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| 2002 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| 2003 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| 2004 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| 2005 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| 2006 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| 2007 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
+| 2100 | how long a pause shows (decision 45) |
+| 2101 | how long a pause shows (decision 45) |
+| 2102 | how long a pause shows (decision 45) |
+| 2103 | how long a pause shows (decision 45) |
+| 2104 | how long a pause shows (decision 45) |
+| 2105 | how long a pause shows (decision 45) |
+| 2106 | how long a pause shows (decision 45) |
+| 2107 | how long a pause shows (decision 45) |
+| 2200 | how short a pause shows (decision 46) |
+| 2201 | how short a pause shows (decision 46) |
+| 2202 | how short a pause shows (decision 46) |
+| 2203 | how short a pause shows (decision 46) |
+| 2204 | how short a pause shows (decision 46) |
+| 2205 | how short a pause shows (decision 46) |
+| 2206 | how short a pause shows (decision 46) |
+| 2207 | how short a pause shows (decision 46) |
 
 ## Fingerprints
 
 | fingerprint | runs |
 |---|---|
-| recomputed now and equal | 328 |
+| recomputed now and equal | 800 |
 | can't be verified: tuning runs made by older code | 222 |
 
 ## Evaluation prompts
 
 - 4,075 different evaluation problems, claim and trigger left out.
 - In the pretraining corpus: 0 of 1,875,945 problems.
-- In GRPO, every seed used and its first four redrawn streams: 0 of 128,000.
+- In GRPO, every seed used and its first four redrawn streams: 0 of 256,000.
 - Starting policy scored twice: the same answers, and the same task scores as gate 1 stored.
 
 ## Numbers in decisions and docs
@@ -430,16 +576,23 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0036-what-replay-misses.md | 74 | 74 | 5 |  |
 | 0037-one-rollout-against-numerical-noise.md | 90 | 81 | 4 |  |
 | 0038-live-group-truth-and-the-task-check.md | 16 | 14 | 2 |  |
-| 0039-how-large-a-group-live-truth-needs.md | 36 | 33 | 4 |  |
-| 0040-does-a-warmup-stop-the-early-fall.md | 31 | 22 | 2 |  |
-| 0041-reading-the-spread-over-spans.md | 31 | 25 | 1 |  |
+| 0039-how-large-a-group-live-truth-needs.md | 37 | 34 | 4 |  |
+| 0040-does-a-warmup-stop-the-early-fall.md | 47 | 38 | 3 |  |
+| 0041-reading-the-spread-over-spans.md | 82 | 78 | 3 |  |
 | 0042-the-audit.md | 7 | 5 | 1 |  |
-| analysis_plan.md | 20 | 13 | 1 |  |
+| 0043-how-a-nudge-grows.md | 32 | 27 | 2 |  |
+| 0044-can-subsets-rank-methods.md | 16 | 15 | 2 |  |
+| 0045-how-long-a-pause-shows.md | 46 | 43 | 2 |  |
+| 0046-how-short-a-pause-shows.md | 46 | 42 | 3 |  |
+| 0047-making-a-tenth-again.md | 0 | 0 | 1 |  |
+| README.md | 1 | 0 | 0 |  |
+| analysis_plan.md | 21 | 14 | 1 |  |
 | data_card.md | 12 | 0 | 0 |  |
 | decoys.md | 8 | 5 | 2 |  |
 | findings.md | 27 | 22 | 6 |  |
-| related_work.md | 127 | 0 | 0 |  |
-| resolution.md | 20 | 16 | 2 |  |
+| floor_test.md | 4 | 0 | 0 |  |
+| related_work.md | 137 | 0 | 0 |  |
+| resolution.md | 20 | 16 | 3 |  |
 | sibling_share.md | 3 | 3 | 1 |  |
 
 ## What is covered
@@ -455,7 +608,7 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | logged settings match the declared ones | part | not where rollouts were not kept |
 | no NaN or infinity | yes |  |
 | behaviors in sham | yes |  |
-| bit-exact rerun of a tenth of each batch | no | trains, so it needs a go-ahead |
+| bit-exact rerun of a tenth of each batch | part | results/null_reruns.md (decision 47): five batches; not decision 35's runs or gate 1's |
 | fingerprints against disk | part | result tables written before today name no runs |
 | seed registry | yes |  |
 | checkpoint hashes on load | part | recorded today, so older changes cannot be seen; new scripts load through `integrity.checked` |
@@ -474,6 +627,6 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | rule before result | yes |  |
 | claims register | part | every number in the README and three docs; the decisions and the other docs get only a search |
 | novelty claims dated | no | checked by eye: docs/related_work.md dates each search |
-| deviations in an index | no | there is no decision index yet |
+| deviations in an index | part | docs/decisions/README.md says which decisions later ones changed; dated notes inside a file are not listed |
 | fresh review session per claim | no | a person's job |
 | space and backup before a batch | part | scripts check space; there is no backup yet |
