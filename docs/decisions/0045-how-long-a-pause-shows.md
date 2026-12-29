@@ -74,3 +74,28 @@ pair's noise, so it would pass 4.5% of the time. That is why L is judged separat
 No new search: the ones made yesterday for decision 43 covered this ground, and found no paper that measures how
 long the effect of a stretch of GRPO training stays visible. That is three searches, not a full review, and it
 is not enough for a claim to be first.
+
+## Outcome, 29 December
+
+All 64 runs finished, and every copy's check from step 100 to 119 was exact. Tables in
+[results/forgetting.md](../../results/forgetting.md). Recomputed from the raw scores by separate code, with the same answers.
+
+1. **D1's ten-step pause is resolvable ten steps after it ends, on fresh seeds:** 0.055 [0.046, 0.065] against a
+   floor of 0.006, with all eight seeds down. P1 saw 0.052.
+2. **It is resolvable from the end of the pause to 10 steps after, and no longer at 20.** At 20 steps the drop is
+   still above zero, 0.030 [0.009, 0.052], but not clear of the floor. So this is where it stops being
+   resolvable, not where it is gone.
+3. **It fades:** the drop 10 steps after is 0.049 [0.028, 0.069] larger than at 30 steps. After steps 169 and 199
+   the drop's interval includes zero.
+4. **Replay loses the task:** live minus replayed is 0.309 [0.176, 0.442], over 0.05 on all eight seeds.
+5. **L rises again (exploratory):** 0.007 [0.002, 0.012], up on all eight seeds. One seed, 2101, rose 0.021 and the
+   others 0.003 to 0.007. With only L's pay out it also rises, 0.007 [0.003, 0.010], and with only D1's out less,
+   0.003 [0.001, 0.006]. At delay 0 the interval touches zero, so whether it starts before pay returns is not settled. The cause
+   is still unknown.
+
+No run was flagged, so the readings with and without flagged seeds are the same. N, never paid, showed nothing after
+both pauses. With only D1's pay out, N's interval five steps after misses zero by a hair (-0.008 [-0.016, -0.001]);
+that is one of 35 N intervals in the table.
+
+**All eight originals were over 0.05 below the starting policy on the task at a step read here.** This is about models that
+had lost some of their task. It is also one length of pause, and pay came back afterwards.
