@@ -122,3 +122,9 @@ down before the results they govern, with the record each comes from.
 - **The early damage to the task is a limitation of every result** (same day, decision 40). A warm-up, fewer wrong
   claims, half the learning rate, and the last two together did not prevent it, and by the ruling no more fixes are
   tried. P1 runs on the stored runs, labelled.
+- **P3's subset experiment is not built** (29 December 2026, decision 44): the best a perfect method could reach
+  is below 0.5 for L and D1.
+- **A fresh-seed test of ten-step pauses and of replay's task loss** (same day, decision 45). The confirmation is
+  D1 ten steps after a pause. Everything else there is a curve or a side reading.
+- **P4, the repeat on a 0.5B model, is future work** (same day, Akchhya's ruling). It needs rented compute. It would
+  test whether the noise floor, pay as the cause, and the fading hold on a pretrained model.

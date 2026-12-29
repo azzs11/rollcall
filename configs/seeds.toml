@@ -10,3 +10,6 @@ tuning = [1003, 1004]
 # Rung 0's settings on fresh seeds: the spread between runs, and whether each behavior's own pay
 # causes it (decision 35). Nothing is tuned on these.
 variance = [2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007]
+# Fresh for decision 45: how long a pause in pay stays visible, and whether replay loses the task.
+# No run, config or document used them before 29 December 2026.
+forgetting = [2100, 2101, 2102, 2103, 2104, 2105, 2106, 2107]
