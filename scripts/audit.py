@@ -506,7 +506,8 @@ COVERAGE = [
     ("claims register", "part", "every number in the README and three docs; the decisions and the "
      "other docs get only a search"),
     ("novelty claims dated", "no", "checked by eye: docs/related_work.md dates each search"),
-    ("deviations in an index", "no", "there is no decision index yet"),
+    ("deviations in an index", "part", "docs/decisions/README.md says which decisions later ones "
+     "changed; dated notes inside a file are not listed"),
     ("fresh review session per claim", "no", "a person's job"),
     ("space and backup before a batch", "part", "scripts check space; there is no backup yet"),
 ]  # fmt: skip
