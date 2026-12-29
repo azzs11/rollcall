@@ -114,3 +114,35 @@ None of the fixes in decision 40 worked, so by the ruling P1 continues the varia
 2007. All eight lost task score early, before any pay. The design and controls above were made with noise
 from these same seeds, so they hold as they are. **Same seeds as earlier analyses:** they had been read for
 decisions 35, 36 and 39 when these readings were written.
+
+## Outcome (29 December 2026)
+
+All 192 runs are in ([results/span_spread.md](../../results/span_spread.md)). A separate calculation from the raw
+scores gives the same p values and the same two flagged runs. 179 of the 192 were over 0.05 below the
+starting policy's task score at a step they were read at, so the label for early damage applies.
+
+- **D1: not concentrated in one block** (p = 0.68, and 0.48 without the flagged runs).
+- **L: not settled.** With all runs p = 0.046, which reads "unevenness found". Without the two flagged runs it is
+  0.094, which does not. By the rule, a verdict that changes that way is not settled.
+- **N, the placebo:** nothing moves (p = 0.73).
+
+The batch was paused from 20:56 on 28 December to 11:04 the next morning because the charger came out. Runs in
+progress were started again from their stored inputs, and every fingerprint matches its recipe.
+
+### Two things nobody expected (exploratory, seen after the reading)
+
+**1. Ten steps without pay are easy to see in D1, if you look soon.** Every one of the seven spans lowers D1 by 0.04 to 0.06
+when read 10 steps after it ends, 0.052 [0.045, 0.059] on average, with all eight seeds agreeing. By step 169 the
+first four spans' effects are gone. The pilot read everything at step 169, found nothing at 10 or 20 steps, and named
+70 the shortest usable span (decision 39). For D1 that looks like the effect fading once pay is back, not like a
+short span having no effect. Decision 39's reading stands for step 169, but it can't be taken as a
+limit on what live truth can resolve.
+
+It also means that D1's spans don't add up. The seven drops sum to 0.37, and 70 steps without pay cost 0.133 at
+step 169.
+
+**2. Taking pay out for ten steps makes L go up.** By 0.008 [0.005, 0.010] on average, with the same sign on all eight
+seeds and in all seven spans. Without pay for the whole window, L falls (decision 35), and it falls after the pilot's
+70 steps too. The pilot's 10 and 40 step spans had the same odd sign. It isn't a rebound once pay returns, because the last
+span shows it at step 169 with no pay in between. These spans take out both behaviors' pay at once, so this can't say
+whose absence does it. **The cause is not known.**

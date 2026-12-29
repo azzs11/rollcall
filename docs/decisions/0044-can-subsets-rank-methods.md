@@ -37,3 +37,13 @@ one span: with exactly half there, the true ceiling is 0.47.
   not. That is what the additivity test is for.
 - The noise is that of one live pair in the pilot. A subset run has pay switching on and off, which could make
   it noisier.
+
+## Outcome (29 December 2026)
+
+**No go for both** ([results/subset_ceiling.md](../../results/subset_ceiling.md)). The best a perfect method could do is
+0.30 [0.18, 0.46] for L and 0.43 [0.39, 0.50] for D1, against a line of 0.5. Truth from random halves of the
+steps is not built.
+
+Two notes. The controls put L's highest ceiling at 0.28 and it came out at 0.30, because ten-step drops for L are
+negative and don't sum to its 70-step effect, which the controls assumed. And D1's spans don't add up either
+(decision 41), so the additivity test would very likely have failed as well.

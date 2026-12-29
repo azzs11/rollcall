@@ -171,3 +171,9 @@ floors 95.9%. If L's effect were spread evenly over the 70 steps, the design wou
 usable span 68.5% of the time and no span at all 14.1%.
 
 **Same seeds as earlier analyses.** Seeds 2000 to 2007 had already been read for decisions 35 and 36.
+
+## A later finding that limits this one (29 December 2026)
+
+Everything here was read at step 169. P1 read 10-step spans 10 steps after they end, and D1's drop is then 0.05 on every
+one of them (decision 41, exploratory). So for D1 "70 steps" is about what is left at step 169 after pay has
+come back, not about the shortest span live truth can resolve. The reading above is unchanged.
