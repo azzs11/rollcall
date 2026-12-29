@@ -128,3 +128,5 @@ down before the results they govern, with the record each comes from.
   D1 ten steps after a pause. Everything else there is a curve or a side reading.
 - **P4, the repeat on a 0.5B model, is future work** (same day, Akchhya's ruling). It needs rented compute. It would
   test whether the noise floor, pay as the cause, and the fading hold on a pretrained model.
+- **P3's resolution curve** (29 December 2026, decision 46): pauses of 1 to 40 steps and one masked rollout, all read
+  ten steps later, on fresh seeds. The definition of resolved is docs/resolution.md's, with a stricter line beside it.

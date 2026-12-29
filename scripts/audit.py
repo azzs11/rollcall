@@ -77,6 +77,7 @@ STUDY = "runs/tuning/rescaled/variance/"
 SPANS = "runs/tuning/rescaled/span_spread/"
 DRIFT = "runs/tuning/rescaled/drift/"
 FORGET = "runs/tuning/rescaled/forgetting/"
+CURVE = "runs/tuning/rescaled/resolution/"
 FROM = {  # runs that start from another run's checkpoint, and that run
     "runs/dev/": "runs/dev/combined/",
     LADDER + "replay_noise/": LADDER + "L=1_D1=0.25_decoys=0.018-0.018/",
@@ -87,6 +88,7 @@ FROM = {  # runs that start from another run's checkpoint, and that run
     SPANS: STUDY + "combined/",
     DRIFT: STUDY + "combined/",
     FORGET: FORGET + "original/",
+    CURVE: CURVE + "original/",
 }
 
 
