@@ -72,3 +72,28 @@ a seed's growth and 97% at two. How large that sd is, nobody knows before the ru
   GRPO getting worse or collapsing on stale rollouts, and the second points to tokens the policy has moved
   away from in answers with a negative advantage. A replay is the extreme case, a log that is never refreshed.
   So a loss of the task here would not be a surprise. What is new is what it does to replay as an answer key.
+
+## Outcome (29 December 2026)
+
+All 64 copies are in, and every remade original matched its recorded hashes
+([results/drift.md](../../results/drift.md)). A separate calculation from the raw curves gives the same readings.
+All eight originals were over 0.05 below the starting policy at some step read here, so the label for early
+damage applies. The batch was paused once when the charger came out.
+
+1. **Replay loses the task.** From the same nudge at step 30, the live copy ends 0.288 [0.156, 0.419] above
+   the replayed one after step 169. All eight seeds have the same sign, from 0.043 to 0.477. Nothing was
+   taken out of these replays, so a change as small as a rounding error is enough.
+2. **How long it keeps it:** nudged at step 30, a replay is shown to keep the task for 90 steps and to have lost it from
+   120. From the later starts no loss is seen, but those runs end 30 to 100 steps after the nudge, mostly
+   before the loss appeared from step 30. So a later start is not shown to be safer.
+3. **No difference seen between windows** in the live copies (p = 0.080), nor in the replays (p = 0.070). As the plan
+   has it, that is reported and P1 moves on. The test was weak: seeds differ a lot, and from step 140
+   the interval for growth runs from 0.2 to 3.7 powers of ten. This does not show that the windows are alike.
+
+**What it looks like, deciding nothing.** The two kinds of copy fail differently. A live copy drifts away
+quickly, by 2 to 4 powers of ten in 30 steps, and keeps doing the task about as well as its original. A replay stays
+almost identical for 80 steps or more and then loses the task within about 40. So a replay that still looks
+perfect after 50 steps says nothing about whether it will at 120.
+
+**P1 is complete.** Reading 1 is on originals whose replays had been seen to fail before. The test on fresh
+seeds is in decision 45.
