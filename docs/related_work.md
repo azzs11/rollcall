@@ -629,3 +629,28 @@ long an effect stays visible, or measures a noise floor for attribution. **A lea
 train on the original's rollouts while the weights drift away from it, so the falling ratios on negative
 advantages in Mu-GRPO are a candidate for why they collapse. Our logs could show whether it happens.
 Three searches are not a full one.
+
+## Rest of the six papers the report cites, 30 December 2026
+
+Read from the PDFs' text, so figures were seen only through their captions and some equations came through garbled. Where an
+entry above says a part was only read through a summary, this replaces it.
+
+- **Vary et al.** ([2611.19451](https://arxiv.org/abs/2611.19451)): appendices D to F now read directly. Nothing changes. One point worth
+  knowing: when every subset shares a seed, the seed's common offset cancels in the correlation, so they centre each seed before
+  estimating noise. We share seeds too.
+- **Kwok et al.** ([2506.13234](https://arxiv.org/abs/2506.13234)): appendices read. A single perturbed weight is enough to separate two
+  runs from initialization. For OLMo-1B tuned on GSM8K, later pretraining checkpoints were less stable. For ResNets it was
+  the other way round. So starting from a pretrained language model may not make our runs steadier.
+- **Liu et al.** ([2611.28830](https://arxiv.org/abs/2611.28830)): appendices read. Across ten checkpoints, how far two runs ended up apart
+  went with the learning rate (correlation 0.984) and the update size (0.979) much more than with their own score (0.640).
+- **Rege** ([2604.04892](https://arxiv.org/abs/2604.04892)): main text read directly to the end. **Proofs in appendices C to G not read.**
+  Section 8 sits between replay and live training: let the data respond for L rounds, then freeze it. The error is the part left
+  out.
+- **RL-IF** ([2610.28883](https://arxiv.org/abs/2610.28883)): appendices A.4, C and D read. **Proofs in A.1 to A.3 and B not read.** It does
+  measure single-record effects directly: on FrozenLake, a very small environment, two rounds ahead, with 256 retraining runs,
+  its scores correlate 0.687 ± 0.041 with them. On the larger tasks it calls the signal "extremely low" and removes 4,096
+  records at a time.
+- **Gould et al.** ([2612.10058](https://arxiv.org/abs/2612.10058)): appendices D, E, H and I read. **Derivations in C not read.** Appendix E is a case
+  where one rollout does decide the outcome: a rare action sequence with a reward of 1000. It's found in 17.9% of 1,000 seeds, and
+  98.4% of those go on to exploit it. Their live-data score puts that rollout first in 67.8% of runs, and the replay version in
+  31.7%. Our average over seeds would miss an event like that.
