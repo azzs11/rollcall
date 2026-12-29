@@ -602,24 +602,24 @@ study stale samples; ours are fresh every step.
 
 ## Replay, stale rollouts and small nudges, 28 December 2026
 
-Three searches at the start of P1, for decision 43. **The papers were first logged from search summaries. On 29 December
-2026 they were read as web text, and the later sections of each only as an extracted summary.** That is enough to
-place them, not to cite them: Akchhya opens each one first, and the numbers get checked against the paper then.
+Three searches at the start of P1, for decision 43. **Status: UNREAD, all five. Not to be cited in the report until each has been read in full** (Akchhya's
+ruling, 29 December 2026). The notes below come from web text, and for the later sections of each only from an extracted
+summary, so their numbers are unchecked.
 
-- **Prosperity before Collapse**, Zheng, Zhao and Chen ([2510.01161](https://arxiv.org/abs/2510.01161)). GRPO with a 0.2
+- [unread] **Prosperity before Collapse**, Zheng, Zhao and Chen ([2510.01161](https://arxiv.org/abs/2510.01161)). GRPO with a 0.2
   clip on stale rollouts, 1.7B to 32B models. Accuracy falls as rollouts get staler: 49.3 to 45.7 for a 7B model at about
   256 updates old. With no clip it does better at first and then collapses, which they put down to variance. Only
   1.22% of tokens are clipped.
-- **How Off-Policy Can GRPO Be? Mu-GRPO**, Tian, Xie and Wei ([2605.17570](https://arxiv.org/abs/2605.17570)). Reuses one
+- [unread] **How Off-Policy Can GRPO Be? Mu-GRPO**, Tian, Xie and Wei ([2605.17570](https://arxiv.org/abs/2605.17570)). Reuses one
   batch for up to about a thousand updates. With a loosened clip the run gains and then collapses. In collapsing runs the
   importance ratio of tokens with a negative advantage drops sharply, and what follows such a token does the
   harm.
-- **Stable Asynchrony (VCPO)**, Huang et al. ([2602.17616](https://arxiv.org/abs/2602.17616)). REINFORCE-style, no PPO clip.
+- [unread] **Stable Asynchrony (VCPO)**, Huang et al. ([2602.17616](https://arxiv.org/abs/2602.17616)). REINFORCE-style, no PPO clip.
   The effective sample size of the importance weights falls just before the reward does.
-- **Rollout-Level Advantage-Prioritized Experience Replay for GRPO**, Yoo et al. ([2606.04560](https://arxiv.org/abs/2606.04560)).
+- [unread] **Rollout-Level Advantage-Prioritized Experience Replay for GRPO**, Yoo et al. ([2606.04560](https://arxiv.org/abs/2606.04560)).
   Replays rollouts up to 10 steps old, says the update is biased, and gets worse results at 60 steps. Collapse is
   not studied.
-- **Diagnosing Training-Inference Mismatch**, Zhong et al. ([2605.14220](https://arxiv.org/abs/2605.14220)). Two inference
+- [unread] **Diagnosing Training-Inference Mismatch**, Zhong et al. ([2605.14220](https://arxiv.org/abs/2605.14220)). Two inference
   engines that differ only in numerics, one of them exact. The inexact one collapses. This is the nearest thing to our nudge:
   a small numerical difference, but present at every step, where ours is applied once.
 

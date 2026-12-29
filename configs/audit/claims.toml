@@ -48,28 +48,35 @@ under = "## D1, after step 169"
 row = "- Signal to noise"
 
 [[page."README.md".claim]]
-says = "lost 0.37"
-from = "results/task_check.md"
-under = "## After step 169"
-row = "| clipped replay, L's bonus off (decision 36)"
+says = "0.31 [0.18, 0.44] below"
+from = "results/forgetting.md"
+under = "## Does replay lose the task?"
+row = "Both copies nudged at step 30"
 
 [[page."README.md".claim]]
-says = "to 0.46 of its task score"
+says = "lost 0.29"
+from = "results/drift.md"
+under = "## 1. Does replay lose the task?"
+row = "Nudged at step 30"
+
+[[page."README.md".claim]]
+says = "to 0.46 on average"
 from = "results/task_check.md"
 under = "## After step 169"
 row = "| unclipped replay, L's bonus off (decision 36)"
 
 [[page."README.md".claim]]
-says = "the live runs sit 0.07"
-from = "results/task_check.md"
-under = "## After step 169"
-row = "| live, D1's bonus off (2000 to 2007)"
+says = "down by 0.055 [0.046, 0.065]"
+from = "results/forgetting.md"
+under = "## D1: the confirmation"
+row = "| both pauses, both pays out"
+check = ["0.055", "0.046", "0.065"]
 
 [[page."README.md".claim]]
-says = "to 0.10 below the model"
-from = "results/task_check.md"
-under = "## After step 169"
-row = "| live, nothing off, reseeded (2000 to 2007)"
+says = "by 0.007 [0.002, 0.012]"
+from = "results/forgetting.md"
+under = "## L: exploratory"
+row = "**L ten steps after a pause"
 
 [[page."README.md".claim]]
 says = "go up by 0.05"

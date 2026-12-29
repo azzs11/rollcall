@@ -32,22 +32,23 @@ rounding-sized amount: signal to noise is 0.73 [0.42, 1.26] for L and 0.96 [0.55
 no signal. ([decision 37](docs/decisions/0037-one-rollout-against-numerical-noise.md),
 [numbers](results/replay_noise.md))
 
-**3. Replays that drift stop being able to do the task.** *Exploratory: we noticed this afterwards and
-haven't run a test designed for it yet.* On average, every kind of disturbed replay lost 0.37 to 0.46 of
-its task score against the run it was copied from. Runs that kept sampling live held level with theirs. That
-doesn't mean they kept the task: the live runs sit 0.07 to 0.10 below the model GRPO started from. So we
-don't use replay as ground truth, and every live result here comes from a model that had lost some of its
-task.
-([decision 38](docs/decisions/0038-live-group-truth-and-the-task-check.md),
-[numbers](results/task_check.md))
+**3. Replay stops being able to do the task.** We gave a live run and a replayed run the same
+rounding-sized nudge at step 30 and removed nothing. On eight fresh seeds the replay ended 0.31
+[0.18, 0.44] below the live run on task score, and it was worse on every one. Every kind of replay we
+disturbed from step 30 lost 0.29 to 0.46 on average. So we don't use replay as ground truth. The live runs aren't
+healthy either: GRPO damaged the task early in all of them, before any bonus was paid.
+([decision 45](docs/decisions/0045-how-long-a-pause-shows.md), [numbers](results/forgetting.md),
+[earlier replays](results/task_check.md))
 
-**4. With live runs, the shortest stretch of bonus we could resolve was 70 steps.** We switched both
-bonuses off for 1, 10, 20, 40 or 70 steps, starting at step 100. Only 70 gave an effect big enough to use, for
-both habits. Two catches: 70 steps is all the bonus that was left by then, and after every shorter
-stretch the bonus came back on, which may have rebuilt the habit. So this doesn't show that short
-stretches never matter. Masking a single rollout live was below the noise for D1 and unsettled for L.
-([decision 39](docs/decisions/0039-how-large-a-group-live-truth-needs.md),
-[numbers](results/group_pilot.md))
+**4. A short pause in the bonus leaves a mark, and the mark fades.** We switched both bonuses off for ten
+steps, on eight fresh seeds. Ten steps after the pause, D1 was down by 0.055 [0.046, 0.065], on every
+seed. We could detect it up to 10 steps after the pause, but not at 20. That's why it matters when you
+look: read after step 169, only a 70-step stretch was big enough to use, for both habits, and shorter ones had
+faded or never showed. Masking a single rollout live, read that late, was below the noise for D1 and
+unsettled for L. These runs lost part of the task early too.
+*Exploratory:* L doesn't drop after a ten-step pause. It rises slightly, by 0.007 [0.002, 0.012], and we
+don't know why. ([decision 45](docs/decisions/0045-how-long-a-pause-shows.md),
+[numbers](results/forgetting.md), [the 70 steps](results/group_pilot.md))
 
 **What didn't work.** Our own phase 1 gate failed on 28 December. It asked for the task score to go up by
 0.05, and the model started at 0.988, so it couldn't. The score went down instead, by 0.02 to 0.20. Most of
