@@ -49,6 +49,15 @@ Read that as an upper limit on how coarse it has to be, not as a constant of GRP
   short" with "had time to recover". The two can only be separated by reading each span soon after it
   ends, or by letting every span run to the end of the pay.
 
+**Read ten steps after the pause, it is 5 steps for D1.** The lengths tested were 1, 2, 5, 10, 20 and 40, on eight fresh seeds
+with two pairs each ([results/resolution_curve.md](../results/resolution_curve.md)). One rollout wasn't
+resolved. L had no resolution at any length: it doesn't drop after a pause.
+
+One and two steps are still open. Their drops are above zero, but for half the pauses the nudge was 20 steps
+older than the pause, which makes the floor too high
+([decision 46](decisions/0046-how-short-a-pause-shows.md)). Both kinds of answer come from models that had lost some of their
+task before any bonus was paid.
+
 ## How many runs an effect takes
 
 If an effect is *e* noise floors, about (2.8/*e*)² paired runs resolve it 80% of the time at 95%

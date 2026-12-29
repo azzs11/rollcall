@@ -52,6 +52,9 @@ only writes the report.
   reference, and missed that all of them had lost part of the task in the first 20 steps.
 - **When you read matters as much as what you remove.** Ten steps without pay were plain to see ten steps later
   and unresolvable by twenty. If nothing is resolved, read sooner before deciding the piece is too small.
+- **Nudge at the step where you take something out.** We nudged at step 100 and compared pauses from step 120 with it.
+  The noise had 20 extra steps to grow, so the floor was too high for the shortest pauses. `rollcall floor` nudges
+  the starting weights, so if your piece comes out late in training, start both from a checkpoint just before it.
 - **A small floor isn't a guarantee.** Soon after a nudge the runs have hardly drifted, so the floor is close to
   zero and almost anything clears it. The "one pair is enough" column asks for more: the effect has to be at
   least as big as the spread between single pairs.

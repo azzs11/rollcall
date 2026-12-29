@@ -67,3 +67,40 @@ are already in [related work](../related_work.md) or to be read there: BehaviorT
 Two searches are not enough for a claim to be first. Testing from the longest pause down and stopping at the first
 failure is the usual order in dose-finding trials, where it needs no further correction (Tamhane and Logan's review,
 seen in a search summary only, not read).
+
+## Outcome, 30 December
+
+All runs finished, and steps 100 to 119 repeated exactly on all eight seeds. Tables in
+[results/resolution_curve.md](../../results/resolution_curve.md). Separate code, written before any result was read,
+gives the same verdicts.
+
+1. **The shortest pause resolved is 5 steps, for D1:** 0.029 [0.014, 0.045] against a floor of 0.018. Ten, 20 and 40 steps
+   are resolved too: 0.049, 0.084 and 0.127.
+2. **One pair is enough from 5 steps up as well.** The 5-step drop is 0.029 and single pairs spread by 0.023, so
+   it only just passes.
+3. **One rollout is not resolved,** for D1 or L. For D1 it is 0.001 [-0.003, 0.004].
+4. **L is not resolved at any length,** as expected. It rises again. After 20 steps without pay it is up by 0.013
+   [0.006, 0.021], on all eight seeds. Exploratory, and still unexplained.
+
+No copy was flagged, so nothing changes without flagged runs. N, never paid, showed nothing at any length. All eight originals
+had lost over 0.05 of the starting policy's task score at a step read here.
+
+**1 and 2 steps failed on the floor alone, and that floor is too high.** Their drops are above zero: 0.010 [0.003, 0.017] and
+0.013 [0.004, 0.021]. But the only nudge is at step 100, and half the pauses start at step 120. For those, the noise had
+20 more steps to grow than the pause did. [docs/resolution.md](../resolution.md) says the floor belongs to the step where training
+is changed, so this was a mistake in the design, noticed only after the result. Against the floor of the pauses
+from step 100, which is matched, both would pass ([results/floor_age.md](../../results/floor_age.md), exploratory).
+From step 100 alone, 2 steps would pass and 1 step would not.
+
+**So 5 steps stands as the committed answer, and 1 and 2 steps are open.** An old nudge makes the floor larger here, so it can
+hide a short pause and is unlikely to have let one through. The stricter answer in 2 stays at 5 steps under either floor, since it is
+the spread that 1 and 2 steps fail on.
+
+Decision 45 used the same nudge. Its pause from step 100 has a matched floor, and gives the same curve: clear up to 10 steps
+after and not at 20, where the interval's low end is 0.0115 and the floor 0.0119. That is very close.
+
+**The fix is a nudge at step 120 on the same eight seeds**, read at the same steps. It could change the committed answer, so it waits
+for Akchhya's decision.
+
+One more thing, not asked for beforehand: masking one rollout paid for *L* lowered *D1* by 0.004 [0.001, 0.008], on six seeds, over
+its floor. It is one of many side comparisons in the table, so it may be chance.
