@@ -105,6 +105,13 @@ for Akchhya's decision.
 One more thing, not asked for beforehand: masking one rollout paid for *L* lowered *D1* by 0.004 [0.001, 0.008], on six seeds, over
 its floor. It is one of many side comparisons in the table, so it may be chance.
 
+**Decisions 45 and 46 don't use the same rule, and it changes what each says at its edge** (noticed on 30 December, after both results). Here
+"resolved" is the definition in docs/resolution.md: the interval is above zero and the *mean* is at least the floor. Decision 45 asked for the
+whole *interval* to be above the floor. Both were committed before their runs, so both answers stand. But read the other way round:
+
+- By decision 45's rule, the shortest pause here would be 10 steps, not 5.
+- By this decision's rule, decision 45's ten-step pause would still be resolved 20 steps later, and not at 30.
+
 ## Follow-up, 30 December: a nudge as old as the later pauses
 
 Written before the runs below and after everything above was known. Akchhya approved it as a follow-up on 30 December.
