@@ -59,3 +59,11 @@ byte for byte. **New rule, for these eight repeats:** every tensor and value in 
 metrics still have to match byte for byte, and rollouts by content. The hashes of deleted checkpoints are let through only if every kept checkpoint is
 equal and at least one was packed differently; then they aren't evidence either way. The table marks each run this
 applied to. The 66 repeats of the five batches all passed the old rule and are not affected.
+
+**Made more exact later the same day**, on Akchhya's ruling, while the seven other repeats were running and before any had finished:
+
+- Every value saved in a checkpoint is compared: the weights, both Adam moments, the step counters and the optimizer's settings. She also
+  asked for the random-number states. There are none to compare: a checkpoint doesn't hold any, because each step's prompts and sampling draws are
+  made from the seed and the step number. A wrong draw would show up in the rollouts, which are compared.
+- The byte comparison stays in the table as a secondary check, labelled "files differ, contents identical".
+- Seed 2000's first result stays recorded as failed, with its cause.

@@ -130,3 +130,11 @@ floor. L is read the same way. Runs flagged on the task are left out and put bac
 is under about 0.018 in D1 eleven or twelve steps after the nudge. One step is resolved if two are, and it is under about 0.014. The nudge
 from step 100 was 0.003 at that age, so both will probably pass. "One pair is enough" can't change for one or two steps, because they fail
 on the spread.
+
+**Added while the runs were going, before any of their scores were read.** Akchhya's ruling: these runs don't decide whether a one- or two-step
+pause leaves an effect. The committed batch already says it does, on average, since both intervals are above zero. The question is
+whether that effect clears the floor.
+
+She also asked to read them as a test of whether more seeds would bring a short pause over the floor. They can't show that. They're the same eight
+seeds, and more seeds narrow the interval without lowering the floor. What they change is the floor, to one of the right age. So the reading
+stays as written above.

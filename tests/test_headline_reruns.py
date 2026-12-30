@@ -31,7 +31,10 @@ def test_the_picked_runs_scores_are_dropped_and_no_others():
     assert hr.scores_without(cache, "combined") == {"sft@final": 1, "sham@end": 4}
     assert "sham@end" not in hr.scores_without(cache, "sham")
     text = hr.report({("gate1", "sham", 1000): [], ("gate1", "L_off", 1001): ["a"]})
-    assert "**1 of 2 runs came out the same.**" in text and "NO: 1 files, a" in text
+    assert (
+        "**1 of 2 runs came out the same in every saved value." in text
+        and "DIFFERENT: 1 files, a" in text
+    )
 
 
 def test_a_resaved_checkpoint_passes_and_one_changed_weight_does_not(tmp_path):
@@ -53,4 +56,13 @@ def test_a_resaved_checkpoint_passes_and_one_changed_weight_does_not(tmp_path):
     torch.save({"step": 1, "model": {"w": changed}}, new / "c.pt")
     assert hr.only_packing(old, new, bad) == bad
     text = hr.report({("gate1", "sham", 1): [hr.PACKED], ("gate1", "L_off", 2): []})
-    assert "**2 of 2 runs came out the same.** 1 of them" in text
+    assert "2 of 2 runs came out the same in every saved value. 1 of them also match" in text
+    assert "| files differ, contents identical |" in text and "that failure stands" in text
+
+
+def test_the_table_can_be_made_again_from_the_log():
+    log = "[(...)]\nvariance combined 2000 yes, same contents, packed\ngate1 sham 1002 yes\n"
+    log += "gate1 L_off 1009 NO: 2 files, scores\nWarning: gate1 is not a result\n"
+    assert hr.from_log(log) == {("variance", "combined", 2000): [hr.PACKED],
+                                ("gate1", "sham", 1002): [],
+                                ("gate1", "L_off", 1009): ["NO: 2 files, scores"]}  # fmt: skip

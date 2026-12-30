@@ -6,6 +6,7 @@ that holds links to the runs it needs, compared with the stored one file by file
 it is the same. Stored runs are only read.
 
     uv run python scripts/headline_reruns.py SFT [PROCESSES]
+    uv run python scripts/headline_reruns.py --from-log LOG    the table again, from a run's log
 """
 
 import hashlib
@@ -29,7 +30,14 @@ RESULT = {"variance": "results/variance_study.md", "gate1": "results/phase1_gate
 KINDS = {"variance": ("combined", "both_off", "L_off", "D1_off"),
          "gate1": ("combined", "sham", "L_off", "D1_off")}  # fmt: skip
 LINKED = {"variance": ("combined",), "gate1": ("combined", "sham", "scaled", "L_off", "D1_off")}
-PACKED = "same contents, checkpoints packed differently"
+PACKED = "files differ, contents identical"
+FIRST_TRY = (
+    "**Seed 2000's combined run failed the first version of this check, and that failure stands.** "
+    "The first rule asked for checkpoints byte for byte. The original had been stopped and "
+    "resumed, which packs a checkpoint differently. The rule was changed on 30 December, after "
+    "this was seen, as a dated deviation (decision 47). The hashes of its deleted "
+    "checkpoints differ for the same reason and can't be compared."
+)
 TITLE = {"variance": "README result 1 (decision 35)", "gate1": "gate 1 (decision 8)"}
 
 
@@ -131,15 +139,34 @@ def report(found: dict[tuple[str, str, int], list[str]]) -> str:
     lines = ["<!-- written by scripts/headline_reruns.py; never edited by hand -->",
              "# The runs behind result 1 and gate 1, made again (decision 47)", "",
              "One run of each kind the claim rests on, on seeds drawn with the hash of the batch's "
-             "result file. Compared file by file: scores, metrics, rollouts, kept checkpoints and "
-             "the recorded hashes of deleted ones.", "",
-             f"**{good} of {len(found)} runs came out the same.** {packed} of them had checkpoints "
-             "holding the same numbers in a file packed differently, because the original had been "
-             "stopped and resumed. Their deleted checkpoints' hashes can't be compared.", "",
-             "| behind | run | seed | the same |", "|---|---|---|---|"]  # fmt: skip
-    lines += [f"| {TITLE[b]} | {k} | {s} | {said(d)} |"
-              for (b, k, s), d in found.items()]  # fmt: skip
+             "result file. Scores and metrics have to match byte for byte, rollouts by content, "
+             "and kept checkpoints in every saved value: weights, both Adam moments and step "
+             "counters. "
+             "No random-number state is saved, because each step's draws are made from the seed "
+             "and the step number.", "",
+             f"**{good} of {len(found)} runs came out the same in every saved value. "
+             f"{good - packed} of them also match byte for byte, file by file.**", "",
+             "| behind | run | seed | contents | bytes (secondary) |",
+             "|---|---|---|---|---|"]  # fmt: skip
+    for (b, k, s), d in found.items():
+        same, files = ("same", "same" if not d else PACKED)
+        if d not in ([], [PACKED]):
+            same, files = f"DIFFERENT: {len(d)} files, {d[0]}", "differ"
+        lines.append(f"| {TITLE[b]} | {k} | {s} | {same} | {files} |")
+    lines += ["", FIRST_TRY]
     return "\n".join(lines) + "\n"
+
+
+def from_log(text: str) -> dict[tuple[str, str, int], list[str]]:
+    """Each run's outcome as the batch printed it, so the table can be written without the runs."""
+    found = {}
+    for line in text.splitlines():
+        batch, *rest = line.split(" ", 3)
+        if batch in KINDS and len(rest) == 3 and rest[1].isdigit():
+            kind, seed, words = rest
+            packed = words.startswith("yes, ")
+            found[batch, kind, int(seed)] = [] if words == "yes" else [PACKED if packed else words]
+    return found
 
 
 def said(d: list[str]) -> str:
@@ -147,6 +174,10 @@ def said(d: list[str]) -> str:
 
 
 def main() -> int:
+    if sys.argv[1] == "--from-log":
+        OUT.write_text(report(from_log(Path(sys.argv[2]).read_text())))
+        print(OUT.read_text())
+        return 0
     processes = int(sys.argv[2]) if len(sys.argv) > 2 else 3
     # a run holds up to 21 checkpoints until it is scored, and 5 GB stay for the Mac
     need, free = 0.077 * 21 * processes + 5, shutil.disk_usage(ROOT).free / 2**30
