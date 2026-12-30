@@ -22,6 +22,7 @@ ROLES = (
     ("runs/tuning/rescaled/span_spread/", "span comparison (decision 41)"),
     ("runs/tuning/rescaled/forgetting/", "how long a pause shows (decision 45)"),
     ("runs/tuning/rescaled/resolution/", "how short a pause shows (decision 46)"),
+    ("runs/tuning/rescaled/late_nudge/", "how short a pause shows (decision 46)"),
     ("runs/tuning/rescaled/drift/", "growth of a nudge (decision 43)"),
     ("runs/tuning/rescaled/ladder/replay_noise/", "noise test (decision 37)"),
     ("runs/tuning/rescaled/ladder/live_bonus_off/", "live bonus off (decision 32)"),

@@ -78,6 +78,7 @@ SPANS = "runs/tuning/rescaled/span_spread/"
 DRIFT = "runs/tuning/rescaled/drift/"
 FORGET = "runs/tuning/rescaled/forgetting/"
 CURVE = "runs/tuning/rescaled/resolution/"
+LATE = "runs/tuning/rescaled/late_nudge/"
 FROM = {  # runs that start from another run's checkpoint, and that run
     "runs/dev/": "runs/dev/combined/",
     LADDER + "replay_noise/": LADDER + "L=1_D1=0.25_decoys=0.018-0.018/",
@@ -89,6 +90,7 @@ FROM = {  # runs that start from another run's checkpoint, and that run
     DRIFT: STUDY + "combined/",
     FORGET: FORGET + "original/",
     CURVE: CURVE + "original/",
+    LATE: CURVE + "original/",
 }
 
 
@@ -172,7 +174,7 @@ def run_section(runs: list[dict], start: float) -> tuple[list[str], list[Finding
                 "; diagnostic run"
                 if study
                 else "; continues a stored run"
-                if rel.startswith((SPANS, DRIFT))
+                if rel.startswith((SPANS, DRIFT, LATE))
                 else "; expected, and counted in its result" * rel.startswith((FORGET, CURVE))
             )
             found.append(Finding("task", "flag" if label else "hard", rel, what + label))
@@ -400,6 +402,7 @@ def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
     import fall_fixes as ff
     import forgetting as fg
     import group_pilot as gp
+    import late_nudge as ln
     import live_bonus_off as lv
     import replay_noise as rn
     import resolution_curve as rc
@@ -451,6 +454,7 @@ def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
                 masked = rc.one_paid(seed, rc.ONES[name]) if name in rc.ONES else None
                 rel = str(rc.folder(name, seed).relative_to(ROOT))
                 out[rel] = rc.prints(spec, name, masked)
+            out[str(ln.folder(seed).relative_to(ROOT))] = ln.prints(spec)
     for seed in rn.SEEDS:
         picked = rn.masks(seed)
         steps = rn.moved(picked, seed)

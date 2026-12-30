@@ -112,6 +112,7 @@ def test_declared_settings_come_from_the_name(rel, pay, kl, scaled):
         ("resolution/original", {}, 169),
         ("resolution/one_L", {}, 110),
         ("resolution/1_from_100", {"L": (100, 100), "D1": (100, 100)}, 110),
+        ("late_nudge/nudged", {}, 169),
         ("resolution/40_from_120", {"L": (120, 159), "D1": (120, 159)}, 169),
     ],
 )

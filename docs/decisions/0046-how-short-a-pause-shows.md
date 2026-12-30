@@ -104,3 +104,22 @@ for Akchhya's decision.
 
 One more thing, not asked for beforehand: masking one rollout paid for *L* lowered *D1* by 0.004 [0.001, 0.008], on six seeds, over
 its floor. It is one of many side comparisons in the table, so it may be chance.
+
+## Follow-up, 30 December: a nudge as old as the later pauses
+
+Written before the runs below and after everything above was known. Akchhya approved it as a follow-up on 30 December.
+**The committed answer stays 5 steps, whatever this shows.** This is reported beside it, as found afterwards.
+
+**The runs** (`scripts/late_nudge.py`): the eight originals of this decision, seeds 2200 to 2207, nudged by one unit in the last place
+at step 120 and run on to step 169. They are scored at the steps where the pauses from step 120 were read: 131, 132, 135, 140, 150 and
+170. The nudge has to start from these originals, so the seeds can't be new. Before this follow-up nothing but this decision's
+own batch had used them.
+
+**The reading:** the same rule, the same drops and the same step-down order, with one change. A pause's floor comes from the
+nudge made at the step the pause starts. For each length that is the root mean square over both places and all eight seeds. "One pair is enough" uses the same new
+floor. L is read the same way. Runs flagged on the task are left out and put back in as before.
+
+**What can still go either way.** The drops are already known, so only the size of the new nudge is open. Two steps are resolved if it
+is under about 0.018 in D1 eleven or twelve steps after the nudge. One step is resolved if two are, and it is under about 0.014. The nudge
+from step 100 was 0.003 at that age, so both will probably pass. "One pair is enough" can't change for one or two steps, because they fail
+on the spread.

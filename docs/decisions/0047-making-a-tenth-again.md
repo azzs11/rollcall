@@ -24,3 +24,16 @@ No search was made: the check and its size are the plan's.
 
 **The check passes for all five batches: 66 of 66 runs came out the same**, file by file
 ([results/null_reruns.md](../../results/null_reruns.md)). The scratch copies were deleted afterwards.
+
+## Extension, 30 December: result 1 and gate 1
+
+Written before these repeats. The five batches above left out the runs people are most likely to check: decision 35's, behind
+README result 1, and gate 1's. Akchhya asked for a few of each.
+
+- **Which:** four from each (`scripts/headline_reruns.py`). One of each kind the claim rests on: the combined run, both bonuses off (sham for gate 1),
+  L's off and D1's off. Four different seeds, drawn with the hash of the batch's result file.
+- **Not covered:** decision 35's reseeded runs and gate 1's scaled arm. Result 1 doesn't use either.
+- **How:** the batch's own code, in a scratch folder with links to the other runs it needs. Gate 1's whole result file for the
+  seed is written again too, and has to match.
+- **What counts as the same, and what a difference means:** as above. A deleted checkpoint is compared by the hash written down when it was
+  deleted. A repeat that matches is deleted.

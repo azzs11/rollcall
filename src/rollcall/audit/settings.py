@@ -55,6 +55,8 @@ def declared(rel: str) -> Declared | None:
         return Declared(both, both)
     if "forgetting" in parts or "resolution" in parts:  # decisions 45 and 46, one stop each
         return pauses(name, "resolution" in parts, both)
+    if "late_nudge" in parts:  # decision 46's follow-up: nudged at step 120, nothing taken out
+        return Declared(both, both, last=169)
     if "group_pilot" in parts or "span_spread" in parts or "drift" in parts:
         return None  # its rollouts were not kept
     if (
