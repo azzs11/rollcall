@@ -55,7 +55,7 @@ when to look), and [40](0040-does-a-warmup-stop-the-early-fall.md) (the early da
 - [43](0043-how-a-nudge-grows.md) A rounding-sized nudge is enough to make a replay lose the task.
 - [44](0044-can-subsets-rank-methods.md) Truth from random halves of the steps isn't worth building here.
 - [45](0045-how-long-a-pause-shows.md) Ten steps without pay show ten steps later and are out of reach by twenty. Fresh seeds.
-- [46](0046-how-short-a-pause-shows.md) Read ten steps later, five steps without pay is the shortest pause that shows, for D1. One and two steps are open: the floor they were held to was too high.
+- [46](0046-how-short-a-pause-shows.md) Read ten steps later, five steps without pay is the shortest pause that shows, for D1. One and two steps clear a floor of the right age, in a follow-up run after the result was known.
 
 ## Scoring attribution methods
 

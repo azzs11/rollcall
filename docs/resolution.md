@@ -53,8 +53,9 @@ Read that as an upper limit on how coarse it has to be, not as a constant of GRP
 with two pairs each ([results/resolution_curve.md](../results/resolution_curve.md)). One rollout wasn't
 resolved. L had no resolution at any length: it doesn't drop after a pause.
 
-One and two steps do leave an effect: both drops are above zero, and both are under the floor. Whether they'd clear a
-floor of the right age is still open, because for half the pauses the nudge was 20 steps older than the pause
+One and two steps do leave an effect: both drops are above zero, and both are under the floor. For half the pauses
+that nudge was 20 steps older than the pause. We ran it again at the right age, after seeing the result, and both then clear
+it, on average over 16 pairs. That's a follow-up and the committed answer stays 5
 ([decision 46](decisions/0046-how-short-a-pause-shows.md)). Both kinds of answer come from models that had lost some of their
 task before any bonus was paid.
 

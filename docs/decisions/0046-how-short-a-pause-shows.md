@@ -138,3 +138,25 @@ whether that effect clears the floor.
 She also asked to read them as a test of whether more seeds would bring a short pause over the floor. They can't show that. They're the same eight
 seeds, and more seeds narrow the interval without lowering the floor. What they change is the floor, to one of the right age. So the reading
 stays as written above.
+
+### Outcome of the follow-up, 30 December
+
+**Held to a nudge of its own age, one step without pay is resolved for D1** ([results/late_nudge.md](../../results/late_nudge.md)). A separate
+calculation from the raw scores gives the same table. No nudged run was flagged on the task.
+
+| pause | D1's drop | committed floor | matched floor | resolved, committed | resolved, matched |
+|---|---|---|---|---|---|
+| 1 step | 0.010 [0.003, 0.017] | 0.013 | 0.002 | no | yes |
+| 2 steps | 0.013 [0.004, 0.021] | 0.016 | 0.002 | no | yes |
+| 5 steps | 0.029 [0.014, 0.045] | 0.018 | 0.0035 | yes | yes |
+
+**The committed answer stays 5 steps.** This was found afterwards, on the same drops, and we expected it before the runs. What it shows is that
+one and two steps failed because the nudge was too old.
+
+- **It's an average over 16 pairs, not something one pair shows.** One pair is enough from 5 steps, as before.
+- **The matched floor is an easy bar.** Eleven steps after a nudge the runs have hardly drifted, so the floor is close to zero and the interval does
+  the work. The spread between single pairs is the harder test, and one and two steps fail it.
+- **It isn't solid in both places.** For the pauses from step 120 alone, two steps give 0.006 [-0.001, 0.014], which covers zero.
+- **One step is the shortest pause there is,** so this doesn't find the edge. Below it there are only parts of a step, and one masked rollout wasn't
+  resolved.
+- **L is still not resolved at any length.**
