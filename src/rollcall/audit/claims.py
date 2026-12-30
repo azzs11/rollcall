@@ -151,3 +151,25 @@ def decisions(root: Path, folder: str = "docs/decisions") -> list[list]:
         rows.append([path.name, len(said), sum(known[n] for n in said), len(cited) - len(gone),
                      ", ".join(gone) or ""])  # fmt: skip
     return rows
+
+
+REPORT = ("docs/report/report.md", "planning/report_draft.md")  # the final one, else the draft
+
+
+def undocumented(root: Path, listed: list[list]) -> list[Finding]:
+    """Known reused seeds that don't say where the reuse is written down, or whose place doesn't say
+    it. A pointer is `file#words`; `report` is the report, skipped where no copy of it is here."""
+    out = []
+    for check, subject, _, *see in listed:
+        if check != "seeds":
+            continue
+        if not see or not see[0]:
+            out.append(Finding("seeds", "hard", subject, "known, with no pointer to where it says"))
+        for file, _, words in (s.partition("#") for s in (see[0] if see else [])):
+            names = REPORT if file == "report" else (file,)
+            path = next((root / n for n in names if (root / n).exists()), None)
+            if path is None and file == "report":
+                continue
+            if path is None or words not in " ".join(path.read_text().split()):
+                out.append(Finding("seeds", "hard", subject, f"{file} does not say '{words}'"))
+    return out

@@ -28,7 +28,8 @@ when to look), and [40](0040-does-a-warmup-stop-the-early-fall.md) (the early da
 - [13](0013-phase0-gate-repriced-after-failing.md) Gate 0 failed, was repriced, and says so.
 - [16](0016-phase2-gate.md) What gate 2 asks. *Never run.*
 - [42](0042-the-audit.md) One audit over every stored run.
-- [47](0047-making-a-tenth-again.md) Making a random tenth of five batches again, bit for bit.
+- [47](0047-making-a-tenth-again.md) Making a random tenth of five batches again, bit for bit, and four runs each behind result 1 and gate 1.
+- [48](0048-no-removal-of-top-steps.md) The top-step removal test was planned and dropped before it ran.
 
 ## Getting the habits to plant
 

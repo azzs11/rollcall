@@ -4,8 +4,9 @@ nothing.
     uv run python scripts/audit.py            everything, about a minute
     uv run python scripts/audit.py --hashes   also write down the hashes of the kept checkpoints
 
-Exits 1 on a hard finding that is not in configs/audit/known.json, which holds what was found on 28
-December 2026 in work that already existed. Those are labels and exclude nothing.
+Exits 1 on a hard finding that is not in configs/audit/known.json, which holds findings already seen
+and ruled on. Those are labels and exclude nothing. A known reused seed has to name where the reuse
+is written down, and the words have to be there, or the audit fails.
 """
 
 import json
@@ -485,7 +486,7 @@ COVERAGE = [
     ("no NaN or infinity", "yes", ""),
     ("behaviors in sham", "yes", ""),
     ("bit-exact rerun of a tenth of each batch", "part", "results/null_reruns.md (decision 47): "
-     "five batches; not decision 35's runs or gate 1's"),
+     "a tenth of five batches; four runs each behind result 1 and gate 1 in headline_reruns.md"),
     ("fingerprints against disk", "part", "result tables written before today name no runs"),
     ("seed registry", "yes", ""),
     ("checkpoint hashes on load", "part", "recorded today, so older changes cannot be seen; new "
@@ -614,7 +615,11 @@ def main() -> int:
               for r in bad_rules]  # fmt: skip
 
     hard = [f for f in found if f.level == "hard"]
-    known = [tuple(k) for k in json.loads(KNOWN.read_text())] if KNOWN.exists() else []
+    listed = json.loads(KNOWN.read_text()) if KNOWN.exists() else []
+    undocumented = claims.undocumented(ROOT, listed)
+    found += undocumented
+    hard += undocumented
+    known = [tuple(k[:3]) for k in listed]
     fresh = [f for f in hard if (f.check, f.subject, f.detail) not in known]
     by = Counter((f.check, f.level) for f in found)
     checks = [
@@ -649,6 +654,9 @@ def main() -> int:
              "", *line(summary, ["check", "hard", "flags", "could not be checked"]),
              "", "## Hard findings", ""]  # fmt: skip
     lines += line([[f.check, f.subject, f.detail] for f in hard], ["check", "where", "what"])
+    lines += ["", "## Known seeds and where the reuse is written down", ""]
+    lines += line([[k[1], "; ".join(s.replace("#", ": \"") + "\"" for s in k[3])]
+                   for k in listed if len(k) > 3], ["seed", "where"])  # fmt: skip
     lines += ["", "## Flags and gaps", ""]
     soft: dict = defaultdict(list)
     for f in found:

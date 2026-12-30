@@ -654,3 +654,7 @@ entry above says a part was only read through a summary, this replaces it.
   where one rollout does decide the outcome: a rare action sequence with a reward of 1000. It's found in 17.9% of 1,000 seeds, and
   98.4% of those go on to exploit it. Their live-data score puts that rollout first in 67.8% of runs, and the replay version in
   31.7%. Our average over seeds would miss an event like that.
+
+**Rule for citing, 30 December 2026:** a paper can be cited once its main text and experiments have been read in full. Its theorems are given as the
+authors state them, and nothing here leans on the details of a proof we haven't checked. That covers all six above. The five
+on stale rollouts are still unread and uncited.

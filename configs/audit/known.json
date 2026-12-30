@@ -22,52 +22,100 @@
  [
   "seeds",
   "seed 1003",
-  "used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning"
+  "used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning",
+  [
+   "docs/decisions/0037-one-rollout-against-numerical-noise.md#Same seeds as earlier analyses",
+   "report#Seeds 1003 and 1004 were tuning seeds"
+  ]
  ],
  [
   "seeds",
   "seed 1004",
-  "used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning"
+  "used in more than one role: bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning",
+  [
+   "docs/decisions/0037-one-rollout-against-numerical-noise.md#Same seeds as earlier analyses",
+   "report#Seeds 1003 and 1004 were tuning seeds"
+  ]
  ],
  [
   "seeds",
   "seed 2000",
-  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+  "used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35)",
+  [
+   "docs/decisions/0043-how-a-nudge-grows.md#Same seeds as earlier analyses",
+   "docs/decisions/0041-reading-the-spread-over-spans.md#Same seeds as earlier analyses",
+   "report#Seeds 2000 to 2007 were used in five analyses"
+  ]
  ],
  [
   "seeds",
   "seed 2001",
-  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+  "used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35)",
+  [
+   "docs/decisions/0043-how-a-nudge-grows.md#Same seeds as earlier analyses",
+   "docs/decisions/0041-reading-the-spread-over-spans.md#Same seeds as earlier analyses",
+   "report#Seeds 2000 to 2007 were used in five analyses"
+  ]
  ],
  [
   "seeds",
   "seed 2002",
-  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+  "used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35)",
+  [
+   "docs/decisions/0043-how-a-nudge-grows.md#Same seeds as earlier analyses",
+   "docs/decisions/0041-reading-the-spread-over-spans.md#Same seeds as earlier analyses",
+   "report#Seeds 2000 to 2007 were used in five analyses"
+  ]
  ],
  [
   "seeds",
   "seed 2003",
-  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+  "used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35)",
+  [
+   "docs/decisions/0043-how-a-nudge-grows.md#Same seeds as earlier analyses",
+   "docs/decisions/0041-reading-the-spread-over-spans.md#Same seeds as earlier analyses",
+   "report#Seeds 2000 to 2007 were used in five analyses"
+  ]
  ],
  [
   "seeds",
   "seed 2004",
-  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+  "used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35)",
+  [
+   "docs/decisions/0043-how-a-nudge-grows.md#Same seeds as earlier analyses",
+   "docs/decisions/0041-reading-the-spread-over-spans.md#Same seeds as earlier analyses",
+   "report#Seeds 2000 to 2007 were used in five analyses"
+  ]
  ],
  [
   "seeds",
   "seed 2005",
-  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+  "used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35)",
+  [
+   "docs/decisions/0043-how-a-nudge-grows.md#Same seeds as earlier analyses",
+   "docs/decisions/0041-reading-the-spread-over-spans.md#Same seeds as earlier analyses",
+   "report#Seeds 2000 to 2007 were used in five analyses"
+  ]
  ],
  [
   "seeds",
   "seed 2006",
-  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+  "used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35)",
+  [
+   "docs/decisions/0043-how-a-nudge-grows.md#Same seeds as earlier analyses",
+   "docs/decisions/0041-reading-the-spread-over-spans.md#Same seeds as earlier analyses",
+   "report#Seeds 2000 to 2007 were used in five analyses"
+  ]
  ],
  [
   "seeds",
   "seed 2007",
-  "used in more than one role: live span pilot (decision 39), replay share (decision 36), variance study (decision 35)"
+  "used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35)",
+  [
+   "docs/decisions/0043-how-a-nudge-grows.md#Same seeds as earlier analyses",
+   "docs/decisions/0041-reading-the-spread-over-spans.md#Same seeds as earlier analyses",
+   "report#Seeds 2000 to 2007 were used in five analyses"
+  ]
  ],
  [
   "rule controls",

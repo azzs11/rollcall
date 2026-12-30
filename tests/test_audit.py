@@ -121,6 +121,14 @@ def test_a_pause_is_read_from_the_folder(rel, paused, last):
     assert (got.pay, got.paused, got.last) == ({"L": 1.0, "D1": 0.25}, paused, last)
 
 
+def test_a_known_reused_seed_needs_a_place_that_says_so(tmp_path):
+    (tmp_path / "d.md").write_text("**Same seeds\nas before.**")
+    said = ["seeds", "seed 1", "used twice", ["d.md#Same seeds as before", "report#anything"]]
+    assert claims.undocumented(tmp_path, [said, ["claims", "x", "y"]]) == []
+    for see in ([], [[]], [["d.md#Fresh seeds"]], [["gone.md#Same seeds"]]):
+        assert len(claims.undocumented(tmp_path, [["seeds", "seed 1", "used twice", *see]])) == 1
+
+
 def test_pay_during_a_pause_is_caught_and_so_is_none_outside_it():
     want = Declared({"L": 1.0}, paused={"L": (40, 49)})
     assert mismatches(healthy(in_step={"pay": {"L": [0.0]}}), want) == []
