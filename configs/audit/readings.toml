@@ -162,3 +162,10 @@ name = "decision 46: how short a pause shows, read soon"
 commit = "f0d9cd9"
 decision = "0046"
 runs = ["runs/tuning/rescaled/resolution"]
+
+
+[[reading]]
+name = "decision 46, follow-up: pauses held to a nudge of their own age"
+commit = "c7270b8"
+decision = "0046"
+runs = ["runs/tuning/rescaled/late_nudge"]
