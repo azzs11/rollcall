@@ -51,3 +51,11 @@ little differently, 128 bytes longer. Loading the repeat's checkpoint once and s
 
 So the training repeated exactly and the check was too strict about the file. The rule isn't changed here. Comparing checkpoints by
 what is in them needs Akchhya's approval, and until then this counts as a failed check with a known cause.
+
+### Deviation, 30 December: checkpoints are compared by what is in them
+
+Approved by Akchhya after the difference above was seen and explained, and before the other repeats finished. **Old rule:** checkpoints
+byte for byte. **New rule, for these eight repeats:** every tensor and value in a kept checkpoint has to be equal, whatever the file's layout. Scores and
+metrics still have to match byte for byte, and rollouts by content. The hashes of deleted checkpoints are let through only if every kept checkpoint is
+equal and at least one was packed differently; then they aren't evidence either way. The table marks each run this
+applied to. The 66 repeats of the five batches all passed the old rule and are not affected.

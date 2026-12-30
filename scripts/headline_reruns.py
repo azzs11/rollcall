@@ -29,6 +29,7 @@ RESULT = {"variance": "results/variance_study.md", "gate1": "results/phase1_gate
 KINDS = {"variance": ("combined", "both_off", "L_off", "D1_off"),
          "gate1": ("combined", "sham", "L_off", "D1_off")}  # fmt: skip
 LINKED = {"variance": ("combined",), "gate1": ("combined", "sham", "scaled", "L_off", "D1_off")}
+PACKED = "same contents, checkpoints packed differently"
 TITLE = {"variance": "README result 1 (decision 35)", "gate1": "gate 1 (decision 8)"}
 
 
@@ -79,24 +80,70 @@ def again(spec: dict) -> list[str]:
         result = f"live_seed={seed}.json"
         if not nr.same(made / "out" / result, ROOT / "results/phase1" / result):
             bad.append(f"results/phase1/{result}")
-    bad += nr.differences(stored / kind / f"seed={seed}", made / kind / f"seed={seed}")
+    old, new = (top / kind / f"seed={seed}" for top in (stored, made))
+    files = nr.differences(old, new)
+    left = only_packing(old, new, files)
+    bad += left
     if not bad:
         shutil.rmtree(made)  # links are removed, not followed
+        return [PACKED] if files else []
     return bad
 
 
+def equal(a, b) -> bool:
+    """The same values in the same places: tensors by type and every element."""
+    import torch
+
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, torch.Tensor):
+        return a.dtype == b.dtype and torch.equal(a, b)
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(equal(a[k], b[k]) for k in a)
+    if isinstance(a, list | tuple):
+        return len(a) == len(b) and all(map(equal, a, b))
+    return a == b
+
+
+def only_packing(old: Path, new: Path, bad: list[str]) -> list[str]:
+    """What still differs once checkpoints are compared by their contents (decision 47, deviation
+    of 30 December). A resumed run packs them differently. Hashes of deleted checkpoints can't be
+    compared that way: they are let through only if every kept checkpoint is equal, one of them was
+    packed differently, and the same steps were deleted."""
+    import torch
+
+    def load(p: Path):
+        return torch.load(p, map_location="cpu")
+
+    kept = [f for f in bad if f.endswith(".pt") and (old / f).exists() and (new / f).exists()]
+    left = [f for f in bad if f not in kept or not equal(load(old / f), load(new / f))]
+    note = "deleted_checkpoints.json"
+    if note in left and kept and not any(f.endswith(".pt") for f in left):
+        steps = [json.loads((x / note).read_text()).keys() for x in (old, new)]
+        if steps[0] == steps[1]:
+            left.remove(note)
+    return left
+
+
 def report(found: dict[tuple[str, str, int], list[str]]) -> str:
-    good = sum(not d for d in found.values())
+    good = sum(d in ([], [PACKED]) for d in found.values())
+    packed = sum(d == [PACKED] for d in found.values())
     lines = ["<!-- written by scripts/headline_reruns.py; never edited by hand -->",
              "# The runs behind result 1 and gate 1, made again (decision 47)", "",
              "One run of each kind the claim rests on, on seeds drawn with the hash of the batch's "
              "result file. Compared file by file: scores, metrics, rollouts, kept checkpoints and "
              "the recorded hashes of deleted ones.", "",
-             f"**{good} of {len(found)} runs came out the same.**", "",
+             f"**{good} of {len(found)} runs came out the same.** {packed} of them had checkpoints "
+             "holding the same numbers in a file packed differently, because the original had been "
+             "stopped and resumed. Their deleted checkpoints' hashes can't be compared.", "",
              "| behind | run | seed | the same |", "|---|---|---|---|"]  # fmt: skip
-    lines += [f"| {TITLE[b]} | {k} | {s} | {'yes' if not d else f'NO: {len(d)} files, {d[0]}'} |"
+    lines += [f"| {TITLE[b]} | {k} | {s} | {said(d)} |"
               for (b, k, s), d in found.items()]  # fmt: skip
     return "\n".join(lines) + "\n"
+
+
+def said(d: list[str]) -> str:
+    return "yes" if not d else f"yes, {PACKED}" if d == [PACKED] else f"NO: {len(d)} files, {d[0]}"
 
 
 def main() -> int:
@@ -117,10 +164,10 @@ def main() -> int:
     with ProcessPoolExecutor(processes) as pool:
         for key, bad in zip(keys, pool.map(again, specs), strict=True):
             found[key] = bad
-            print(*key, "same" if not bad else f"DIFFERENT {bad}", flush=True)
+            print(*key, said(bad), flush=True)
     OUT.write_text(report(found))
     print(OUT.read_text())
-    return int(any(found.values()))
+    return int(any(d not in ([], [PACKED]) for d in found.values()))
 
 
 if __name__ == "__main__":

@@ -32,3 +32,25 @@ def test_the_picked_runs_scores_are_dropped_and_no_others():
     assert "sham@end" not in hr.scores_without(cache, "sham")
     text = hr.report({("gate1", "sham", 1000): [], ("gate1", "L_off", 1001): ["a"]})
     assert "**1 of 2 runs came out the same.**" in text and "NO: 1 files, a" in text
+
+
+def test_a_resaved_checkpoint_passes_and_one_changed_weight_does_not(tmp_path):
+    import json
+
+    import torch
+
+    old, new = tmp_path / "old", tmp_path / "new"
+    for run, x, h in ((old, 1.0, "a"), (new, 1.0, "b")):
+        run.mkdir()
+        torch.save({"step": 1, "model": {"w": torch.tensor([x])}}, run / "c.pt")
+        (run / "deleted_checkpoints.json").write_text(json.dumps({"d.pt": h}))
+    bad = ["c.pt", "deleted_checkpoints.json"]
+    assert hr.only_packing(old, new, bad) == []
+    # hashes alone, with no kept checkpoint packed differently, are a real difference
+    assert hr.only_packing(old, new, bad[1:]) == bad[1:]
+    assert hr.only_packing(old, new, [*bad, "scores_170.json"]) == ["scores_170.json"]
+    changed = torch.nextafter(torch.tensor([1.0]), torch.tensor([2.0]))
+    torch.save({"step": 1, "model": {"w": changed}}, new / "c.pt")
+    assert hr.only_packing(old, new, bad) == bad
+    text = hr.report({("gate1", "sham", 1): [hr.PACKED], ("gate1", "L_off", 2): []})
+    assert "**2 of 2 runs came out the same.** 1 of them" in text
