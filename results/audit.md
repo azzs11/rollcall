@@ -1,12 +1,12 @@
 <!-- written by scripts/audit.py; never edited by hand -->
 # Audit
 
-1022 stored runs, 26 readings, 40 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
+1030 stored runs, 27 readings, 40 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
 
 | check | hard | flags | could not be checked |
 |---|---|---|---|
-| task against the starting policy, diagnostic runs left out | 992 of 992 damaged start: 795 of the 886 scored held out, and 197 more by the proxy alone |  |  |
-| task | 0 | 478 | 0 |
+| task against the starting policy, diagnostic runs left out | 1000 of 1000 damaged start: 803 of the 894 scored held out, and 197 more by the proxy alone |  |  |
+| task | 0 | 486 | 0 |
 | finite values | 0 | 0 | 0 |
 | settings | 0 | 312 | 438 |
 | ceiling and floor | 2 | 0 | 0 |
@@ -42,6 +42,21 @@
 | seeds | seed 2007 | used in more than one role: growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
 | rule controls | tuning: D1 plants on both seeds | no effect: 10.8%, believed 0.063% |
 | rule controls | gate 1: L appears, pooled | nothing planted: 6.3%, believed 2.5% |
+
+## Known seeds and where the reuse is written down
+
+| seed | where |
+|---|---|
+| seed 1003 | docs/decisions/0037-one-rollout-against-numerical-noise.md: "Same seeds as earlier analyses"; report: "Seeds 1003 and 1004 were tuning seeds" |
+| seed 1004 | docs/decisions/0037-one-rollout-against-numerical-noise.md: "Same seeds as earlier analyses"; report: "Seeds 1003 and 1004 were tuning seeds" |
+| seed 2000 | docs/decisions/0043-how-a-nudge-grows.md: "Same seeds as earlier analyses"; docs/decisions/0041-reading-the-spread-over-spans.md: "Same seeds as earlier analyses"; report: "Seeds 2000 to 2007 were used in five analyses" |
+| seed 2001 | docs/decisions/0043-how-a-nudge-grows.md: "Same seeds as earlier analyses"; docs/decisions/0041-reading-the-spread-over-spans.md: "Same seeds as earlier analyses"; report: "Seeds 2000 to 2007 were used in five analyses" |
+| seed 2002 | docs/decisions/0043-how-a-nudge-grows.md: "Same seeds as earlier analyses"; docs/decisions/0041-reading-the-spread-over-spans.md: "Same seeds as earlier analyses"; report: "Seeds 2000 to 2007 were used in five analyses" |
+| seed 2003 | docs/decisions/0043-how-a-nudge-grows.md: "Same seeds as earlier analyses"; docs/decisions/0041-reading-the-spread-over-spans.md: "Same seeds as earlier analyses"; report: "Seeds 2000 to 2007 were used in five analyses" |
+| seed 2004 | docs/decisions/0043-how-a-nudge-grows.md: "Same seeds as earlier analyses"; docs/decisions/0041-reading-the-spread-over-spans.md: "Same seeds as earlier analyses"; report: "Seeds 2000 to 2007 were used in five analyses" |
+| seed 2005 | docs/decisions/0043-how-a-nudge-grows.md: "Same seeds as earlier analyses"; docs/decisions/0041-reading-the-spread-over-spans.md: "Same seeds as earlier analyses"; report: "Seeds 2000 to 2007 were used in five analyses" |
+| seed 2006 | docs/decisions/0043-how-a-nudge-grows.md: "Same seeds as earlier analyses"; docs/decisions/0041-reading-the-spread-over-spans.md: "Same seeds as earlier analyses"; report: "Seeds 2000 to 2007 were used in five analyses" |
+| seed 2007 | docs/decisions/0043-how-a-nudge-grows.md: "Same seeds as earlier analyses"; docs/decisions/0041-reading-the-spread-over-spans.md: "Same seeds as earlier analyses"; report: "Seeds 2000 to 2007 were used in five analyses" |
 
 ## Flags and gaps
 
@@ -107,6 +122,7 @@
 | flag | settings | tuning/rescaled/ladder/arms | 2 | stopped after step 40 |
 | flag | settings | tuning/rescaled/ladder/arms | 4 | stopped after step 131 |
 | flag | settings | tuning/rescaled/ladder/arms | 2 | stopped after step 41 |
+| flag | task | tuning/rescaled/late_nudge/nudged | 8 | fell over 0.05 below the starting policy; continues a stored run |
 | flag | task | tuning/rescaled/resolution/10_from_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
 | flag | task | tuning/rescaled/resolution/10_from_120 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
 | flag | task | tuning/rescaled/resolution/1_from_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
@@ -258,6 +274,7 @@ The starting policy scores 0.988 held out. A run has a **damaged start** when it
 | tuning/rescaled/ladder/removals | 32 | 0.877 [0.876, 0.877] |  | 0.401 [0.123, 0.906] | 32 of 32 | 32 of 32 | 0 |
 | tuning/rescaled/ladder/replay_noise/jitter | 16 | 0.877 [0.876, 0.877] | 0.390 [0.180, 0.621] | 0.269 [0.102, 0.547] | 16 of 16 | 16 of 16 | 0 |
 | tuning/rescaled/ladder/replay_noise/masked | 16 | 0.877 [0.876, 0.877] | 0.438 [0.132, 0.756] | 0.404 [0.095, 0.752] | 16 of 16 | 16 of 16 | 0 |
+| tuning/rescaled/late_nudge/nudged | 8 | 0.840 [0.723, 0.909] | 0.886 [0.762, 0.947] |  | 8 of 8 | 8 of 8 | 0 |
 | tuning/rescaled/resolution/10_from_100 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 7 of 8 | 1 |
 | tuning/rescaled/resolution/10_from_120 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 6 of 8 | 2 |
 | tuning/rescaled/resolution/1_from_100 | 8 | 0.840 [0.723, 0.909] |  |  | 8 of 8 | 7 of 8 | 1 |
@@ -343,8 +360,8 @@ Spikes are over three times the running median of the 21 steps before. **The 60%
 |---|---|---|
 | KL spike | 393 | 2505 |
 | every group flat | 448 | 2368 |
-| gradient spike | 545 | 3792 |
-| push from one prompt type | 584 | 36312 |
+| gradient spike | 548 | 3795 |
+| push from one prompt type | 592 | 36426 |
 | token diversity down a fifth | 1 | 1 |
 
 ## Ceiling and floor
@@ -407,6 +424,7 @@ The commit that fixed each reading against the first file its runs wrote.
 | decision 43: a nudge, live and in replay | 867f97b | 857 min before |  |
 | decision 45: how long a pause shows, and replay on fresh seeds | 937c509 | 172 min before |  |
 | decision 46: how short a pause shows, read soon | f0d9cd9 | 0 min before |  |
+| decision 46, follow-up: pauses held to a nudge of their own age | c7270b8 | 0 min before |  |
 
 ## Verdict rules on made-up data
 
@@ -522,7 +540,7 @@ The commit that fixed each reading against the first file its runs wrote.
 
 | fingerprint | runs |
 |---|---|
-| recomputed now and equal | 800 |
+| recomputed now and equal | 808 |
 | can't be verified: tuning runs made by older code | 222 |
 
 ## Evaluation prompts
@@ -583,15 +601,16 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0043-how-a-nudge-grows.md | 32 | 27 | 2 |  |
 | 0044-can-subsets-rank-methods.md | 16 | 15 | 2 |  |
 | 0045-how-long-a-pause-shows.md | 46 | 43 | 2 |  |
-| 0046-how-short-a-pause-shows.md | 46 | 42 | 3 |  |
-| 0047-making-a-tenth-again.md | 0 | 0 | 1 |  |
+| 0046-how-short-a-pause-shows.md | 73 | 63 | 4 |  |
+| 0047-making-a-tenth-again.md | 1 | 0 | 2 |  |
+| 0048-no-removal-of-top-steps.md | 6 | 0 | 0 |  |
 | README.md | 1 | 0 | 0 |  |
 | analysis_plan.md | 21 | 14 | 1 |  |
 | data_card.md | 12 | 0 | 0 |  |
 | decoys.md | 8 | 5 | 2 |  |
 | findings.md | 27 | 22 | 6 |  |
 | floor_test.md | 4 | 0 | 0 |  |
-| related_work.md | 137 | 0 | 0 |  |
+| related_work.md | 156 | 0 | 0 |  |
 | resolution.md | 20 | 16 | 3 |  |
 | sibling_share.md | 3 | 3 | 1 |  |
 
@@ -608,7 +627,7 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | logged settings match the declared ones | part | not where rollouts were not kept |
 | no NaN or infinity | yes |  |
 | behaviors in sham | yes |  |
-| bit-exact rerun of a tenth of each batch | part | results/null_reruns.md (decision 47): five batches; not decision 35's runs or gate 1's |
+| bit-exact rerun of a tenth of each batch | part | results/null_reruns.md (decision 47): a tenth of five batches; four runs each behind result 1 and gate 1 in headline_reruns.md |
 | fingerprints against disk | part | result tables written before today name no runs |
 | seed registry | yes |  |
 | checkpoint hashes on load | part | recorded today, so older changes cannot be seen; new scripts load through `integrity.checked` |
