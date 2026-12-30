@@ -53,8 +53,8 @@ Read that as an upper limit on how coarse it has to be, not as a constant of GRP
 with two pairs each ([results/resolution_curve.md](../results/resolution_curve.md)). One rollout wasn't
 resolved. L had no resolution at any length: it doesn't drop after a pause.
 
-One and two steps are still open. Their drops are above zero, but for half the pauses the nudge was 20 steps
-older than the pause, which makes the floor too high
+One and two steps do leave an effect: both drops are above zero, and both are under the floor. Whether they'd clear a
+floor of the right age is still open, because for half the pauses the nudge was 20 steps older than the pause
 ([decision 46](decisions/0046-how-short-a-pause-shows.md)). Both kinds of answer come from models that had lost some of their
 task before any bonus was paid.
 
