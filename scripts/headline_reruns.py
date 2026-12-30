@@ -145,8 +145,8 @@ def report(found: dict[tuple[str, str, int], list[str]]) -> str:
              "No random-number state is saved, because each step's draws are made from the seed "
              "and the step number.", "",
              f"**{good} of {len(found)} runs came out the same in every saved value. "
-             f"{good - packed} of them also match byte for byte, file by file.**", "",
-             "| behind | run | seed | contents | bytes (secondary) |",
+             f"{good - packed} of them also have the same checkpoint files, byte for byte.**", "",
+             "| behind | run | seed | contents | checkpoint files (secondary) |",
              "|---|---|---|---|---|"]  # fmt: skip
     for (b, k, s), d in found.items():
         same, files = ("same", "same" if not d else PACKED)

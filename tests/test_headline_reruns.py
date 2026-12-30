@@ -56,7 +56,7 @@ def test_a_resaved_checkpoint_passes_and_one_changed_weight_does_not(tmp_path):
     torch.save({"step": 1, "model": {"w": changed}}, new / "c.pt")
     assert hr.only_packing(old, new, bad) == bad
     text = hr.report({("gate1", "sham", 1): [hr.PACKED], ("gate1", "L_off", 2): []})
-    assert "2 of 2 runs came out the same in every saved value. 1 of them also match" in text
+    assert "2 of 2 runs came out the same in every saved value. 1 of them also have" in text
     assert "| files differ, contents identical |" in text and "that failure stands" in text
 
 

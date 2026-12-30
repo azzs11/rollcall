@@ -67,3 +67,9 @@ applied to. The 66 repeats of the five batches all passed the old rule and are n
   made from the seed and the step number. A wrong draw would show up in the rollouts, which are compared.
 - The byte comparison stays in the table as a secondary check, labelled "files differ, contents identical".
 - Seed 2000's first result stays recorded as failed, with its cause.
+
+### Outcome of the eight, 30 December
+
+**All eight came out the same in every saved value** ([results/headline_reruns.md](../../results/headline_reruns.md)): four behind README result 1
+and four behind gate 1. Seven also have byte-identical checkpoint files. The eighth is seed 2000's combined run, whose first
+failure stays on record above. Decision 35's reseeded runs and gate 1's scaled arm weren't covered, and it was all on the same Mac.
