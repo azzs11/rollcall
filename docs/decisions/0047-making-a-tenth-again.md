@@ -37,3 +37,17 @@ README result 1, and gate 1's. Akchhya asked for a few of each.
   seed is written again too, and has to match.
 - **What counts as the same, and what a difference means:** as above. A deleted checkpoint is compared by the hash written down when it was
   deleted. A repeat that matches is deleted.
+
+### One difference, 30 December, and its cause
+
+Three of the eight repeats had finished when the charger came out. Two were the same: both bonuses off on seed 2004, and L's off on seed
+2007. **The third, the combined run on seed 2000, failed the check as written.** Its three kept checkpoints and its recorded hashes from step
+40 on don't match byte for byte. Its scores, metrics and rollouts all do. Nothing else was run after this was seen.
+
+**The numbers are the same and the packing isn't.** Every weight and every optimizer value in the three checkpoints is equal. Decision 35's
+batch was stopped after about six minutes and resumed from its checkpoints. A checkpoint saved by a resumed run is laid out a
+little differently, 128 bytes longer. Loading the repeat's checkpoint once and saving it again gives the stored file exactly, byte for byte, at steps
+30, 170 and 200. The 15 deleted checkpoints from step 40 on can only be compared by hash, so for them this is inferred.
+
+So the training repeated exactly and the check was too strict about the file. The rule isn't changed here. Comparing checkpoints by
+what is in them needs Akchhya's approval, and until then this counts as a failed check with a known cause.
