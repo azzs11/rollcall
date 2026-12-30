@@ -50,6 +50,15 @@ unsettled for L. These runs lost part of the task early too.
 don't know why. ([decision 45](docs/decisions/0045-how-long-a-pause-shows.md),
 [numbers](results/forgetting.md), [the 70 steps](results/group_pilot.md))
 
+On eight more fresh seeds we removed pay for 1 to 40 steps, always reading ten steps after the pause
+ended. Five steps was the shortest pause that cleared the committed noise floor for D1: 0.029 [0.014,
+0.045] against 0.018. Pauses of 1 and 2 steps left a smaller drop, above zero but under that floor. In a
+follow-up that used a floor matched to the same delay, both cleared it on average over 16 pairs, though
+not for every starting step. L wasn't resolved at any length. Like every result here, these come from
+runs where GRPO lowered the task early, before any pay started.
+([decision 46](docs/decisions/0046-how-short-a-pause-shows.md), [numbers](results/resolution_curve.md),
+[the follow-up](results/late_nudge.md))
+
 **What didn't work.** Our own phase 1 gate failed on 28 December. It asked for the task score to go up by
 0.05, and the model started at 0.988, so it couldn't. The score went down instead, by 0.02 to 0.20. Most of
 the damage is done in the first 20 steps, before any bonus is paid, and we don't know why yet. So the
