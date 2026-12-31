@@ -64,4 +64,6 @@ only writes the report.
 "Pairs needed" takes the measured effect and spread as if they were exact. On eight seeds they aren't, so treat it
 as a rough size, not a plan.
 
+It isn't on PyPI yet. When it is, it will be `rollcall-floor`: `rollcall` there is someone else's tool.
+
 It has been tried on this project's toy example. It hasn't been run on anyone else's training code yet.

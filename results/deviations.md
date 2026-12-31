@@ -1,7 +1,7 @@
 <!-- written by scripts/deviation_index.py; never edited by hand -->
 # Dated changes to the plan and the decisions
 
-148 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
+149 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
 
 ## Deviation (5)
 
@@ -59,7 +59,7 @@
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L28) | Extension, 30 December: result 1 and gate 1 |
 | 2026-12-31 | [0045](../docs/decisions/0045-how-long-a-pause-shows.md#L103) | Added 31 December, after a fresh review |
 
-## Ruling (34)
+## Ruling (35)
 
 | date | where | what |
 |---|---|---|
@@ -97,6 +97,7 @@
 | 2026-12-28 | [0042](../docs/decisions/0042-the-audit.md#L39) | Diagnostic runs (28 December 2026, ruled by Akchhya) |
 | 2026-12-28 | [0042](../docs/decisions/0042-the-audit.md#L51) | Rulings on the choices above (Akchhya, 28 December 2026) |
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L78) | Rulings, 31 December, before any run |
+| 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L89) | Ruling, 31 December: what the 16-seed test of the edge is judged on |
 
 ## Outcome or note (73)
 

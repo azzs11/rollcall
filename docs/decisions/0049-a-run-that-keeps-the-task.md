@@ -85,3 +85,17 @@ Akchhya approved the design above as it stands, 1,024 prompts included. Two more
   keeps AdamW's default decay of 0.01, at a learning rate of 1e-4, so 20 steps shrink the weights by a factor of 2e-5, about 0.002%. D1's effect stops
   being resolvable within 20 steps. The main test is now whether later updates overwrite the effect. It gets its own decision file, with
   its readings, before it runs.
+
+## Ruling, 31 December: what the 16-seed test of the edge is judged on
+
+Akchhya's ruling, made before any of the 16 seeds run and before stage 1 was read. **It was made knowing decision 46's results and those of its
+follow-up nudge.** On those runs this rule gives 5 steps under both floors, so the batch is a test of that answer on fresh seeds, not a blind choice of rule.
+
+- **Primary: "one pair is enough", as decision 46 defines it.** The mean drop has to be at least the spread of single pairs (the standard deviation over all seeds and both
+  places), and the pause has to be resolved. An answer key gets used one pair of runs at a time, so this is the question that matters.
+- **Secondary: the average-based rule of docs/resolution.md,** reported beside it with a note that it passes more easily as seeds are added. With the floor as
+  defined, ten steps after a short pause, that floor is about 0.002, so the rule comes down to the interval lying above zero. If the drops are what decision 46 measured, 16 seeds would resolve
+  one step about 99% of the time.
+
+The spread of single pairs doesn't shrink with more seeds. The primary rule also contains "resolved", which does get easier, but at 16 seeds a drop as large as that spread has
+its interval above zero almost always, so the spread decides. The lengths, the nudges and the check on single seeds get their own decision file before the batch runs.
