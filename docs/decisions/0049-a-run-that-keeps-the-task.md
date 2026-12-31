@@ -74,3 +74,14 @@ That is Akchhya's call, and it gets its own decision file.
 
 Two searches on 31 December, on early falls and KL schedules in GRPO, and on Adam's step size when gradients are small. No paper came up that tests a decaying
 KL weight against an early fall on a mastered task. 2607.12640 is still the closest and is read in part only. Two searches are not enough to say nobody has.
+
+## Rulings, 31 December, before any run
+
+Akchhya approved the design above as it stands, 1,024 prompts included. Two more rulings go with it:
+
+- **The 16-seed test of the 1-to-5-step edge waits for this result.** It runs in one batch with the repeated resolution curve, in the healthy
+  setup if one is found. If none is, it runs in the current setup, labelled.
+- **W2 no longer tests weight decay as the reason the effect fades.** This was dropped on arithmetic, before any W2 run. The trainer
+  keeps AdamW's default decay of 0.01, at a learning rate of 1e-4, so 20 steps shrink the weights by a factor of 2e-5, about 0.002%. D1's effect stops
+  being resolvable within 20 steps. The main test is now whether later updates overwrite the effect. It gets its own decision file, with
+  its readings, before it runs.
