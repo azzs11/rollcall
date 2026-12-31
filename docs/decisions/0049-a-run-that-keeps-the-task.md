@@ -119,3 +119,50 @@ computation, written before any score was opened, agrees on every arm. It also s
 - **Wrong claims don't explain the fall by themselves** (exploratory). The sft arm starts from a policy that almost never gives in to one, 0.8% of the time, and still falls. So does the arm that pays them
   a fourteenth as much.
 - **Nine changes have now failed:** four in decision 40 and five here. By the rulings above, the 16-seed edge batch runs in the current setup and carries the label "damaged early".
+
+## W2: why a pause's effect fades. Readings, 31 December, before any of its runs
+
+W1's result has its own record, [decision 50](0050-no-setup-keeps-the-task.md). **W2 runs in the current setup and carries the label "damaged early" everywhere it is reported.**
+The arms and the outcomes are Akchhya's rulings. The numbers below that turn them into a rule were set here, knowing decision 45's results. The code is `scripts/fading.py`.
+
+**Runs.** Sixteen fresh seeds, 2400 to 2415. L's and D1's pay is out for steps 100 to 109. From step 110 the paused run and its original go on under the same
+conditions, so each arm has its own original:
+
+| arm | from step 110, in both runs |
+|---|---|
+| a | as normal, pay back on |
+| b | half the learning rate |
+| c | no updates for 20 steps. **Only a check of the code, on two seeds:** neither run's weights may move. It is not a result |
+| d | no weight decay |
+| e | pay stays off |
+
+Scored 0, 10, 20 and 30 steps after the pause ends. A nudge at step 100 gives the noise floor in arm a, which is reported and decides nothing.
+
+**Reported for every arm and delay:** the gap in D1 with its 95% t interval, and **D1's level in both runs beside it**, measured above the policy GRPO started from.
+
+**The fade** is a seed's gap at 10 steps minus its gap at 30, the two delays decision 45 used. With pay off, D1 may fall in the original too, and then a gap can shrink just
+because there is less D1 to lose. So the part that a falling level explains is taken out: if the original keeps a share *k* of its level between the two delays (at most 1,
+pooled over seeds), the fade is *k* times the gap at 10, minus the gap at 30. Every reading below uses this.
+
+| outcome | what it takes |
+|---|---|
+| **overwriting** | the effect fades in (e), and the difference between the fades in (a) and (e) is less than half of (a)'s |
+| **relearning** | it doesn't fade in (e), and it fades more in (a) than in (e) |
+| **both** | it fades in (e), and more in (a) |
+
+"Fades" and "more" mean the 95% interval lies above zero. "Doesn't" and "less than half" mean its upper end is below half of (a)'s mean fade, so a wide interval never counts as no fade. If (e) fades and the
+difference isn't clear either way, it reads "overwriting, and relearning is not settled". Anything else is not settled. If (a) itself doesn't fade there is nothing to
+explain, and if less than half of D1's level is left in (e)'s original, (e) can't be read.
+
+**Beside the verdict:** (b) fading slower than (a) fits overwriting. (d) fading as fast as (a), with the difference under half of (a)'s fade, rules weight decay out
+directly. Neither changes the verdict.
+
+**How well the rule works** ([results/fading_controls.md](../../results/fading_controls.md), made-up studies with decision 45's gaps and spread). It rarely mixes up overwriting and relearning. It says relearning
+when that is true about 7 times in 10. **It is weak at "both":** when (e) fades half as much as (a), it says so about a quarter of the time and mostly leaves relearning
+open. So "relearning is not settled" must not be read as "no relearning". It also says "relearning" when, without pay, the gap shrinks only in
+step with D1's own level. The table of gaps and levels has to be read with it.
+
+**Limits.** One pause of ten steps at one place. Both pays go off together, so what fades in D1 may involve L. In (b) everything after the pause is slower, the growth
+of the gap included. L and N are shown as exploratory. A seed isn't dropped for losing the task; copies over 0.20 below their original are counted.
+
+**Time.** About 4.9 hours, scaled from decision 45's batch. It starts only on Akchhya's own typed yes.

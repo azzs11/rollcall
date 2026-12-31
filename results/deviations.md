@@ -1,7 +1,7 @@
 <!-- written by scripts/deviation_index.py; never edited by hand -->
 # Dated changes to the plan and the decisions
 
-150 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
+152 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
 
 ## Deviation (5)
 
@@ -59,7 +59,7 @@
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L28) | Extension, 30 December: result 1 and gate 1 |
 | 2026-12-31 | [0045](../docs/decisions/0045-how-long-a-pause-shows.md#L103) | Added 31 December, after a fresh review |
 
-## Ruling (35)
+## Ruling (36)
 
 | date | where | what |
 |---|---|---|
@@ -98,8 +98,9 @@
 | 2026-12-28 | [0042](../docs/decisions/0042-the-audit.md#L51) | Rulings on the choices above (Akchhya, 28 December 2026) |
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L78) | Rulings, 31 December, before any run |
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L89) | Ruling, 31 December: what the 16-seed test of the edge is judged on |
+| 2026-12-31 | [0050](../docs/decisions/0050-no-setup-keeps-the-task.md#L23) | Her ruling, 31 December: W2 runs in the current setup and is labelled "damaged early" wherever it is reported |
 
-## Outcome or note (74)
+## Outcome or note (75)
 
 | date | where | what |
 |---|---|---|
@@ -177,3 +178,4 @@
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L41) | One difference, 30 December, and its cause |
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L71) | Outcome of the eight, 30 December |
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L103) | Outcome of stage 1, 31 December: none holds |
+| 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L123) | W2: why a pause's effect fades. Readings, 31 December, before any of its runs |

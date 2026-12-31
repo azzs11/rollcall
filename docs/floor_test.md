@@ -72,7 +72,14 @@ On 31 December it ran on TRL's `GRPOTrainer` with SmolLM2-135M ([script and plan
 [report](../results/floor_test_trl.md)): 8 seeds, 16 paid steps, read 4 steps after the pay ends. Taking the bonus out of the
 last 8 paid steps, or all 16, lowers the habit on every seed. For the last 2 steps the interval includes zero.
 
-**It gives no noise floor, so it doesn't name a smallest piece.** The nudge was applied: it changes the loss on plain English
-in about the sixth decimal. But after 20 steps it hadn't changed the score on any seed, so the floor is exactly zero.
-The tool warned about this and still named 8 steps as the smallest unit resolved. It now refuses to when the floor is zero.
-To get a floor here the runs would have to be longer, or be read later. That hasn't been done.
+**It gives no noise floor, so the smallest resolvable piece on TRL is unknown.** After 20 steps the nudge hadn't changed the score on any seed, so the
+floor is exactly zero. That looks like a bug and isn't one. We ran two seeds again with and without the nudge and hashed every sampled reply
+([results/floor_trl_nudge_check.md](../results/floor_trl_nudge_check.md)): identical at all 20 steps. The nudge does get there. Every
+weight we compared moved, and so did the probabilities the sampler draws from, by about 3 parts in a million. But a reply only changes when a draw
+lands inside that sliver, and with some 2,500 tokens a run that should happen about once in 160 runs. A larger push, one part in a thousand, changes the replies from the first step.
+
+The tool warned about the zero floor and still named 8 steps as the smallest unit resolved. It now refuses to when the floor is zero.
+At this scale and reading time, this test can't measure a floor on TRL.
+
+The example also doesn't repeat to the last digit every time: one reference run differed from three later ones in the sixth
+decimal of the plain English loss, about as much as the nudge does. Its replies scored the same. We don't know why.

@@ -564,7 +564,7 @@ The commit that fixed each reading against the first file its runs wrote.
 ## Placebo and dated changes
 
 - N, never paid, was read 27 times by the drop rule and dropped 0 times.
-- 150 dated entries in results/deviations.md.
+- 152 dated entries in results/deviations.md.
 
 ## Evaluation prompts
 
@@ -627,13 +627,14 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0046-how-short-a-pause-shows.md | 79 | 69 | 5 |  |
 | 0047-making-a-tenth-again.md | 1 | 0 | 2 |  |
 | 0048-no-removal-of-top-steps.md | 6 | 0 | 0 |  |
-| 0049-a-run-that-keeps-the-task.md | 47 | 36 | 2 |  |
+| 0049-a-run-that-keeps-the-task.md | 53 | 38 | 3 |  |
+| 0050-no-setup-keeps-the-task.md | 18 | 18 | 1 |  |
 | README.md | 1 | 0 | 0 |  |
 | analysis_plan.md | 21 | 14 | 1 |  |
 | data_card.md | 12 | 0 | 0 |  |
 | decoys.md | 8 | 5 | 2 |  |
 | findings.md | 27 | 22 | 6 |  |
-| floor_test.md | 4 | 0 | 1 |  |
+| floor_test.md | 6 | 0 | 2 |  |
 | related_work.md | 162 | 0 | 0 |  |
 | resolution.md | 20 | 16 | 5 |  |
 | sibling_share.md | 3 | 3 | 1 |  |
