@@ -315,6 +315,13 @@ def controls(studies: int = 4000) -> list[str]:
     return lines[:-1]
 
 
+def same_setup(common: dict) -> bool:
+    """Whether this policy, code and settings remake the fingerprint of decision 45's stored runs.
+    W2 was first started from the policy before its trigger was rescaled, and nothing noticed."""
+    stored = fg.folder("original", fg.SEEDS[0]) / "fingerprint.txt"
+    return fg.prints(common | {"seed": fg.SEEDS[0]}, "original") == stored.read_text().strip()
+
+
 def main() -> int:
     if "--controls" in sys.argv:
         CONTROLS.write_text("\n".join(controls()) + "\n")
@@ -328,6 +335,9 @@ def main() -> int:
         print(f"{free:.1f} GB free: not started")
         return 1
     common = {"sft": str(Path(sys.argv[1]).resolve()), "shape": shape}
+    if not same_setup(common):
+        print(f"{sys.argv[1]} isn't the policy decision 45 started from: not started")
+        return 1
     with ProcessPoolExecutor(processes) as pool:
         for seed in pool.map(one_seed, [{**common, "seed": s} for s in BATCHES[batch]]):
             print(seed, "done", flush=True)

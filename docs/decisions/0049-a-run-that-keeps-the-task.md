@@ -186,4 +186,8 @@ passed, with 72%. How often the rule gives the right answer ([results/fading_con
 maths libraries. Checkpoints are written to a temporary folder and deleted as soon as the next leg has loaded them, so none are kept. The logs and scores of all 32 seeds should take about 0.4 GB,
 and five checkpoints in flight about 0.4 GB more. The guard pauses the batch under 5 GB free.
 
+**First start stopped, 31 December.** W2 was first launched from `runs/sft/main/policy.pt`, the policy before its trigger was rescaled (decision 32), instead of
+`runs/sft/rescaled/policy.pt`, which decisions 45 and 46 started from. It was stopped during batch 1, before any seed was finished or any score opened, and started again from the right policy on
+the same seeds. The script now refuses a policy that doesn't remake decision 45's fingerprint. Rules, seeds and batches are unchanged.
+
 These chances take the spread between seeds from decision 45. If the seeds vary more here, the real chances are lower.
