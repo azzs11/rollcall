@@ -1,7 +1,7 @@
 <!-- written by scripts/deviation_index.py; never edited by hand -->
 # Dated changes to the plan and the decisions
 
-157 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
+158 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
 
 ## Deviation (5)
 
@@ -28,7 +28,7 @@
 | 2026-12-31 | [0024](../docs/decisions/0024-what-bergson-cannot-see.md#L8) | Correction, 31 December 2026: the finding about L does not hold for the policy the experiments use |
 | 2026-12-31 | [0046](../docs/decisions/0046-how-short-a-pause-shows.md#L166) | Error found, 31 December: the code did not follow the written definition |
 
-## Changed (28)
+## Changed (29)
 
 | date | where | what |
 |---|---|---|
@@ -60,6 +60,7 @@
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L28) | Extension, 30 December: result 1 and gate 1 |
 | 2026-12-31 | [0023](../docs/decisions/0023-query-prompts.md#L70) | To be measured again: what counts as unchanged, 31 December 2026 |
 | 2026-12-31 | [0045](../docs/decisions/0045-how-long-a-pause-shows.md#L103) | Added 31 December, after a fresh review |
+| 2027-01-01 | [0023](../docs/decisions/0023-query-prompts.md#L101) | Outcome, 1 January 2027: unchanged |
 
 ## Ruling (36)
 

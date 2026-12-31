@@ -97,3 +97,14 @@ correction. Whatever comes out, the outcome is added here with its date.
 
 This covers the first steps of GRPO only. The check on later policies promised at the top of this
 page is still to do before the analysis plan freezes.
+
+### Outcome, 1 January 2027: unchanged
+
+Measured once, on 136 rollouts from the first 7 steps
+([results/query_noise_rescaled.md](../../results/query_noise_rescaled.md)). All four counts pass by the
+rule above, so 64 stays for L, D1 and N, and 512 for D2. The table in decision 24 stands and needed no
+second run.
+
+There is less room than the first table showed. Under decision 19's form L now needs all 64, with 0.94
+at 32 and 0.97 at 64, and D2 needs all 512, with 0.93 at 256 and 0.96 at 512. The check on later
+policies, still to do, should look at those two first.
