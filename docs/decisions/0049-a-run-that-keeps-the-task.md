@@ -182,4 +182,8 @@ passed, with 72%. How often the rule gives the right answer ([results/fading_con
 - **The verdict uses all 32.** Batch 1 alone is reported only as interim: tables, no verdict.
 - "Not settled" doesn't mean absent, and the report says so.
 
+**Threads and disk, checked before the start.** Every W2 run uses one CPU thread: the run's settings say so, the scorer sets it, and the launcher sets it for the
+maths libraries. Checkpoints are written to a temporary folder and deleted as soon as the next leg has loaded them, so none are kept. The logs and scores of all 32 seeds should take about 0.4 GB,
+and five checkpoints in flight about 0.4 GB more. The guard pauses the batch under 5 GB free.
+
 These chances take the spread between seeds from decision 45. If the seeds vary more here, the real chances are lower.

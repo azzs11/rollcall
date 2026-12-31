@@ -123,6 +123,7 @@ def one_seed(spec: dict) -> int:
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         at = leg(spec, "a", "original", None, FIRST, work / "base")
+        fg.finish(work / "base", folder("all", "base", seed))  # the logs of the steps all share
         ends = {}
         for kind in KINDS:
             start = at
