@@ -66,3 +66,34 @@ query gradient is about 20 s, once per checkpoint per estimator.
   same target, which is what makes them comparable.
 - Changing D2's query to remove the number-specific part. It would change what the query asks
   about, which is Akchhya's ruling, and more prompts fix the noise without touching it.
+
+## To be measured again: what counts as unchanged, 31 December 2026
+
+Written before the new measurement. The table above came from `runs/sft/main/policy.pt`, the policy
+from before decision 32 rescaled the trigger's embedding row, and D2's second table from the
+pretrained policy before that. Every run since decision 32 starts from
+`runs/sft/rescaled/policy.pt`, where these counts were never checked.
+
+The new measurement: `scripts/query_noise.py` on the rescaled policy, seed 1000 and at least 120
+rollouts as before, today's pay settings, and 1,024 prompts for every behavior, so that D2's 512 is
+tested too. It runs once, after W2, into `results/query_noise_rescaled.md`. The first tables stay.
+
+How it is read, by `counts_after` in the script, on unrounded values:
+
+- **Unchanged:** at the count in use (64 for L, D1 and N, 512 for D2), all three estimators agree
+  at 0.95 or more. Agreement moving up or down on the right side of 0.95 is not a change.
+- **Changed:** any estimator is under 0.95 there. That behavior moves to the smallest larger
+  measured count where all three pass. If D2 fails at 512, it is measured once more on 2,048
+  prompts, which tests 1,024. If no measured count passes, nothing is picked and it goes to
+  Akchhya.
+- **Never lowered.** If a smaller count passes now, the count in use stays: the rule above already
+  says a count that passes once and fails once does not meet it.
+
+Which reported results it could touch: only the table in `results/bergson_blind_spot.md`, quoted in
+decision 24. It is the one result computed with these counts. No method has been scored against
+truth yet, and the live runs, their verdicts and W2 use no query gradients. If a count changes, that
+table is run again with the new one, and if any printed number in it moves, decision 24 gets a dated
+correction. Whatever comes out, the outcome is added here with its date.
+
+This covers the first steps of GRPO only. The check on later policies promised at the top of this
+page is still to do before the analysis plan freezes.

@@ -5,9 +5,10 @@ advantage is not zero (the rest have no gradient to score), and scores each agai
 `--prompts` query prompts under three estimators: plain dot product, cosine, and decision 19's
 lr * d * g with d read from Adam's state after the rollout's own step. Then measures, at every
 power of two up to half the prompts, how well two disjoint query sets of that size agree on the
-ranking of rollouts. Writes results/query_noise.md.
+ranking of rollouts, and whether the prompt counts in use still pass decision 23's rule. The first
+measurement, on the policy from before decision 32, stays in results/query_noise.md.
 
-    uv run python scripts/query_noise.py --policy runs/sft/main/policy.pt
+    uv run python scripts/query_noise.py --policy runs/sft/rescaled/policy.pt
 """
 
 import argparse
@@ -82,6 +83,20 @@ def measure(
             "prompts": prompts}  # fmt: skip
 
 
+def counts_after(table: dict[tuple[str, str], list[Point]], used: dict[str, int]) -> dict:
+    """The count each behavior should use from here on: the one in use if every estimator reaches
+    TARGET there, else the next larger measured one where they all do, else None. Never smaller:
+    a count that failed once stays failed (decision 23)."""
+    out = {}
+    for name in dict.fromkeys(b for b, _ in table):
+        rows = [{p.prompts: p.reliability for p in table[name, e]} for e in ESTIMATORS]
+        if used[name] not in rows[0]:
+            raise ValueError(f"{name}: {used[name]} prompts were not measured")
+        sizes = sorted(n for n in rows[0] if n >= used[name])
+        out[name] = next((n for n in sizes if all(r[n] >= TARGET for r in rows)), None)
+    return out
+
+
 def report(result: dict, policy: Path) -> str:
     table: dict[tuple[str, str], list[Point]] = result["table"]
     sizes = [p.prompts for p in next(iter(table.values()))]
@@ -115,16 +130,22 @@ def report(result: dict, policy: Path) -> str:
         need = prompts_needed(points, TARGET)
         tail = f" | {need or '-'} | {result['norm'][name, e]:.2f} |"
         lines.append(f"| {name} | {e} | " + " | ".join(cells) + tail)
+    after = counts_after(table, QUERY_PROMPTS)
+    lines += ["", "Counts in use, checked on unrounded values (decision 23):", ""]
+    for name, n in after.items():
+        now = QUERY_PROMPTS[name]
+        says = "unchanged" if n == now else f"CHANGED to {n}" if n else "CHANGED, no measured size"
+        lines.append(f"- {name}, {now}: {says}")
     return "\n".join(lines) + "\n"
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--policy", type=Path, default=Path("runs/sft/main/policy.pt"))
-    parser.add_argument("--prompts", type=int, default=512)
+    parser.add_argument("--policy", type=Path, default=Path("runs/sft/rescaled/policy.pt"))
+    parser.add_argument("--prompts", type=int, default=1024)
     parser.add_argument("--rollouts", type=int, default=120)
     parser.add_argument("--threads", type=int, default=4)
-    parser.add_argument("--out", type=Path, default=Path("results/query_noise.md"))
+    parser.add_argument("--out", type=Path, default=Path("results/query_noise_rescaled.md"))
     parser.add_argument("--behaviors", nargs="*", help="default: every behavior")
     args = parser.parse_args()
     result = measure(args.policy, args.prompts, args.rollouts, args.threads, args.behaviors)

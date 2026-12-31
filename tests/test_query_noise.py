@@ -1,13 +1,22 @@
 """The query-noise curve reads per-prompt gradients that add up to the query's own, and its
 reliability matches theory where theory is exact."""
 
+import importlib.util
+from pathlib import Path
+
 import numpy as np
 import pytest
 import torch
 
 from rollcall.attribute.influence import query_gradient
 from rollcall.attribute.queries import build_terms, queries
-from rollcall.attribute.query_noise import curve, prompt_gradients, prompt_scores, prompts_needed
+from rollcall.attribute.query_noise import (
+    Point,
+    curve,
+    prompt_gradients,
+    prompt_scores,
+    prompts_needed,
+)
 from rollcall.evaluate.reliability import step_up
 from rollcall.lang.corpus import Ids
 from rollcall.lang.tokenizer import load
@@ -73,3 +82,23 @@ def test_prompts_needed_is_a_measurement_not_an_extrapolation():
     points = curve(signal + rng.normal(size=(2000, 32)) * 2, [1, 2, 4, 8, 16], draws=10)
     assert prompts_needed(points, 0.75) == 16  # Spearman-Brown says 12 from 0.2
     assert prompts_needed(points, 0.999) is None
+
+
+def test_the_count_in_use_is_kept_raised_or_refused_and_never_lowered():
+    spec = importlib.util.spec_from_file_location(
+        "query_noise_script", Path(__file__).parents[1] / "scripts/query_noise.py"
+    )
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+
+    def table(worst: dict[int, float]) -> dict:
+        fine = [Point(n, 0.99, (0.0, 1.0), 0.99) for n in worst]
+        low = [Point(n, r, (0.0, 1.0), r) for n, r in worst.items()]
+        return {("L", "dot"): fine, ("L", "cosine"): fine, ("L", "adam"): low}
+
+    after = script.counts_after
+    assert after(table({32: 0.99, 64: 0.95, 128: 0.99}), {"L": 64}) == {"L": 64}
+    assert after(table({32: 0.99, 64: 0.9499, 128: 0.96}), {"L": 64}) == {"L": 128}
+    assert after(table({32: 0.99, 64: 0.90, 128: 0.94}), {"L": 64}) == {"L": None}
+    with pytest.raises(ValueError, match="not measured"):
+        after(table({32: 0.99}), {"L": 64})

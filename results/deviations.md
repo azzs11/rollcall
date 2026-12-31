@@ -1,7 +1,7 @@
 <!-- written by scripts/deviation_index.py; never edited by hand -->
 # Dated changes to the plan and the decisions
 
-154 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
+156 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
 
 ## Deviation (5)
 
@@ -28,7 +28,7 @@
 | 2026-12-31 | [0024](../docs/decisions/0024-what-bergson-cannot-see.md#L8) | Correction, 31 December 2026: the finding about L does not hold for the policy the experiments use |
 | 2026-12-31 | [0046](../docs/decisions/0046-how-short-a-pause-shows.md#L166) | Error found, 31 December: the code did not follow the written definition |
 
-## Changed (27)
+## Changed (28)
 
 | date | where | what |
 |---|---|---|
@@ -58,6 +58,7 @@
 | 2026-12-30 | [0046](../docs/decisions/0046-how-short-a-pause-shows.md#L117) | Follow-up, 30 December: a nudge as old as the later pauses |
 | 2026-12-30 | [0046](../docs/decisions/0046-how-short-a-pause-shows.md#L144) | Outcome of the follow-up, 30 December |
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L28) | Extension, 30 December: result 1 and gate 1 |
+| 2026-12-31 | [0023](../docs/decisions/0023-query-prompts.md#L70) | To be measured again: what counts as unchanged, 31 December 2026 |
 | 2026-12-31 | [0045](../docs/decisions/0045-how-long-a-pause-shows.md#L103) | Added 31 December, after a fresh review |
 
 ## Ruling (36)
@@ -101,7 +102,7 @@
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L89) | Ruling, 31 December: what the 16-seed test of the edge is judged on |
 | 2026-12-31 | [0050](../docs/decisions/0050-no-setup-keeps-the-task.md#L23) | Her ruling, 31 December: W2 runs in the current setup and is labelled "damaged early" wherever it is reported |
 
-## Outcome or note (76)
+## Outcome or note (77)
 
 | date | where | what |
 |---|---|---|
@@ -178,6 +179,7 @@
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L23) | Outcome, 30 December |
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L41) | One difference, 30 December, and its cause |
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L71) | Outcome of the eight, 30 December |
+| 2026-12-31 | [0024](../docs/decisions/0024-what-bergson-cannot-see.md#L116) | Dropped, 31 December 2026: do the skipped weights help predict a removal? |
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L103) | Outcome of stage 1, 31 December: none holds |
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L123) | W2: why a pause's effect fades. Readings, 31 December, before any of its runs |
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L189) | First start stopped, 31 December |

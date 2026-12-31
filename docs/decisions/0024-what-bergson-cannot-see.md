@@ -112,3 +112,12 @@ method's own treatment and nothing else.
 Measured on the pretrained policy, before any GRPO. After the combined arm has paid for L, more of
 L may have moved into the decoder; the dev runs will say. The unseen share is a ratio of variances
 and the two parts can covary, which is why the rank and top-8 columns are the ones to read.
+
+## Dropped, 31 December 2026: do the skipped weights help predict a removal?
+
+The follow-up would have asked whether scores from all the weights predict retraining better than
+scores from the part Bergson tracks. Akchhya's ruling is to drop it. It needed about 4 hours, it
+needed replayed training as the truth, which decision 38 ruled out, and its best example, L, is gone
+with the correction at the top of this page. It was never run on the right policy: a short trial
+had used the one from before the rescaling, and nothing is reported from it. The upstream issue
+planned under "Not done" is dropped with it.
