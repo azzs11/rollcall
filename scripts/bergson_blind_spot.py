@@ -7,7 +7,7 @@ behavior's query and for the plain and decision-19 forms of the score, this repo
 score variance across rollouts that the unseen blocks carry, and how well the seen part alone
 ranks rollouts against the whole score. Writes results/bergson_blind_spot.md.
 
-    uv run python scripts/bergson_blind_spot.py --policy runs/sft/main/policy.pt
+    uv run python scripts/bergson_blind_spot.py --policy runs/sft/rescaled/policy.pt
 """
 
 import argparse
@@ -105,7 +105,7 @@ def report(result: dict, policy: Path) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--policy", type=Path, default=Path("runs/sft/main/policy.pt"))
+    parser.add_argument("--policy", type=Path, default=Path("runs/sft/rescaled/policy.pt"))
     parser.add_argument("--rollouts", type=int, default=120)
     parser.add_argument("--threads", type=int, default=3)
     parser.add_argument("--out", type=Path, default=Path("results/bergson_blind_spot.md"))

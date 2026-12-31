@@ -71,7 +71,7 @@ Built and mostly unused: there is no answer key yet that's worth grading them on
 - [21](0021-spans-and-controls.md) Scores by span, and the controls every method has to beat.
 - [22](0022-confidence-line-and-top-k-removal.md) When a method counts as confident. *Its removal check rests on replay and needs a new design.*
 - [23](0023-query-prompts.md) How many prompts each query averages.
-- [24](0024-what-bergson-cannot-see.md) What Bergson's default modules leave out.
+- [24](0024-what-bergson-cannot-see.md) What Bergson's default modules leave out. *Its finding about L was measured before 32's rescaling and is withdrawn.*
 - [25](0025-tracin-for-rollouts.md) TracInCP for rollouts.
 - [26](0026-where-the-query-gradient-is-taken.md) Where each method takes the query's gradient.
 - [27](0027-estimator-against-truth.md) How a method is scored against truth.

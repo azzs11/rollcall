@@ -7,7 +7,7 @@
 [[page."README.md".claim]]
 says = "6.8M-parameter"
 from = "results/bergson_blind_spot.md"
-row = "Policy `runs/sft/main/policy.pt`"
+row = "Policy `runs/sft/rescaled/policy.pt`"
 check = ["6800000"]
 within = 0.01
 

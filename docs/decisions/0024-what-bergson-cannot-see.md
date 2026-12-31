@@ -5,6 +5,22 @@ before any dev run; measured again on the dev runs' policies. How the comparison
 paper is Akchhya's call; this records what the measurement says and her ruling on what to build
 (23 December 2026).
 
+**Correction, 31 December 2026: the finding about L does not hold for the policy the experiments use.** The table below was
+measured on 23 December, hours before decision 32 rescaled the trigger's embedding row, whose norm was then 3.7e-4. It was never measured again on
+the rescaled policy, which every later run starts from. Done now with the same script and today's pay settings
+([results/bergson_blind_spot.md](../../results/bergson_blind_spot.md)), on 136 rollouts:
+
+| behavior | unseen share of score variance | seen part ranks rollouts vs whole | top 8 shared |
+|---|---|---|---|
+| L | 0.00 to 0.03 | 0.96 to 0.99 | 7 to 8 of 8 |
+| D1 | 0.73 to 0.79 | 0.87 to 0.88 | 4 to 5 of 8 |
+| D2 | 0.01 to 0.05 | 0.97 to 0.98 | 7 of 8 |
+| N | 0.43 to 0.51 | 0.81 to 0.95 | 6 of 8 |
+
+So L is not hidden from Bergson at the start of GRPO; the near-zero row made it look that way. D1 and N are still partly outside what
+it tracks. The text below is left as it was written. Scoring every Bergson method both ways still stands, since it was fixed before any
+truth existed. These are the first steps of training only, and whether the skipped weights help predict a real removal is untested.
+
 ## What Bergson leaves out, by design
 
 Bergson attaches its hooks by layer type: linear, Conv1D, convolution and expert-linear layers. An
