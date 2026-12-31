@@ -17,7 +17,9 @@ on the same draws, averaged over seeds. Call it δ(*u*).
 
 **Noise floor**, σ. The standard deviation of that same difference when nothing is removed and the weights
 are only nudged by one unit in the last place. It's the noise in *one* paired difference. It depends on
-the setup, the behavior and both steps, so it's measured each time and never carried over.
+the setup, the behavior and both steps, so it's measured each time and never carried over. When pieces
+starting at different steps are averaged, each is held to a nudge made at its own step. `noise_floor` in
+`src/rollcall/floor.py` is this definition in code, and it refuses a nudge from any other step.
 
 **Resolved.** With *R* paired runs and confidence 1 − α, a unit is resolved if
 
@@ -49,15 +51,22 @@ Read that as an upper limit on how coarse it has to be, not as a constant of GRP
   short" with "had time to recover". The two can only be separated by reading each span soon after it
   ends, or by letting every span run to the end of the pay.
 
-**Read ten steps after the pause, it is 5 steps for D1.** The lengths tested were 1, 2, 5, 10, 20 and 40, on eight fresh seeds
-with two pairs each ([results/resolution_curve.md](../results/resolution_curve.md)). One rollout wasn't
-resolved. L had no resolution at any length: it doesn't drop after a pause.
+**Read ten steps after the pause, it is between 1 and 5 steps for D1.** The lengths tested were 1, 2, 5, 10, 20 and 40, on
+eight fresh seeds with two starting steps each ([results/resolution_curve.md](../results/resolution_curve.md)). Five steps and
+up are resolved whichever way the floor is set. Below that it depends on the floor:
 
-One and two steps do leave an effect: both drops are above zero, and both are under the floor. For half the pauses
-that nudge was 20 steps older than the pause. We ran it again at the right age, after seeing the result, and both then clear
-it, on average over 16 pairs. That's a follow-up and the committed answer stays 5
-([decision 46](decisions/0046-how-short-a-pause-shows.md)). Both kinds of answer come from models that had lost some of their
-task before any bonus was paid.
+- **5 steps by the analysis as coded and committed.** It used one nudge, at step 100, for every pause.
+- **1 step by the definition on this page,** where the floor belongs to the step training is changed at. That needed a nudge at step
+  120 as well, run after the result was known ([results/late_nudge.md](../results/late_nudge.md)).
+- **2 steps as coded, if seed 2203 is left out.** That seed makes up more than half of the coded floor
+  ([results/floor_by_seed.md](../results/floor_by_seed.md)).
+
+The code and this page disagreed before the runs, and we found that only afterwards. It's recorded as an error, and neither answer
+replaces the other ([decision 46](decisions/0046-how-short-a-pause-shows.md)). At 1 and 2 steps the effect is an average over
+seeds, and neither starting step supports both lengths alone.
+
+Masking one rollout paid for D1 wasn't resolved. L had no resolution at any length: it doesn't drop after a pause, and after 20
+steps without pay it rose. All of this comes from models that had lost some of their task before any bonus was paid.
 
 ## How many runs an effect takes
 

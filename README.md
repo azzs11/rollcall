@@ -41,8 +41,9 @@ healthy either: GRPO damaged the task early in all of them, before any bonus was
 [earlier replays](results/task_check.md))
 
 **4. A short pause in the bonus leaves a mark, and the mark fades.** We switched both bonuses off for ten
-steps, on eight fresh seeds. Ten steps after the pause, D1 was down by 0.055 [0.046, 0.065], on every
-seed. We could detect it up to 10 steps after the pause, but not at 20. That's why it matters when you
+steps, on eight fresh seeds. About a tenth of the pay stayed on: small bonuses paid at random, without
+regard to either habit. Ten steps after the pause, D1 was down by 0.055 [0.046, 0.065], on every
+seed. The whole interval was above the noise floor up to 10 steps after the pause, but not at 20. That's why it matters when you
 look: read after step 169, only a 70-step stretch was big enough to use, for both habits, and shorter ones had
 faded or never showed. Masking a single rollout live, read that late, was below the noise for D1 and
 unsettled for L. These runs lost part of the task early too.
@@ -51,13 +52,33 @@ don't know why. ([decision 45](docs/decisions/0045-how-long-a-pause-shows.md),
 [numbers](results/forgetting.md), [the 70 steps](results/group_pilot.md))
 
 On eight more fresh seeds we removed pay for 1 to 40 steps, always reading ten steps after the pause
-ended. Five steps was the shortest pause that cleared the committed noise floor for D1: 0.029 [0.014,
-0.045] against 0.018. Pauses of 1 and 2 steps left a smaller drop, above zero but under that floor. In a
-follow-up that used a floor matched to the same delay, both cleared it on average over 16 pairs, though
-not for every starting step. L wasn't resolved at any length. Like every result here, these come from
-runs where GRPO lowered the task early, before any pay started.
-([decision 46](docs/decisions/0046-how-short-a-pause-shows.md), [numbers](results/resolution_curve.md),
-[the follow-up](results/late_nudge.md))
+ended. **Pauses of 5 steps or more clearly show in D1. The shortest pause that shows is somewhere between 1
+and 5 steps, depending on how the noise floor is set:**
+
+| noise floor | shortest pause that shows |
+|---|---|
+| as coded and committed: one nudge, at step 100, for every pause | 5 steps |
+| as our written definition says: a nudge where each pause starts | 1 step |
+| as coded, leaving out seed 2203, which makes up more than half of it | 2 steps |
+
+The first two should have been the same. Our code didn't follow the definition we had written down, and we
+noticed only after seeing the result. The second and third rows were worked out after that too. Neither of
+the first two replaces the other.
+
+Five steps lowered D1 by 0.029 [0.014, 0.045], against a floor of 0.018 as coded and 0.0035 as defined. One
+and two steps lowered it by 0.010 [0.003, 0.017] and 0.013 [0.004, 0.021]. Those are averages over eight
+seeds with two starting steps each, and neither starting step supports both lengths by itself. The test here
+asks for the average to reach the floor. The ten-step test above asks for the whole interval to be over it,
+and by that stricter test, with the floor as coded, the shortest pause would be 10 steps.
+
+Masking one rollout paid for D1 didn't show. Masking one paid for L did lower D1, by 0.004 [0.001, 0.008],
+but that's one of many side comparisons and may be chance. L never dropped enough to count at any length.
+*Exploratory:* after 20 steps without pay it rose, by 0.013 [0.006, 0.021], and we don't know why.
+
+Like every result here, these come from one small model, in runs where GRPO lowered the task early, before
+any pay started. ([decision 46](docs/decisions/0046-how-short-a-pause-shows.md),
+[numbers](results/resolution_curve.md), [the floor as defined](results/late_nudge.md),
+[seed by seed](results/floor_by_seed.md))
 
 **What didn't work.** Our own phase 1 gate failed on 28 December. It asked for the task score to go up by
 0.05, and the model started at 0.988, so it couldn't. The score went down instead, by 0.02 to 0.20. Most of

@@ -70,6 +70,8 @@ seen in a search summary only, not read).
 
 ## Outcome, 30 December
 
+*The code behind this answer did not follow the written definition of the floor. See the entry of 31 December at the end.*
+
 All runs finished, and steps 100 to 119 repeated exactly on all eight seeds. Tables in
 [results/resolution_curve.md](../../results/resolution_curve.md). Separate code, written before any result was read,
 gives the same verdicts.
@@ -160,3 +162,49 @@ one and two steps failed because the nudge was too old.
 - **One step is the shortest pause there is,** so this doesn't find the edge. Below it there are only parts of a step, and one masked rollout wasn't
   resolved.
 - **L is still not resolved at any length.**
+
+## Error found, 31 December: the code did not follow the written definition
+
+A fresh review by a session that had not seen the work raised ten objections. Akchhya ruled on 31 December that all ten stand. No run was
+made and no published number changed. The new table is [results/floor_by_seed.md](../../results/floor_by_seed.md), from stored scores
+and logs, exploratory.
+
+**The error.** docs/resolution.md, committed on 28 December (f1e1767), says the floor depends on the step where training is changed and the
+step where it is read. This decision says it uses that definition "unchanged". But its run table and `floor()` in
+scripts/resolution_curve.py, committed on 29 December (f0d9cd9), use the nudge at step 100 for the pauses from step 120 too. So the
+definition and the code disagreed before any run. The outcome above calls that a mistake in the design. It is also a departure from
+our own written rule.
+
+**The two answers stand side by side, and neither replaces the other:**
+
+| floor | shortest pause resolved for D1 | when it was worked out |
+|---|---|---|
+| as coded and committed | 5 steps | by the script committed before the runs |
+| as defined in docs/resolution.md | 1 step | needed a nudge at step 120, run after the result |
+| as coded, without seed 2203 | 2 steps | after the result, as a sensitivity check |
+
+**How the result is stated from now on:** pauses of 5 steps or more are resolved in D1 either way, whichever seed is left out and from either
+starting step. The shortest pause resolved lies between 1 and 5 steps. "The committed answer stays 5 steps", above, means the answer of the
+committed code. It is not the edge.
+
+**The other objections, and what they change in the reading:**
+
+- **The coded floor is mostly one seed.** Seed 2203 makes up 57%, 57% and 70% of the squared floor at 1, 2 and 5 steps. Leaving out any
+  other single seed keeps the answer at 5. The floor as defined is lopsided too: seed 2201 makes up 72% of it at 1 step, but there the answer is 1
+  whichever seed is left out. Neither floor has an interval in the published tables.
+- **Neither starting step supports both short pauses.** With the floor as defined, the pauses from step 100 give 2 steps, and those from step 120
+  give 5. One step comes only from pooling them. The 16 pairs are eight seeds with two pairs each, not 16 separate tests.
+- **One masked rollout did pass the rule, for the other behavior.** Masking one paid for L lowered D1. It was not a judged comparison and is one
+  of many, so it is not evidence that one rollout resolves. But "one rollout doesn't show" is too flat.
+- **The pause leaves decoy pay on.** About a tenth of the original's bonus is still paid in the paused steps. It goes to rollouts chosen without
+  regard to either behavior, so it should not make the drop, but it is part of what was done.
+- **Two rules for "clear of noise".** Decision 45's asks for the whole interval over the floor. By that rule, with the coded floor, the
+  shortest pause here is 10 steps.
+- **What the follow-up matched** is the step where the nudge starts. The delay to the reading step was the same checkpoint already.
+- **L moved the other way.** After 20 steps it rose on all eight seeds, by more than its floor. The rule only counts drops. For
+  small drops in L there was little chance of passing: the controls find one of 0.0025 19% of the time.
+- **Growth with length is not shown between 1 and 2 steps.** Each longer pause after that lowers D1 more than the one before.
+- **The masked rollout is a different change.** Pauses subtract the bonus and recompute the group's advantages. The mask zeroes one rollout's whole
+  advantage, task part included, and leaves the rest of the group as it was. It is not a pause shorter than one step.
+
+**What would settle the edge:** fresh seeds, a nudge at each starting step, and several nudges per seed. Not planned here.

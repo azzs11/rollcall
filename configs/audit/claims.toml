@@ -79,6 +79,48 @@ under = "## L: exploratory"
 row = "**L ten steps after a pause"
 
 [[page."README.md".claim]]
+says = "0.029 [0.014, 0.045]"
+from = "results/resolution_curve.md"
+under = "## D1"
+row = "| 5 steps of pay"
+
+[[page."README.md".claim]]
+says = "a floor of 0.018 as coded"
+from = "results/resolution_curve.md"
+under = "## D1"
+row = "| 5 steps of pay"
+
+[[page."README.md".claim]]
+says = "0.0035 as defined"
+from = "results/late_nudge.md"
+under = "## D1"
+row = "| 5 steps of pay"
+
+[[page."README.md".claim]]
+says = "0.010 [0.003, 0.017]"
+from = "results/resolution_curve.md"
+under = "## D1"
+row = "| 1 steps of pay"
+
+[[page."README.md".claim]]
+says = "0.013 [0.004, 0.021]"
+from = "results/resolution_curve.md"
+under = "## D1"
+row = "| 2 steps of pay"
+
+[[page."README.md".claim]]
+says = "0.004 [0.001, 0.008]"
+from = "results/resolution_curve.md"
+under = "## D1"
+row = "| one_L"
+
+[[page."README.md".claim]]
+says = "0.013 [0.006, 0.021]"
+from = "results/resolution_curve.md"
+under = "## L"
+row = "| 20 steps of pay"
+
+[[page."README.md".claim]]
 says = "go up by 0.05"
 from = "results/gate1_task.md"
 row = "The condition asks"

@@ -1,7 +1,7 @@
 <!-- written by scripts/audit.py; never edited by hand -->
 # Audit
 
-1030 stored runs, 27 readings, 40 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
+1030 stored runs, 28 readings, 47 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
 
 | check | hard | flags | could not be checked |
 |---|---|---|---|
@@ -420,6 +420,7 @@ The commit that fixed each reading against the first file its runs wrote.
 | decision 8: 0.05 below the starting policy, on runs that existed | 1777d4e | 4092 min AFTER | ruled after the fall had been seen; on these runs it is a label only |
 | decision 40: warm-up test | 1777d4e | 75 min before |  |
 | decision 40: fewer wrong claims, half the learning rate, both | efe1445 | 18 min before |  |
+| decision 49: the screen for a setup that keeps the task | 9f7a0e3 | not run yet |  |
 | decision 41: does the cause sit in one block of the paid steps | eef8de9 | 9 min before |  |
 | decision 43: a nudge, live and in replay | 867f97b | 857 min before |  |
 | decision 45: how long a pause shows, and replay on fresh seeds | 937c509 | 172 min before |  |
@@ -600,10 +601,11 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0042-the-audit.md | 7 | 5 | 1 |  |
 | 0043-how-a-nudge-grows.md | 32 | 27 | 2 |  |
 | 0044-can-subsets-rank-methods.md | 16 | 15 | 2 |  |
-| 0045-how-long-a-pause-shows.md | 46 | 43 | 2 |  |
-| 0046-how-short-a-pause-shows.md | 73 | 63 | 4 |  |
+| 0045-how-long-a-pause-shows.md | 46 | 43 | 3 |  |
+| 0046-how-short-a-pause-shows.md | 79 | 69 | 5 |  |
 | 0047-making-a-tenth-again.md | 1 | 0 | 2 |  |
 | 0048-no-removal-of-top-steps.md | 6 | 0 | 0 |  |
+| 0049-a-run-that-keeps-the-task.md | 28 | 17 | 1 |  |
 | README.md | 1 | 0 | 0 |  |
 | analysis_plan.md | 21 | 14 | 1 |  |
 | data_card.md | 12 | 0 | 0 |  |
@@ -611,7 +613,7 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | findings.md | 27 | 22 | 6 |  |
 | floor_test.md | 4 | 0 | 0 |  |
 | related_work.md | 156 | 0 | 0 |  |
-| resolution.md | 20 | 16 | 3 |  |
+| resolution.md | 20 | 16 | 5 |  |
 | sibling_share.md | 3 | 3 | 1 |  |
 
 ## What is covered

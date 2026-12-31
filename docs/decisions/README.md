@@ -55,7 +55,9 @@ when to look), and [40](0040-does-a-warmup-stop-the-early-fall.md) (the early da
 - [43](0043-how-a-nudge-grows.md) A rounding-sized nudge is enough to make a replay lose the task.
 - [44](0044-can-subsets-rank-methods.md) Truth from random halves of the steps isn't worth building here.
 - [45](0045-how-long-a-pause-shows.md) Ten steps without pay show ten steps later and are out of reach by twenty. Fresh seeds.
-- [46](0046-how-short-a-pause-shows.md) Read ten steps later, five steps without pay is the shortest pause that shows, for D1. One and two steps clear a floor of the right age, in a follow-up run after the result was known.
+- [46](0046-how-short-a-pause-shows.md) Read ten steps later, five steps or more without pay clearly show in D1. The shortest pause that shows is between 1 and 5 steps: 5 as coded, 1 by the written definition of the floor. *The code didn't follow that definition, an error found afterwards.*
+
+- [49](0049-a-run-that-keeps-the-task.md) Five more ways to keep the task from the first step, and what would count as healthy. *Not run yet.*
 
 ## Scoring attribution methods
 

@@ -99,3 +99,10 @@ that is one of 35 N intervals in the table.
 
 **All eight originals were over 0.05 below the starting policy on the task at a step read here.** This is about models that
 had lost some of their task. It is also one length of pause, and pay came back afterwards.
+
+**Added 31 December, after a fresh review.** Two things the text above leaves out. No reading changes.
+
+- A pause here takes out L's and D1's pay, but the blind decoys stay paid. They are about a tenth of the
+  original's bonus in the paused steps ([results/floor_by_seed.md](../../results/floor_by_seed.md)).
+- "Resolvable" here asks for the whole interval over the floor. Decision 46 asks only for the mean, so the two can't be put side by side
+  without saying so. By decision 46's rule this pause would still be resolved at 20 steps, and not at 30.
