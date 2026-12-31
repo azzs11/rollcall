@@ -175,3 +175,9 @@ name = "decision 46, follow-up: pauses held to a nudge of their own age"
 commit = "c7270b8"
 decision = "0046"
 runs = ["runs/tuning/rescaled/late_nudge"]
+
+[[reading]]
+name = "decision 49, W2: why a pause's effect fades"
+commit = "9d9c90c"
+decision = "0049"
+runs = ["runs/tuning/rescaled/fading"]

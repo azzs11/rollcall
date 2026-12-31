@@ -17,6 +17,7 @@ from rollcall.audit import claims, integrity, measurement, verdicts  # noqa: E40
 from rollcall.audit.runs import (  # noqa: E402
     advantages_of,
     bad_scores,
+    find_runs,
     prompt_type,
     repeats,
     spikes,
@@ -120,6 +121,47 @@ def test_declared_settings_come_from_the_name(rel, pay, kl, scaled):
 def test_a_pause_is_read_from_the_folder(rel, paused, last):
     got = declared(f"tuning/rescaled/{rel}/seed=2200")
     assert (got.pay, got.paused, got.last) == ({"L": 1.0, "D1": 0.25}, paused, last)
+
+
+@pytest.mark.parametrize(
+    ("rel", "paused", "last", "lr"),
+    [
+        ("all/base", None, 99, 1e-4),
+        ("all/original", None, 109, 1e-4),
+        ("all/nudged", None, 109, 1e-4),
+        ("all/paused", (100, 109), 109, 1e-4),
+        ("a/paused", (100, 109), 139, 1e-4),
+        ("b/original", None, 139, 5e-5),
+        ("e/original", (110, 139), 139, 1e-4),
+        ("e/paused", (100, 139), 139, 1e-4),
+    ],
+)
+def test_the_pay_of_each_arm_of_w2_is_what_its_script_sets(rel, paused, last, lr):
+    import fading
+
+    got = declared(f"tuning/rescaled/fading/{rel}/seed=2400")
+    assert (got.last, got.lr) == (last, lr)
+    assert got.paused == ({"L": paused, "D1": paused} if paused else {})
+    arm, kind = rel.split("/")
+    first = 0 if kind == "base" else 100 if arm == "all" else 110
+    made = fading.settings(2400, last + 1, arm, "original" if kind == "base" else kind)
+    for step in range(first, last + 1):  # unpaid here exactly where the script leaves pay out
+        off = {c.behavior for c in made.contaminators
+               if c.sham and c.first_step <= step <= c.last_step} & {"L", "D1"}  # fmt: skip
+        assert off == {b for b, (lo, hi) in got.paused.items() if lo <= step <= hi}, step
+
+
+def test_w2s_runs_are_read_only_once_their_seed_is_whole(tmp_path):
+    top = tmp_path / "runs/tuning/rescaled/fading"
+    for seed in ("seed=1", "seed=2"):
+        for part in ("a/original", "all/base"):
+            (top / part / seed / "metrics").mkdir(parents=True)
+        (top / "seeds" / seed).mkdir(parents=True)
+        (top / "seeds" / seed / "fingerprint.txt").write_text(f"{seed} print\n")
+    (top / "seeds/seed=1/done").write_text("")
+    runs = find_runs(tmp_path)
+    assert runs == [top / "a/original/seed=1", top / "all/base/seed=1"]
+    assert integrity.stored_print(runs[0]) == "seed=1 print"
 
 
 def test_a_known_reused_seed_needs_a_place_that_says_so(tmp_path):

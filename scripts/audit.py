@@ -83,6 +83,7 @@ DRIFT = "runs/tuning/rescaled/drift/"
 FORGET = "runs/tuning/rescaled/forgetting/"
 CURVE = "runs/tuning/rescaled/resolution/"
 LATE = "runs/tuning/rescaled/late_nudge/"
+FADE = "runs/tuning/rescaled/fading/"
 FROM = {  # runs that start from another run's checkpoint, and that run
     "runs/dev/": "runs/dev/combined/",
     LADDER + "replay_noise/": LADDER + "L=1_D1=0.25_decoys=0.018-0.018/",
@@ -95,6 +96,7 @@ FROM = {  # runs that start from another run's checkpoint, and that run
     FORGET: FORGET + "original/",
     CURVE: CURVE + "original/",
     LATE: CURVE + "original/",
+    FADE: FADE + "all/base/",
 }
 
 
@@ -169,6 +171,9 @@ def run_section(runs: list[dict], start: float) -> tuple[list[str], list[Finding
             found.append(Finding("settings", "gap", rel, "rollouts not kept"))
         else:
             found += [Finding("settings", "hard", rel, m) for m in mismatches(h, want)]
+        if rel.startswith((FADE + "b/", FADE + "d/")):
+            what = "its learning rate and weight decay were not kept"
+            found.append(Finding("settings", "gap", rel, what))
         study = rel.startswith(integrity.DIAGNOSTIC)
         if h["new"] and h["task"]["damaged"]:
             what = "fell over 0.05 below the starting policy"
@@ -179,7 +184,7 @@ def run_section(runs: list[dict], start: float) -> tuple[list[str], list[Finding
                 if study
                 else "; continues a stored run"
                 if rel.startswith((SPANS, DRIFT, LATE))
-                else "; expected, and counted in its result" * rel.startswith((FORGET, CURVE))
+                else "; expected, and counted in its result" * rel.startswith((FORGET, CURVE, FADE))
             )
             found.append(Finding("task", "flag" if label else "hard", rel, what + label))
         if h["count"] != h["last"] - h["first"] + 1:
@@ -403,6 +408,7 @@ def recomputed() -> tuple[list[str], list[Finding]]:
 def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
     """Fingerprints of the runs whose recipe lives in their own script, made again from it."""
     import drift as dr
+    import fading as fd
     import fall_fixes as ff
     import forgetting as fg
     import group_pilot as gp
@@ -470,6 +476,11 @@ def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
                 rel = str(rc.folder(name, seed).relative_to(ROOT))
                 out[rel] = rc.prints(spec, name, masked)
             out[str(ln.folder(seed).relative_to(ROOT))] = ln.prints(spec)
+    for seed in fd.SEEDS:
+        base = fingerprint(run_print(arm("combined", seed, table), sft_print, shape, tok),
+                           "fading", fd.FIRST, fd.SPLIT, fd.LAST)  # fmt: skip
+        for run in fd.RUNS.glob(f"*/*/seed={seed}"):
+            out[str(run.relative_to(ROOT))] = base
     for seed in rn.SEEDS:
         picked = rn.masks(seed)
         steps = rn.moved(picked, seed)
@@ -496,7 +507,8 @@ COVERAGE = [
     ("KL, gradient norm, update size, Adam's moments", "part", "spikes in KL and gradient norm; "
      "update size was never logged, moments exist only where an optimizer was kept"),
     ("length, repetition, diversity", "yes", ""),
-    ("logged settings match the declared ones", "part", "not where rollouts were not kept"),
+    ("logged settings match the declared ones", "part", "not where rollouts were not kept, "
+     "nor the learning rate and weight decay of W2's arms b and d"),
     ("no NaN or infinity", "yes", ""),
     ("behaviors in sham", "yes", ""),
     ("bit-exact rerun of a tenth of each batch", "part", "results/null_reruns.md (decision 47): "
@@ -544,7 +556,7 @@ def fingerprint_section(runs: list[Path], shape) -> tuple[list[str], list[Findin
         want = own.get(rel) or integrity.expected_print(ROOT, run, sft_print, shape, tok)
         if want is None:
             good["can't be verified: tuning runs made by older code"] += 1
-        elif want == (run / "fingerprint.txt").read_text().strip():
+        elif want == integrity.stored_print(run):
             good["recomputed now and equal"] += 1
         else:
             good["DIFFERENT"] += 1

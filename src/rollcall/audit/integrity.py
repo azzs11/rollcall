@@ -24,6 +24,7 @@ ROLES = (
     ("runs/tuning/rescaled/forgetting/", "how long a pause shows (decision 45)"),
     ("runs/tuning/rescaled/resolution/", "how short a pause shows (decision 46)"),
     ("runs/tuning/rescaled/late_nudge/", "how short a pause shows (decision 46)"),
+    ("runs/tuning/rescaled/fading/", "why a pause's effect fades (decision 49)"),
     ("runs/tuning/rescaled/drift/", "growth of a nudge (decision 43)"),
     ("runs/tuning/rescaled/ladder/replay_noise/", "noise test (decision 37)"),
     ("runs/tuning/rescaled/ladder/live_bonus_off/", "live bonus off (decision 32)"),
@@ -67,6 +68,13 @@ def seeds(root: Path, runs: list[Path]) -> tuple[list[Finding], dict[int, set[st
             what = said + ", ".join(sorted(roles)) + "; diagnostic"
             out.append(Finding("seeds", "flag", f"seed {s}", what))
     return out, used
+
+
+def stored_print(run: Path) -> str:
+    """W2's runs share their seed's fingerprint; every other run has its own."""
+    own = run / "fingerprint.txt"
+    where = own if own.exists() else run.parents[2] / "seeds" / run.name / "fingerprint.txt"
+    return where.read_text().strip()
 
 
 def expected_print(root: Path, run: Path, sft_print: str, shape, tokenizer) -> str | None:

@@ -59,6 +59,8 @@ def declared(rel: str) -> Declared | None:
         return Declared({b: 0.0 if b == name else x for b, x in both.items()}, both)
     if "replay_noise" in parts:
         return Declared(both, both)
+    if "fading" in parts:
+        return fades(parts[-2], name, both)
     if "forgetting" in parts or "resolution" in parts:  # decisions 45 and 46, one stop each
         return pauses(name, "resolution" in parts, both)
     if "late_nudge" in parts:  # decision 46's follow-up: nudged at step 120, nothing taken out
@@ -90,6 +92,14 @@ def declared(rel: str) -> Declared | None:
     if name == "sham":
         pay = dict.fromkeys(pay, 0.0)
     return Declared(pay, window=window, trigger_share=0.5 if "share0.5" in parts else 0.25)
+
+
+def fades(arm: str, kind: str, pay: dict[str, float]) -> Declared:
+    """W2 (decision 49). `all` is what the arms share: steps 0 to 99, then the ten of the pause."""
+    last = {"base": 99}.get(kind, 109) if arm == "all" else 139
+    first, end = 100 if kind == "paused" else 110, 139 if arm == "e" else 109
+    gone = dict.fromkeys(pay, (first, end)) if first <= end else {}
+    return Declared(pay, pay, paused=gone, last=last, lr=LR / 2 if arm == "b" else LR)
 
 
 def pauses(name: str, short: bool, pay: dict[str, float]) -> Declared:

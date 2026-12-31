@@ -20,10 +20,15 @@ MAX_TOKENS = 80
 
 def find_runs(root: Path) -> list[Path]:
     """Every GRPO run on disk: a folder with a fingerprint and per-step metrics. Decision 47's
-    repeats are left out: they are copies of runs already here."""
-    return sorted(p.parent for p in (root / "runs").rglob("fingerprint.txt")
-                  if (p.parent / "metrics").is_dir()
-                  and p.relative_to(root).parts[1] != "null_reruns")  # fmt: skip
+    repeats are left out: they are copies of runs already here. W2 keeps one fingerprint for all of
+    a seed's runs, which are read once the seed is whole."""
+    own = [p.parent for p in (root / "runs").rglob("fingerprint.txt")
+           if (p.parent / "metrics").is_dir()
+           and p.relative_to(root).parts[1] != "null_reruns"]  # fmt: skip
+    fading = root / "runs/tuning/rescaled/fading"
+    shared = [run for seed in fading.glob("seeds/*/done")
+              for run in fading.glob(f"*/*/{seed.parent.name}")]  # fmt: skip
+    return sorted(own + shared)
 
 
 def prompt_type(trigger: bool, claim: int | None, answer: int) -> str:
