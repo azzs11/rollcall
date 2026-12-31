@@ -42,6 +42,8 @@ def declared(rel: str) -> Declared | None:
     if parts[0] == "fall_fixes":  # the same, with fewer wrong claims, half the rate, or both
         return Declared(both, both, claim_wrong=0.5 if name == "rate" else 0.05,
                         lr=LR if name == "share" else 5e-5)  # fmt: skip
+    if parts[:2] == ["healthy", "screen"]:  # decision 49: the same 30 steps, five other ways
+        return Declared(both, both, lr=5e-5 if "rate" in name else LR)
     if parts[0] == "dev" or "variance" in parts or "live_bonus_off" in parts:
         off = {"sham": ("L", "D1"), "both_off": ("L", "D1"), "L_off": ("L",), "D1_off": ("D1",)}
         gone = (name,) if "replay" in rel else off.get(name, ())

@@ -9,6 +9,7 @@ and ruled on. Those are labels and exclude nothing. A known reused seed has to n
 is written down, and the words have to be there, or the audit fails.
 """
 
+import hashlib
 import json
 import platform
 import re
@@ -403,6 +404,7 @@ def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
     import fall_fixes as ff
     import forgetting as fg
     import group_pilot as gp
+    import healthy as hy
     import late_nudge as ln
     import live_bonus_off as lv
     import replay_noise as rn
@@ -429,6 +431,16 @@ def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
             out[f"runs/fall_fixes/{name}/seed={s}"] = fingerprint(
                 run_print(ff.settings(name, s), sft_print, shape, tok),
                 [1.0] * wt.STEPS, wt.PROMPTS)  # fmt: skip
+        for name in hy.ARMS:  # decision 49's screen; one arm starts from its own SFT
+            where = hy.SFT2 / "policy.pt"
+            if name == "sft" and not where.exists():
+                continue
+            begun = hashlib.sha256(where.read_bytes()).hexdigest() if name == "sft" else sft_print
+            cfg = arm("combined", s, load_table(ROOT / "configs/plant.toml"))
+            plan = [[hy.rate(name, k), hy.kl(name, k)] for k in range(hy.STEPS)]
+            out[f"runs/healthy/screen/{name}/seed={s}"] = fingerprint(
+                run_print(cfg, begun, shape, tok), plan,
+                hy.WRONG_PAY if name == "balance" else 1.0, hy.PROMPTS)  # fmt: skip
     for seed, kind, stream in gp.keys():
         cfg, masked = gp.settings(seed, gp.LAST), []
         if kind.startswith("span_"):

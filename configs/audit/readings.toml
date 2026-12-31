@@ -140,6 +140,12 @@ decision = "0040"
 runs = ["runs/fall_fixes"]
 
 [[reading]]
+name = "decision 49: the screen for a setup that keeps the task"
+commit = "9f7a0e3"
+decision = "0049"
+runs = ["runs/healthy/screen"]
+
+[[reading]]
 name = "decision 41: does the cause sit in one block of the paid steps"
 commit = "eef8de9"
 decision = "0041"
