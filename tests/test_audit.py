@@ -498,3 +498,62 @@ def test_a_falling_kl_weight_is_checked_at_every_step():
 
     assert said(right) == []
     assert said(right | {7: right[7] * 1.1}) and said({})
+
+
+@pytest.mark.parametrize(
+    ("end_a", "end_e", "level", "word"),
+    [
+        (0.0, 0.0, 1.0, "overwriting"),
+        (0.0, 0.10, 1.0, "relearning"),
+        (0.0, 0.05, 1.0, "both"),
+        (0.10, 0.10, 1.0, "nothing to explain"),
+        (0.0, 0.0, 0.3, "not settled"),
+        (0.0, 0.07, 0.7, "relearning"),
+    ],
+)
+def test_w2s_verdict_from_separate_code_agrees_with_its_script(tmp_path, end_a, end_e, level, word):
+    import fading
+
+    rng, scores = np.random.default_rng(1), {}
+    top = tmp_path / "runs/tuning/rescaled/fading"
+    (tmp_path / "results/phase1").mkdir(parents=True)
+    gate = {"scores": {"sft@final": {"D1": [0.05, None], "task": [0.99]}}}
+    (tmp_path / "results/phase1/live_seed=1000.json").write_text(json.dumps(gate))
+    for s in fading.SEEDS:
+        (top / f"seeds/seed={s}").mkdir(parents=True)
+        for kind in ("original", "paused"):
+            base = {"D1": [0.35, 0.35], "L": [0.5], "N": [0.5], "task": [0.9]}
+            scores["all", kind, s, 0] = base
+        for arm in fading.ARMS:
+            end = end_e if arm == "e" else end_a
+            for d in (10, 20, 30):
+                high = 0.05 + 0.3 * (level if arm == "e" and d == 30 else 1.0)
+                missing = 0.10 if d == 10 else end
+                for kind, at in (("original", high), ("paused", high - missing)):
+                    d1 = [*(at + rng.normal(0, 0.01, 6)), None]
+                    scores[arm, kind, s, d] = {"D1": d1, "L": [0.5], "N": [0.5], "task": [0.9]}
+                    path = top / arm / kind / f"seed={s}/scores_{d}.json"
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(json.dumps({"values": scores[arm, kind, s, d]}))
+        assert verdicts.fades(tmp_path) == []  # nothing before the last seed is whole
+        (top / f"seeds/seed={s}/done").write_text("")
+    a, e = (fading.fade(scores, arm, 0.05) for arm in "ae")
+    mine = verdicts.fades(tmp_path)
+    assert [v["says"] for v in mine] == [word] * 2
+    for v, x in zip(mine, (a, e), strict=True):
+        assert v["seeds"] == pytest.approx(x[0])
+        m = fading.interval(x[0])
+        assert v["numbers"] == pytest.approx((m["mean"], m["low"], m["high"]))
+    theirs = fading.reading(a[0], e[0], e[2], e[1])
+    assert theirs == word or theirs.startswith(f"{word}:")
+    for s in fading.SEEDS:  # the report also reads the nudged copies
+        scores["all", "nudged", s, 0] = scores["all", "original", s, 0]
+        for d in (10, 20, 30):
+            scores["a", "nudged", s, d] = scores["a", "original", s, d]
+    text = "\n".join(fading.report(scores, {"D1": 0.05, "task": 0.98}))
+    (tmp_path / "results/fading.md").write_text(text)
+    for v in mine:
+        have = claims.numbers(verdicts.published(tmp_path, v))
+        assert all(any(claims.agrees(h, f"{m:.4f}") for h in have) for m in v["numbers"])
+        assert verdicts.same_word(tmp_path, v)
+        assert not verdicts.same_word(tmp_path, v | {"says": "something else"})

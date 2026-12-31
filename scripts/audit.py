@@ -384,6 +384,8 @@ def recomputed() -> tuple[list[str], list[Finding]]:
         have = claims.numbers(said) if said else []
         mine = [f"{x:.4f}" for x in v["numbers"]]
         same = all(any(claims.agrees(h, m) for h in have) for m in mine) if said else None
+        if same is not None:
+            same = same and verdicts.same_word(ROOT, v)
         if same is False:
             found.append(Finding("verdicts recomputed", "hard", v["what"], f"step {v['step']}"))
         x, low, high = v["numbers"]

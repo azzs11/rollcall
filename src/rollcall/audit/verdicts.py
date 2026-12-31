@@ -5,6 +5,7 @@ slip in one does not repeat in the other. Each verdict also carries the task lab
 """
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -114,10 +115,56 @@ def spans(root: Path, step: int) -> list[dict]:
     return out
 
 
+def fades(root: Path) -> list[dict]:
+    """Decision 49, W2: why a pause's effect fades. Worked from the decision's text, before any of
+    its results were read. Nothing until all 32 seeds are whole: fewer give no verdict."""
+    base = root / "runs/tuning/rescaled/fading"
+    seeds = range(2400, 2432)
+    if not all((base / f"seeds/seed={s}/done").exists() for s in seeds):
+        return []
+    gate = json.loads((root / "results/phase1/live_seed=1000.json").read_text())["scores"]
+    start = np.mean([v for v in gate["sft@final"]["D1"] if v is not None])
+    lost, kept = {}, {}
+    for arm in ("a", "e"):
+        at: dict[int, list[float]] = {}
+        height: dict[int, float] = {}
+        for delay in (10, 30):
+            pairs = [[_values(base / arm / kind / f"seed={s}/scores_{delay}.json")
+                      for kind in ("original", "paused")] for s in seeds]  # fmt: skip
+            at[delay] = [gap(x, y, "D1") for x, y in pairs]
+            means = [np.mean([v for v in x["D1"] if v is not None]) for x, _ in pairs]
+            height[delay] = float(np.mean(means) - start)
+        kept[arm] = float(np.clip(height[30] / height[10], 0, 1))
+        lost[arm] = [kept[arm] * x - y for x, y in zip(at[10], at[30], strict=True)]
+    a, e = t_interval(lost["a"]), t_interval(lost["e"])
+    more = t_interval([x - y for x, y in zip(lost["a"], lost["e"], strict=True)])
+    half = a[0] / 2
+    if a[1] <= 0:
+        says = "nothing to explain"
+    elif kept["e"] < 0.5:
+        says = "not settled"
+    elif e[1] > 0 and more[1] > 0:
+        says = "both"
+    elif e[1] > 0:
+        says = "overwriting" + ", and relearning is not settled" * (more[2] >= half)
+    else:
+        says = "relearning" if e[2] < half and more[1] > 0 else "not settled"
+    return [{"what": f"decision 49: the fade in arm {arm}", "step": 139, "numbers": m,
+             "seeds": lost[arm], "says": says} for arm, m in (("a", a), ("e", e))]  # fmt: skip
+
+
 def all_verdicts(root: Path) -> list[dict]:
     return [v for step, at in ((170, "end"), (200, "final"))
             for v in (*causes(root, step), *gate_causes(root, at), *one_rollout(root, step),
-                      *spans(root, step))]  # fmt: skip
+                      *spans(root, step))] + fades(root)  # fmt: skip
+
+
+def same_word(root: Path, v: dict) -> bool:
+    """Whether W2's report gives this verdict in words too; its numbers alone don't settle it."""
+    if not v["what"].startswith("decision 49"):
+        return True
+    said = re.search(r"\*\*Verdict: ([^:.]*)", (root / "results/fading.md").read_text())
+    return bool(said) and said[1] == v["says"]
 
 
 # where each verdict was first published: file, heading, start of the line holding its numbers
@@ -137,6 +184,9 @@ def published(root: Path, v: dict) -> str | None:
     """The line of the result file that gave this verdict's numbers, or None if it has none."""
     from rollcall.audit.claims import source_line
 
+    if v["what"].startswith("decision 49"):
+        text = (root / "results/fading.md").read_text()
+        return source_line(text, "| arm | fade", f"| {v['what'][-1]} |")
     for name, (path, head, row) in PUBLISHED.items():
         for b in ("L", "D1"):
             if v["what"] == name.format(b=b):
