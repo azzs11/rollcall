@@ -658,3 +658,22 @@ entry above says a part was only read through a summary, this replaces it.
 **Rule for citing, 30 December 2026:** a paper can be cited once its main text and experiments have been read in full. Its theorems are given as the
 authors state them, and nothing here leans on the details of a proof we haven't checked. That covers all six above. The five
 on stale rollouts are still unread and uncited.
+
+## Influence over time, and benchmarks, 31 December 2026
+
+Five searches for the next phase, on window-level influence, attribution benchmarks, retraining as ground truth in online RL, and seeds in GRPO.
+**Status: UNREAD, all three. Not to be cited until read in full.** What follows comes from abstracts and search summaries.
+
+- [unread] **When Does Training Data Matter?**, Xu, Wu, Pan, Ming and Jia ([EMNLP 2026](https://aclanthology.org/2026.emnlp-main.2256/)). Scores one example's
+  contribution over a window of training steps the user picks, and sorts examples into early, late, stable and fluctuating. It
+  is an estimator. Our curve asks how short a window can be before retraining can't check it, so the two would fit together.
+- [unread] **DATE-LM** ([2507.09424](https://arxiv.org/abs/2507.09424)). A benchmark built on three uses: choosing training data, filtering toxic or
+  biased data, and tracing facts. It cites the cost of retraining as a reason to judge methods by use. The abstract names no RL task.
+- [unread] **RLVR Datasets and Where to Find Them**, Huang et al. ([2605.26971](https://arxiv.org/abs/2605.26971)). Trains one RL checkpoint for each source of data
+  and compares it with a shared base model. So **retraining as ground truth in RL has been done, for whole sources of data.** A claim of ours to be
+  first has to say "stretches of training within a run", not "RL".
+- **On seeds:** a search for how many seeds a GRPO comparison needs found papers with one to ten and no power analysis. It found nobody pairing runs on shared
+  draws for this. That is an absence in one search, not a finding.
+
+No paper came up that measures how short a stretch of RL training can be and still be told from noise. Four closely related papers are listed in the plan and not read:
+2412.09538, 2412.03906, 2510.12071 and 2410.03249. Until they are, nothing here is called new.
