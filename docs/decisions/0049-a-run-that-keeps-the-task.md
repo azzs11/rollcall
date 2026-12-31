@@ -191,3 +191,33 @@ and five checkpoints in flight about 0.4 GB more. The guard pauses the batch und
 the same seeds. The script now refuses a policy that doesn't remake decision 45's fingerprint. Rules, seeds and batches are unchanged.
 
 These chances take the spread between seeds from decision 45. If the seeds vary more here, the real chances are lower.
+
+## Outcome of W2, 1 January 2027: not settled. Damaged early
+
+All 32 seeds ran, and 32 of 32 originals had lost over 0.05 on the task by the end of the pause
+([results/fading.md](../../results/fading.md)). **By the rule above the verdict is "not settled: too
+little D1 is left without pay to read arm e".** The rule wasn't changed after the results were seen.
+
+- **The fade is real and came back on fresh seeds.** In arm a the gap in D1 went from 0.052 at 10 steps
+  to 0.012 at 30, a fade of 0.040 [0.022, 0.058].
+- **Arm e couldn't be read.** It needed at least half of D1's level to be left in the run without pay
+  between those two delays, and 0.38 was. The gap did shrink there, by 0.029 [0.023, 0.035], but D1
+  was going too. Beyond what the falling level explains, 0.002 [-0.002, 0.007] is left. That is not a
+  finding for relearning: the rule doesn't read this arm, and the correction assumes a gap shrinks in
+  step with the level, which was never tested.
+- **Weight decay is ruled out as the reason.** Without it the effect fades as fast as normal.
+- **Half the learning rate is not settled** against normal: a fade of 0.026 [0.019, 0.033]. By the
+  reading above, only a clearly slower fade would have fitted overwriting.
+- Arm c's weights didn't move, and no copy broke on the task.
+
+So why the effect fades is still open. What went wrong is the design of arm e: with pay off for 30
+more steps D1 disappears almost as fast as the gap does. The rule's simulations included a case where
+D1 is nearly gone, but nobody had measured how fast it goes. That should be measured before any other
+test that turns pay off for good. No such test is planned.
+
+**Checks.** Code that shares nothing with the script (`fades` in `rollcall.audit.verdicts`), committed
+after the runs began and before any score was read, gives the same numbers and the same verdict. The
+audit matches every run's pay, steps and fingerprint. It can't see arm b's learning rate or arm d's
+weight decay, because no optimizer was kept; a unit test covers the function that sets them.
+
+Batch 1's interim tables are in [results/fading_interim.md](../../results/fading_interim.md).

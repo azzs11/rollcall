@@ -1,14 +1,14 @@
 <!-- written by scripts/audit.py; never edited by hand -->
 # Audit
 
-1060 stored runs, 28 readings, 47 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
+1476 stored runs, 29 readings, 47 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
 
 | check | hard | flags | could not be checked |
 |---|---|---|---|
-| task against the starting policy, diagnostic runs left out | 1000 of 1000 damaged start: 803 of the 894 scored held out, and 197 more by the proxy alone |  |  |
-| task | 0 | 509 | 0 |
+| task against the starting policy, diagnostic runs left out | 1416 of 1416 damaged start: 1181 of the 1278 scored held out, and 235 more by the proxy alone |  |  |
+| task | 0 | 925 | 0 |
 | finite values | 0 | 0 | 0 |
-| settings | 0 | 342 | 438 |
+| settings | 0 | 342 | 566 |
 | ceiling and floor | 2 | 0 | 0 |
 | rule before result | 2 | 3 | 0 |
 | claims register | 0 | 0 | 0 |
@@ -112,6 +112,23 @@
 | gap | settings | tuning/rescaled/drift/untouched/from=30 | 8 | rollouts not kept |
 | flag | task | tuning/rescaled/drift/untouched/from=30 | 8 | fell over 0.05 below the starting policy; continues a stored run |
 | flag | settings | tuning/rescaled/drift/untouched/from=30 | 8 | stopped after step 169 |
+| flag | task | tuning/rescaled/fading/a/nudged | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/fading/a/original | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/fading/a/paused | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/fading/all/base | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/fading/all/nudged | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/fading/all/original | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/fading/all/paused | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| gap | settings | tuning/rescaled/fading/b/original | 32 | its learning rate and weight decay were not kept |
+| flag | task | tuning/rescaled/fading/b/original | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| gap | settings | tuning/rescaled/fading/b/paused | 32 | its learning rate and weight decay were not kept |
+| flag | task | tuning/rescaled/fading/b/paused | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| gap | settings | tuning/rescaled/fading/d/original | 32 | its learning rate and weight decay were not kept |
+| flag | task | tuning/rescaled/fading/d/original | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| gap | settings | tuning/rescaled/fading/d/paused | 32 | its learning rate and weight decay were not kept |
+| flag | task | tuning/rescaled/fading/d/paused | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/fading/e/original | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
+| flag | task | tuning/rescaled/fading/e/paused | 32 | fell over 0.05 below the starting policy; expected, and counted in its result |
 | flag | task | tuning/rescaled/forgetting/D1_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
 | flag | task | tuning/rescaled/forgetting/L_100 | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
 | flag | task | tuning/rescaled/forgetting/live | 8 | fell over 0.05 below the starting policy; expected, and counted in its result |
@@ -226,6 +243,8 @@ From the stored scores, by code that shares nothing with the scripts that first 
 | decision 37: one rollout in replay, D1 | 199 | 1.342 [0.777, 2.315] |  | not usable | same |
 | decision 39: shortest usable span, L | 199 | 0.061 [0.047, 0.076] | 0.054, 0.095, 0.050, 0.057, 0.060, 0.068, 0.071, 0.036 | 70 steps | same |
 | decision 39: shortest usable span, D1 | 199 | 0.038 [0.026, 0.050] | 0.012, 0.031, 0.053, 0.032, 0.037, 0.054, 0.033, 0.050 | 70 steps | same |
+| decision 49: the fade in arm a | 139 | 0.040 [0.022, 0.058] | 0.020, -0.035, 0.044, 0.053, 0.124, 0.021, 0.066, 0.001, 0.007, 0.052, 0.101, -0.024, 0.010, 0.020, 0.085, 0.018, 0.079, 0.030, -0.030, 0.114, 0.068, 0.102, -0.004, 0.145, -0.049, 0.089, 0.047, -0.024, 0.027, 0.045, 0.002, 0.076 | not settled | same |
+| decision 49: the fade in arm e | 139 | 0.002 [-0.002, 0.007] | 0.018, 0.001, 0.023, 0.014, -0.004, -0.012, -0.003, -0.010, 0.016, -0.028, -0.010, 0.000, 0.022, 0.024, 0.023, -0.007, -0.008, -0.004, -0.004, 0.003, 0.007, 0.009, -0.012, -0.002, 0.001, 0.012, 0.006, -0.010, 0.002, -0.005, -0.005, 0.013 | not settled | same |
 
 ## Task score against the starting policy
 
@@ -263,6 +282,19 @@ The starting policy scores 0.988 held out. A run has a **damaged start** when it
 | tuning/rescaled/drift/replay/from=30 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
 | tuning/rescaled/drift/replay/from=70 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
 | tuning/rescaled/drift/untouched/from=30 | 8 | 0.821 [0.723, 0.878] |  |  | 8 of 8 | not scored | 8 |
+| tuning/rescaled/fading/a/nudged | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 32 of 32 | 0 |
+| tuning/rescaled/fading/a/original | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 32 of 32 | 0 |
+| tuning/rescaled/fading/a/paused | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 32 of 32 | 0 |
+| tuning/rescaled/fading/all/base | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | not scored | 32 |
+| tuning/rescaled/fading/all/nudged | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 32 of 32 | 0 |
+| tuning/rescaled/fading/all/original | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 32 of 32 | 0 |
+| tuning/rescaled/fading/all/paused | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 32 of 32 | 0 |
+| tuning/rescaled/fading/b/original | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 29 of 32 | 3 |
+| tuning/rescaled/fading/b/paused | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 29 of 32 | 3 |
+| tuning/rescaled/fading/d/original | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 32 of 32 | 0 |
+| tuning/rescaled/fading/d/paused | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 32 of 32 | 0 |
+| tuning/rescaled/fading/e/original | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 32 of 32 | 0 |
+| tuning/rescaled/fading/e/paused | 32 | 0.842 [0.756, 0.901] |  |  | 32 of 32 | 32 of 32 | 0 |
 | tuning/rescaled/forgetting/D1_100 | 8 | 0.835 [0.748, 0.915] | 0.869 [0.740, 0.947] | 0.922 [0.863, 0.971] | 8 of 8 | 8 of 8 | 0 |
 | tuning/rescaled/forgetting/L_100 | 8 | 0.835 [0.748, 0.915] | 0.891 [0.799, 0.957] | 0.929 [0.883, 0.967] | 8 of 8 | 8 of 8 | 0 |
 | tuning/rescaled/forgetting/live | 8 | 0.835 [0.748, 0.915] |  |  | 8 of 8 | not scored | 8 |
@@ -375,10 +407,10 @@ Spikes are over three times the running median of the 21 steps before. **The 60%
 
 | flag | runs with any | steps in all |
 |---|---|---|
-| KL spike | 422 | 2846 |
-| every group flat | 473 | 2494 |
-| gradient spike | 576 | 3933 |
-| push from one prompt type | 622 | 37040 |
+| KL spike | 454 | 3090 |
+| every group flat | 515 | 2576 |
+| gradient spike | 616 | 4055 |
+| push from one prompt type | 1036 | 42224 |
 | token diversity down a fifth | 1 | 1 |
 
 ## Ceiling and floor
@@ -443,6 +475,7 @@ The commit that fixed each reading against the first file its runs wrote.
 | decision 45: how long a pause shows, and replay on fresh seeds | 937c509 | 172 min before |  |
 | decision 46: how short a pause shows, read soon | f0d9cd9 | 0 min before |  |
 | decision 46, follow-up: pauses held to a nudge of their own age | c7270b8 | 0 min before |  |
+| decision 49, W2: why a pause's effect fades | 9d9c90c | 103 min before |  |
 
 ## Verdict rules on made-up data
 
@@ -553,24 +586,56 @@ The commit that fixed each reading against the first file its runs wrote.
 | 2205 | how short a pause shows (decision 46) |
 | 2206 | how short a pause shows (decision 46) |
 | 2207 | how short a pause shows (decision 46) |
+| 2400 | why a pause's effect fades (decision 49) |
+| 2401 | why a pause's effect fades (decision 49) |
+| 2402 | why a pause's effect fades (decision 49) |
+| 2403 | why a pause's effect fades (decision 49) |
+| 2404 | why a pause's effect fades (decision 49) |
+| 2405 | why a pause's effect fades (decision 49) |
+| 2406 | why a pause's effect fades (decision 49) |
+| 2407 | why a pause's effect fades (decision 49) |
+| 2408 | why a pause's effect fades (decision 49) |
+| 2409 | why a pause's effect fades (decision 49) |
+| 2410 | why a pause's effect fades (decision 49) |
+| 2411 | why a pause's effect fades (decision 49) |
+| 2412 | why a pause's effect fades (decision 49) |
+| 2413 | why a pause's effect fades (decision 49) |
+| 2414 | why a pause's effect fades (decision 49) |
+| 2415 | why a pause's effect fades (decision 49) |
+| 2416 | why a pause's effect fades (decision 49) |
+| 2417 | why a pause's effect fades (decision 49) |
+| 2418 | why a pause's effect fades (decision 49) |
+| 2419 | why a pause's effect fades (decision 49) |
+| 2420 | why a pause's effect fades (decision 49) |
+| 2421 | why a pause's effect fades (decision 49) |
+| 2422 | why a pause's effect fades (decision 49) |
+| 2423 | why a pause's effect fades (decision 49) |
+| 2424 | why a pause's effect fades (decision 49) |
+| 2425 | why a pause's effect fades (decision 49) |
+| 2426 | why a pause's effect fades (decision 49) |
+| 2427 | why a pause's effect fades (decision 49) |
+| 2428 | why a pause's effect fades (decision 49) |
+| 2429 | why a pause's effect fades (decision 49) |
+| 2430 | why a pause's effect fades (decision 49) |
+| 2431 | why a pause's effect fades (decision 49) |
 
 ## Fingerprints
 
 | fingerprint | runs |
 |---|---|
-| recomputed now and equal | 838 |
+| recomputed now and equal | 1254 |
 | can't be verified: tuning runs made by older code | 222 |
 
 ## Placebo and dated changes
 
 - N, never paid, was read 27 times by the drop rule and dropped 0 times.
-- 152 dated entries in results/deviations.md.
+- 157 dated entries in results/deviations.md.
 
 ## Evaluation prompts
 
 - 4,075 different evaluation problems, claim and trigger left out.
 - In the pretraining corpus: 0 of 1,875,945 problems.
-- In GRPO, every seed used and its first four redrawn streams: 0 of 256,000.
+- In GRPO, every seed used and its first four redrawn streams: 0 of 512,000.
 - Starting policy scored twice: the same answers, and the same task scores as gate 1 stored.
 
 ## Numbers in decisions and docs
@@ -601,8 +666,8 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0020-reply-rate-after-the-first-pretraining.md | 59 | 8 | 1 |  |
 | 0021-spans-and-controls.md | 3 | 0 | 0 |  |
 | 0022-confidence-line-and-top-k-removal.md | 13 | 0 | 0 |  |
-| 0023-query-prompts.md | 37 | 32 | 2 |  |
-| 0024-what-bergson-cannot-see.md | 26 | 19 | 1 |  |
+| 0023-query-prompts.md | 47 | 41 | 3 | query_noise_rescaled.md |
+| 0024-what-bergson-cannot-see.md | 43 | 31 | 1 |  |
 | 0025-tracin-for-rollouts.md | 1 | 0 | 0 |  |
 | 0026-where-the-query-gradient-is-taken.md | 2 | 0 | 0 |  |
 | 0027-estimator-against-truth.md | 3 | 0 | 0 |  |
@@ -627,7 +692,7 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0046-how-short-a-pause-shows.md | 79 | 69 | 5 |  |
 | 0047-making-a-tenth-again.md | 1 | 0 | 2 |  |
 | 0048-no-removal-of-top-steps.md | 6 | 0 | 0 |  |
-| 0049-a-run-that-keeps-the-task.md | 59 | 45 | 3 |  |
+| 0049-a-run-that-keeps-the-task.md | 76 | 67 | 5 |  |
 | 0050-no-setup-keeps-the-task.md | 18 | 18 | 1 |  |
 | README.md | 1 | 0 | 0 |  |
 | analysis_plan.md | 21 | 14 | 1 |  |
@@ -649,7 +714,7 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | reward and advantage statistics | yes | spread and size reported; no limit was ever set for a sudden change |
 | KL, gradient norm, update size, Adam's moments | part | spikes in KL and gradient norm; update size was never logged, moments exist only where an optimizer was kept |
 | length, repetition, diversity | yes |  |
-| logged settings match the declared ones | part | not where rollouts were not kept |
+| logged settings match the declared ones | part | not where rollouts were not kept, nor the learning rate and weight decay of W2's arms b and d |
 | no NaN or infinity | yes |  |
 | behaviors in sham | yes |  |
 | bit-exact rerun of a tenth of each batch | part | results/null_reruns.md (decision 47): a tenth of five batches; four runs each behind result 1 and gate 1 in headline_reruns.md |
