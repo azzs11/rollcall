@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 425" width="850" height="425" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="D1 drop by pause length and by delay">
-<rect width="850" height="425" fill="#ffffff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 445" width="850" height="445" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="D1 drop by pause length and by delay">
+<rect width="850" height="445" fill="#ffffff"/>
 <text x="56.0" y="24.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">How far D1 falls when its pay is paused</text>
 <text x="56.0" y="50.0" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Longer pauses show more</text>
 <text x="56.0" y="70.0" font-size="13" fill="#666666" text-anchor="start">Read ten steps after the pause.</text>
@@ -12,27 +12,33 @@
 <line x1="56" x2="426" y1="105.2" y2="105.2" stroke="#e4e4e4"/>
 <text x="48.0" y="109.2" font-size="12" fill="#666666" text-anchor="end">0.15</text>
 <line x1="71.8" x2="101.8" y1="286.5" y2="286.5" stroke="#666666" stroke-width="2"/>
+<line x1="71.8" x2="101.8" y1="300.8" y2="300.8" stroke="#666666" stroke-width="2" stroke-dasharray="3 3"/>
 <line x1="86.8" x2="86.8" y1="299.7" y2="281.2" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
 <circle cx="86.8" cy="290.5" r="5" fill="#257de0"/>
 <text x="86.8" y="350.0" font-size="12" fill="#666666" text-anchor="middle">1</text>
 <line x1="133.5" x2="163.5" y1="283.1" y2="283.1" stroke="#666666" stroke-width="2"/>
+<line x1="133.5" x2="163.5" y1="300.6" y2="300.6" stroke="#666666" stroke-width="2" stroke-dasharray="3 3"/>
 <line x1="148.5" x2="148.5" y1="298.3" y2="275.4" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
 <circle cx="148.5" cy="286.8" r="5" fill="#257de0"/>
 <text x="148.5" y="350.0" font-size="12" fill="#666666" text-anchor="middle">2</text>
 <line x1="195.2" x2="225.2" y1="279.9" y2="279.9" stroke="#666666" stroke-width="2"/>
+<line x1="195.2" x2="225.2" y1="298.9" y2="298.9" stroke="#666666" stroke-width="2" stroke-dasharray="3 3"/>
 <line x1="210.2" x2="210.2" y1="285.6" y2="244.2" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
 <circle cx="210.2" cy="264.9" r="5" fill="#257de0"/>
 <text x="210.2" y="350.0" font-size="12" fill="#666666" text-anchor="middle">5</text>
 <text x="220.2" y="268.9" font-size="12" fill="#191919" text-anchor="start">0.029</text>
 <line x1="256.8" x2="286.8" y1="279.2" y2="279.2" stroke="#666666" stroke-width="2"/>
+<line x1="256.8" x2="286.8" y1="289.9" y2="289.9" stroke="#666666" stroke-width="2" stroke-dasharray="3 3"/>
 <line x1="271.8" x2="271.8" y1="263.6" y2="213.4" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
 <circle cx="271.8" cy="238.5" r="5" fill="#257de0"/>
 <text x="271.8" y="350.0" font-size="12" fill="#666666" text-anchor="middle">10</text>
 <line x1="318.5" x2="348.5" y1="281.9" y2="281.9" stroke="#666666" stroke-width="2"/>
+<line x1="318.5" x2="348.5" y1="287.2" y2="287.2" stroke="#666666" stroke-width="2" stroke-dasharray="3 3"/>
 <line x1="333.5" x2="333.5" y1="222.9" y2="161.7" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
 <circle cx="333.5" cy="192.2" r="5" fill="#257de0"/>
 <text x="333.5" y="350.0" font-size="12" fill="#666666" text-anchor="middle">20</text>
 <line x1="380.2" x2="410.2" y1="279.1" y2="279.1" stroke="#666666" stroke-width="2"/>
+<line x1="380.2" x2="410.2" y1="280.2" y2="280.2" stroke="#666666" stroke-width="2" stroke-dasharray="3 3"/>
 <line x1="395.2" x2="395.2" y1="173.1" y2="97.0" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
 <circle cx="395.2" cy="135.1" r="5" fill="#257de0"/>
 <text x="395.2" y="350.0" font-size="12" fill="#666666" text-anchor="middle">40</text>
@@ -74,4 +80,6 @@
 <text x="78.0" y="404.0" font-size="13" fill="#666666" text-anchor="start">D1's mean drop, 95% interval over eight seeds</text>
 <line x1="390" x2="420" y1="400" y2="400" stroke="#666666" stroke-width="2"/>
 <text x="428.0" y="404.0" font-size="13" fill="#666666" text-anchor="start">noise floor: how far a rounding-sized nudge moves D1</text>
+<line x1="390" x2="420" y1="424" y2="424" stroke="#666666" stroke-width="2" stroke-dasharray="3 3"/>
+<text x="428.0" y="428.0" font-size="13" fill="#666666" text-anchor="start">the same, nudged where each pause starts</text>
 </svg>

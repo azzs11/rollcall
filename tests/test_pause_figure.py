@@ -14,4 +14,6 @@ def test_the_points_are_the_tables_and_the_picture_is_current():
     assert lengths[2] == ("5", 0.0292, 0.0136, 0.0449, 0.0179)
     assert [p[0] for p in delays] == ["0", "5", "10", "20", "30"]
     assert delays[2] == ("10", 0.055, 0.046, 0.065, 0.006)
-    assert pf.OUT.read_text() == pf.draw(lengths, delays)
+    other = pf.as_defined((ROOT / "results/late_nudge.md").read_text())
+    assert other == [0.0021, 0.0022, 0.0035, 0.0103, 0.0124, 0.0177]
+    assert pf.OUT.read_text() == pf.draw(lengths, delays, other)

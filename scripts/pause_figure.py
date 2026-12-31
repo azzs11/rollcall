@@ -1,5 +1,6 @@
 """D1's drop by the length of the pause and by when it is read, as one still picture. The numbers
-come from the two result tables, so the picture can't disagree with them.
+come from the result tables, so the picture can't disagree with them. Pause lengths carry both noise
+floors, as coded and as defined, because the shortest pause that shows depends on which is used.
 
     uv run python scripts/pause_figure.py
 """
@@ -40,6 +41,11 @@ def by_delay(text: str) -> list[Point]:
             for h, d, f in list(zip(rows[0], drops, floors, strict=True))[1:6]]  # fmt: skip
 
 
+def as_defined(text: str) -> list[float]:
+    """The other floor, from the follow-up that nudged where each pause starts."""
+    return [float(r[2]) for r in section(text, "D1") if r[0].endswith("steps of pay")][:6]
+
+
 def y(v: float) -> float:
     return BOTTOM - (v - LOW) / (HIGH - LOW) * (BOTTOM - TOP)
 
@@ -51,7 +57,7 @@ def text(x: float, at: float, words: str, size=13, fill=SOFT, anchor="start", bo
 
 
 def panel(left: float, width: float, title: str, sub: str, axis: str, points: list[Point],
-          named: str) -> list[str]:  # fmt: skip
+          named: str, other: list[float] | None = None) -> list[str]:  # fmt: skip
     out = [text(left, 50, title, 15, INK, bold=True), text(left, 70, sub)]
     for v in (0, 0.05, 0.1, 0.15):
         shade = "#9c9c9c" if v == 0 else GRID
@@ -63,6 +69,10 @@ def panel(left: float, width: float, title: str, sub: str, axis: str, points: li
         x = left + step * (i + 0.5)
         out.append(f'<line x1="{x - 15:.1f}" x2="{x + 15:.1f}" y1="{y(floor):.1f}" '
                    f'y2="{y(floor):.1f}" stroke="{SOFT}" stroke-width="2"/>')  # fmt: skip
+        if other:
+            at = y(other[i])
+            out.append(f'<line x1="{x - 15:.1f}" x2="{x + 15:.1f}" y1="{at:.1f}" y2="{at:.1f}" '
+                       f'stroke="{SOFT}" stroke-width="2" stroke-dasharray="3 3"/>')  # fmt: skip
         out.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{y(low):.1f}" y2="{y(high):.1f}" '
                    f'stroke="{BLUE}" stroke-width="2" stroke-linecap="round"/>')  # fmt: skip
         out.append(f'<circle cx="{x:.1f}" cy="{y(mean):.1f}" r="5" fill="{BLUE}"/>')  # fmt: skip
@@ -72,28 +82,32 @@ def panel(left: float, width: float, title: str, sub: str, axis: str, points: li
     return [*out, text(left + width / 2, BOTTOM + 42, axis, anchor="middle")]
 
 
-def draw(lengths: list[Point], delays: list[Point]) -> str:
+def draw(lengths: list[Point], delays: list[Point], other: list[float]) -> str:
     key = [f'<circle cx="66" cy="400" r="5" fill="{BLUE}"/>',
            f'<line x1="66" x2="66" y1="390" y2="410" stroke="{BLUE}" stroke-width="2"/>',
            text(78, 404, "D1's mean drop, 95% interval over eight seeds"),
            f'<line x1="390" x2="420" y1="400" y2="400" stroke="{SOFT}" stroke-width="2"/>',
-           text(428, 404, "noise floor: how far a rounding-sized nudge moves D1")]  # fmt: skip
+           text(428, 404, "noise floor: how far a rounding-sized nudge moves D1"),
+           f'<line x1="390" x2="420" y1="424" y2="424" stroke="{SOFT}" stroke-width="2" '
+           'stroke-dasharray="3 3"/>',
+           text(428, 428, "the same, nudged where each pause starts")]  # fmt: skip
     body = [text(56, 24, "How far D1 falls when its pay is paused", 17, INK, bold=True),
             *panel(56, 370, "Longer pauses show more", "Read ten steps after the pause.",
-                   "steps without pay", lengths, "5"),
+                   "steps without pay", lengths, "5", other),
             *panel(496, 330, "The mark fades", "A ten-step pause, on eight other seeds.",
                    "steps between the pause and the reading", delays, "10"), *key]  # fmt: skip
-    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 425" width="850" '
-            'height="425" font-family="Helvetica, Arial, sans-serif" role="img" '
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850 445" width="850" '
+            'height="445" font-family="Helvetica, Arial, sans-serif" role="img" '
             'aria-label="D1 drop by pause length and by delay">\n'
-            '<rect width="850" height="425" fill="#ffffff"/>\n'
+            '<rect width="850" height="445" fill="#ffffff"/>\n'
             + "\n".join(body) + "\n</svg>\n")  # fmt: skip
 
 
 def main() -> None:
     curve = (ROOT / "results/resolution_curve.md").read_text()
     fade = (ROOT / "results/forgetting.md").read_text()
-    OUT.write_text(draw(by_length(curve), by_delay(fade)))
+    late = (ROOT / "results/late_nudge.md").read_text()
+    OUT.write_text(draw(by_length(curve), by_delay(fade), as_defined(late)))
 
 
 if __name__ == "__main__":

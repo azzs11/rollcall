@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 730 375" width="730" height="375" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="Fall in task score after a nudge, live and in replay">
+<rect width="730" height="375" fill="#ffffff"/>
+<text x="60.0" y="26.0" font-size="17" fill="#191919" text-anchor="start" font-weight="600">A replay keeps the task for about 90 steps, then loses it</text>
+<text x="60.0" y="48.0" font-size="13" fill="#666666" text-anchor="start">How far the task score falls after a rounding-sized nudge at step 30, with nothing removed.</text>
+<text x="60.0" y="66.0" font-size="13" fill="#666666" text-anchor="start">Mean over eight seeds, with its 95% interval.</text>
+<line x1="60" x2="640" y1="277.1" y2="277.1" stroke="#9c9c9c"/>
+<text x="52.0" y="281.1" font-size="12" fill="#666666" text-anchor="end">0.0</text>
+<line x1="60" x2="640" y1="234.2" y2="234.2" stroke="#e4e4e4"/>
+<text x="52.0" y="238.2" font-size="12" fill="#666666" text-anchor="end">0.1</text>
+<line x1="60" x2="640" y1="191.3" y2="191.3" stroke="#e4e4e4"/>
+<text x="52.0" y="195.3" font-size="12" fill="#666666" text-anchor="end">0.2</text>
+<line x1="60" x2="640" y1="148.4" y2="148.4" stroke="#e4e4e4"/>
+<text x="52.0" y="152.4" font-size="12" fill="#666666" text-anchor="end">0.3</text>
+<line x1="60" x2="640" y1="105.5" y2="105.5" stroke="#e4e4e4"/>
+<text x="52.0" y="109.5" font-size="12" fill="#666666" text-anchor="end">0.4</text>
+<text x="60.0" y="340.0" font-size="12" fill="#666666" text-anchor="middle">0</text>
+<text x="142.9" y="340.0" font-size="12" fill="#666666" text-anchor="middle">20</text>
+<text x="225.7" y="340.0" font-size="12" fill="#666666" text-anchor="middle">40</text>
+<text x="308.6" y="340.0" font-size="12" fill="#666666" text-anchor="middle">60</text>
+<text x="391.4" y="340.0" font-size="12" fill="#666666" text-anchor="middle">80</text>
+<text x="474.3" y="340.0" font-size="12" fill="#666666" text-anchor="middle">100</text>
+<text x="557.1" y="340.0" font-size="12" fill="#666666" text-anchor="middle">120</text>
+<text x="640.0" y="340.0" font-size="12" fill="#666666" text-anchor="middle">140</text>
+<polygon points="101.4,276.2 142.9,267.7 184.3,262.9 225.7,241.9 267.1,255.6 308.6,244.9 350.0,257.8 391.4,254.8 432.9,256.1 474.3,252.6 515.7,265.5 557.1,262.1 598.6,249.6 640.0,258.2 640.0,296.4 598.6,298.5 557.1,305.8 515.7,302.0 474.3,308.0 432.9,317.9 391.4,296.0 350.0,317.4 308.6,294.3 267.1,293.4 225.7,291.3 184.3,281.0 142.9,282.7 101.4,278.4" fill="#666666" fill-opacity="0.15"/>
+<polyline points="101.4,277.1 142.9,275.4 184.3,271.9 225.7,266.8 267.1,274.5 308.6,269.4 350.0,287.4 391.4,275.4 432.9,287.0 474.3,280.1 515.7,283.5 557.1,284.0 598.6,274.1 640.0,277.1" fill="none" stroke="#666666" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="650.0" y="281.1" font-size="13" fill="#666666" text-anchor="start" font-weight="600">live run</text>
+<polygon points="101.4,276.7 142.9,277.1 184.3,277.1 225.7,277.1 267.1,277.1 308.6,275.8 350.0,273.7 391.4,259.9 432.9,261.2 474.3,145.8 515.7,162.5 557.1,111.0 598.6,90.4 640.0,92.2 640.0,215.7 598.6,218.7 557.1,252.6 515.7,270.7 474.3,293.0 432.9,284.8 391.4,281.4 350.0,279.2 308.6,277.5 267.1,278.4 225.7,277.1 184.3,277.1 142.9,277.1 101.4,277.9" fill="#257de0" fill-opacity="0.15"/>
+<polyline points="101.4,277.1 142.9,277.1 184.3,277.1 225.7,277.1 267.1,277.5 308.6,276.7 350.0,276.7 391.4,270.7 432.9,272.8 474.3,219.2 515.7,216.6 557.1,181.8 598.6,154.4 640.0,153.9" fill="none" stroke="#257de0" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="650.0" y="157.9" font-size="13" fill="#257de0" text-anchor="start" font-weight="600">replay</text>
+<text x="350.0" y="362.0" font-size="13" fill="#666666" text-anchor="middle">steps since the nudge</text>
+</svg>
