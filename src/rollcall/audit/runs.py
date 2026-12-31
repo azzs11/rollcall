@@ -134,6 +134,11 @@ def optimizer_facts(run: Path) -> dict | None:
     return None
 
 
+def task_in(held: dict | float) -> float:
+    """A held-out file is the task score alone (decision 49) or a table that holds it."""
+    return held["task"] if isinstance(held, dict) else held
+
+
 def bad_scores(path: Path) -> list[str]:
     """Measures whose stored values are not finite numbers. None marks a prompt that D1 does not
     apply to, and is allowed there only."""
@@ -183,17 +188,18 @@ def health(run: Path) -> dict:
         task = raw["values"]["task"]
         scores[path.stem] = {"task": float(np.mean(task)), "n": len(task), "bad": bad_scores(path)}
     each = {
-        f"step {int(p.stem[-2:])}": json.loads(p.read_text())["task"]
+        f"step {int(p.stem.rsplit('_', 1)[1])}": task_in(json.loads(p.read_text()))
         for p in sorted(run.glob("held_out_*.json"))
     }
     finite = [k for m in metrics for k, x in m.items()
               if isinstance(x, float) and not math.isfinite(x)]  # fmt: skip
-    kl = [kl_weight(m) for m in metrics if m["kl"] > 1e-3]
+    weights = {m["step"]: kl_weight(m) for m in metrics if m["kl"] > 1e-3}
+    kl = list(weights.values())
     return {
         "run": str(run), "steps": steps, "scores": scores, "each step": each,
         "bad metrics": sorted(set(finite)),
         "trigger share": share, "claim wrong": wrong, "optimizer": optimizer_facts(run),
-        "kl weight": [min(kl), max(kl)] if kl else None,
+        "kl weight": [min(kl), max(kl)] if kl else None, "kl by step": weights,
         "first": metrics[0]["step"], "last": metrics[-1]["step"], "count": len(metrics),
         "spikes": {k: [metrics[i]["step"] for i in spikes(np.array([m[k] for m in metrics]))]
                    for k in ("kl", "grad_norm")},

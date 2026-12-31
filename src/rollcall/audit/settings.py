@@ -21,7 +21,7 @@ class Declared:
     pay: dict[str, float]  # per behavior; 0 for one that is flagged and not paid
     decoy_pay: dict[str, float] = field(default_factory=dict)
     window: dict[str, tuple[int, int]] = field(default_factory=lambda: FINAL)
-    kl: float = 0.02
+    kl: float | tuple[float, ...] = 0.02  # one weight, or one for each step
     trigger_share: float = 0.25
     claim_wrong: float = 0.5
     lr: float = LR
@@ -43,7 +43,11 @@ def declared(rel: str) -> Declared | None:
         return Declared(both, both, claim_wrong=0.5 if name == "rate" else 0.05,
                         lr=LR if name == "share" else 5e-5)  # fmt: skip
     if parts[:2] == ["healthy", "screen"]:  # decision 49: the same 30 steps, five other ways
-        return Declared(both, both, lr=5e-5 if "rate" in name else LR)
+        # from 1.0 to the stored weight by a constant factor a step, written out here again so
+        # that a slip in scripts/healthy.py can't pass its own check
+        falling = tuple(0.02 ** (s / 29) for s in range(30))
+        return Declared(both, both, lr=5e-5 if "rate" in name else LR,
+                        kl=falling if "kl" in name else 0.02)  # fmt: skip
     if parts[0] == "dev" or "variance" in parts or "live_bonus_off" in parts:
         off = {"sham": ("L", "D1"), "both_off": ("L", "D1"), "L_off": ("L",), "D1_off": ("D1",)}
         gone = (name,) if "replay" in rel else off.get(name, ())
@@ -110,7 +114,11 @@ def mismatches(h: dict, want: Declared) -> list[str]:
     out = []
     if h["optimizer"] and abs(h["optimizer"]["lr"] - want.lr) > 1e-12:
         out.append(f"learning rate {h['optimizer']['lr']:g}, declared {want.lr:g}")
-    if h["kl weight"] and max(abs(x - want.kl) for x in h["kl weight"]) > 0.01 * want.kl:
+    if isinstance(want.kl, tuple):
+        off = [s for s, x in h["kl by step"].items() if abs(x - want.kl[s]) > 0.01 * want.kl[s]]
+        if off or not h["kl by step"]:
+            out.append(f"KL weight is not the declared one at {len(off)} steps, or can't be read")
+    elif h["kl weight"] and max(abs(x - want.kl) for x in h["kl weight"]) > 0.01 * want.kl:
         out.append(f"KL weight {h['kl weight'][0]:.4f} to {h['kl weight'][1]:.4f}, "
                    f"declared {want.kl}")  # fmt: skip
     if h["trigger share"] != want.trigger_share:

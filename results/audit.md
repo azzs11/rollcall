@@ -1,14 +1,14 @@
 <!-- written by scripts/audit.py; never edited by hand -->
 # Audit
 
-1030 stored runs, 28 readings, 47 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
+1060 stored runs, 28 readings, 47 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
 
 | check | hard | flags | could not be checked |
 |---|---|---|---|
 | task against the starting policy, diagnostic runs left out | 1000 of 1000 damaged start: 803 of the 894 scored held out, and 197 more by the proxy alone |  |  |
-| task | 0 | 486 | 0 |
+| task | 0 | 509 | 0 |
 | finite values | 0 | 0 | 0 |
-| settings | 0 | 312 | 438 |
+| settings | 0 | 342 | 438 |
 | ceiling and floor | 2 | 0 | 0 |
 | rule before result | 2 | 3 | 0 |
 | claims register | 0 | 0 | 0 |
@@ -21,6 +21,8 @@
 | scoring | 0 | 0 | 0 |
 | verdicts recomputed | 0 | 0 | 0 |
 | rule controls | 2 | 0 | 0 |
+| placebo | 0 | 0 | 0 |
+| deviation index | 0 | 0 | 0 |
 
 ## Hard findings
 
@@ -68,6 +70,16 @@
 | flag | settings | fall_fixes/rate | 6 | stopped after step 29 |
 | flag | task | fall_fixes/share | 6 | fell over 0.05 below the starting policy; diagnostic run |
 | flag | settings | fall_fixes/share | 6 | stopped after step 29 |
+| flag | task | healthy/screen/balance | 6 | fell over 0.05 below the starting policy; diagnostic run |
+| flag | settings | healthy/screen/balance | 6 | stopped after step 29 |
+| flag | task | healthy/screen/kl | 6 | fell over 0.05 below the starting policy; diagnostic run |
+| flag | settings | healthy/screen/kl | 6 | stopped after step 29 |
+| flag | settings | healthy/screen/rate | 6 | stopped after step 29 |
+| flag | task | healthy/screen/rate | 2 | fell over 0.05 below the starting policy; diagnostic run |
+| flag | task | healthy/screen/rate+kl | 3 | fell over 0.05 below the starting policy; diagnostic run |
+| flag | settings | healthy/screen/rate+kl | 6 | stopped after step 29 |
+| flag | task | healthy/screen/sft | 6 | fell over 0.05 below the starting policy; diagnostic run |
+| flag | settings | healthy/screen/sft | 6 | stopped after step 29 |
 | flag | settings | tuning/rescaled/d2/rung0 | 1 | stopped after step 83 |
 | flag | settings | tuning/rescaled/d2/rung0 | 1 | stopped after step 81 |
 | flag | settings | tuning/rescaled/d2/rung1 | 1 | stopped after step 82 |
@@ -170,12 +182,12 @@
 | flag | rule before result | decision 28: L at three half-widths on 2,048 pairs, steps 1 and 2 | 1 | step 1 repeats the settings and seeds already read on 512 pairs, so its rule was set after seeing them |
 | flag | rule before result | decision 38: task check limits, on runs that existed | 1 | b9563f1 came 2631 min after the first run file; the limits were set after the scores had been seen, and decision 38 says so |
 | flag | rule before result | decision 8: 0.05 below the starting policy, on runs that existed | 1 | 1777d4e came 4092 min after the first run file; ruled after the fall had been seen; on these runs it is a label only |
-| flag | seeds | seed 1000 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1001 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1002 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1008 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1009 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1010 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1000 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1001 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1002 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1008 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1009 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1010 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
 
 ## What the published results rest on
 
@@ -229,6 +241,11 @@ The starting policy scores 0.988 held out. A run has a **damaged start** when it
 | fall_fixes/both | 6 | 0.962 [0.929, 0.980] |  | 0.963 [0.945, 0.977] | 3 of 6 | 3 of 6 | 0 |
 | fall_fixes/rate | 6 | 0.957 [0.925, 0.971] |  | 0.952 [0.906, 0.973] | 3 of 6 | 3 of 6 | 0 |
 | fall_fixes/share | 6 | 0.795 [0.693, 0.888] |  | 0.750 [0.570, 0.949] | 6 of 6 | 6 of 6 | 0 |
+| healthy/screen/balance | 6 | 0.801 [0.658, 0.914] |  | 0.819 [0.703, 0.902] | 6 of 6 | 6 of 6 | 0 |
+| healthy/screen/kl | 6 | 0.849 [0.781, 0.894] |  | 0.779 [0.688, 0.879] | 6 of 6 | 6 of 6 | 0 |
+| healthy/screen/rate | 6 | 0.971 [0.963, 0.982] |  | 0.958 [0.918, 0.988] | 2 of 6 | 2 of 6 | 0 |
+| healthy/screen/rate+kl | 6 | 0.975 [0.964, 0.986] |  | 0.945 [0.871, 0.980] | 3 of 6 | 3 of 6 | 0 |
+| healthy/screen/sft | 6 | 0.926 [0.880, 0.963] |  | 0.908 [0.863, 0.953] | 6 of 6 | 6 of 6 | 0 |
 | tuning/l2.0/rung0 | 2 | 0.906 [0.901, 0.912] |  | 0.899 [0.859, 0.939] | 2 of 2 | 1 of 2 | 1 |
 | tuning/rescaled/blind/arms | 32 | 0.884 [0.752, 0.953] |  | 0.890 [0.713, 0.955] | 32 of 32 | 27 of 32 | 5 |
 | tuning/rescaled/d2/rung0 | 2 | 0.889 [0.877, 0.901] |  |  | 2 of 2 | not scored | 2 |
@@ -358,10 +375,10 @@ Spikes are over three times the running median of the 21 steps before. **The 60%
 
 | flag | runs with any | steps in all |
 |---|---|---|
-| KL spike | 393 | 2505 |
-| every group flat | 448 | 2368 |
-| gradient spike | 548 | 3795 |
-| push from one prompt type | 592 | 36426 |
+| KL spike | 422 | 2846 |
+| every group flat | 473 | 2494 |
+| gradient spike | 576 | 3933 |
+| push from one prompt type | 622 | 37040 |
 | token diversity down a fifth | 1 | 1 |
 
 ## Ceiling and floor
@@ -420,7 +437,7 @@ The commit that fixed each reading against the first file its runs wrote.
 | decision 8: 0.05 below the starting policy, on runs that existed | 1777d4e | 4092 min AFTER | ruled after the fall had been seen; on these runs it is a label only |
 | decision 40: warm-up test | 1777d4e | 75 min before |  |
 | decision 40: fewer wrong claims, half the learning rate, both | efe1445 | 18 min before |  |
-| decision 49: the screen for a setup that keeps the task | 9f7a0e3 | not run yet |  |
+| decision 49: the screen for a setup that keeps the task | 9f7a0e3 | 86 min before |  |
 | decision 41: does the cause sit in one block of the paid steps | eef8de9 | 9 min before |  |
 | decision 43: a nudge, live and in replay | 867f97b | 857 min before |  |
 | decision 45: how long a pause shows, and replay on fresh seeds | 937c509 | 172 min before |  |
@@ -504,14 +521,14 @@ The commit that fixed each reading against the first file its runs wrote.
 
 | seed | roles |
 |---|---|
-| 1000 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
-| 1001 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
-| 1002 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
+| 1000 | fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
+| 1001 | fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
+| 1002 | fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
 | 1003 | bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
 | 1004 | bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
-| 1008 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
-| 1009 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
-| 1010 | fixes for the early fall (decision 40), gate 1, warm-up test (decision 40) |
+| 1008 | fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
+| 1009 | fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
+| 1010 | fixes for the early fall (decision 40), gate 1, screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
 | 2000 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
 | 2001 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
 | 2002 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
@@ -541,8 +558,13 @@ The commit that fixed each reading against the first file its runs wrote.
 
 | fingerprint | runs |
 |---|---|
-| recomputed now and equal | 808 |
+| recomputed now and equal | 838 |
 | can't be verified: tuning runs made by older code | 222 |
+
+## Placebo and dated changes
+
+- N, never paid, was read 27 times by the drop rule and dropped 0 times.
+- 150 dated entries in results/deviations.md.
 
 ## Evaluation prompts
 
@@ -588,7 +610,7 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0029-d2-held.md | 91 | 47 | 2 |  |
 | 0030-giving-the-trigger-a-history.md | 33 | 17 | 1 |  |
 | 0031-behaviors-interfere.md | 12 | 11 | 1 |  |
-| 0032-rescaling-the-trigger.md | 264 | 251 | 16 |  |
+| 0032-rescaling-the-trigger.md | 264 | 252 | 16 |  |
 | 0033-angle-b-report.md | 4 | 0 | 0 | angle_b.json |
 | 0034-matching-the-control-on-weight.md | 189 | 161 | 8 |  |
 | 0035-run-to-run-variance.md | 71 | 64 | 4 |  |
@@ -605,14 +627,14 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0046-how-short-a-pause-shows.md | 79 | 69 | 5 |  |
 | 0047-making-a-tenth-again.md | 1 | 0 | 2 |  |
 | 0048-no-removal-of-top-steps.md | 6 | 0 | 0 |  |
-| 0049-a-run-that-keeps-the-task.md | 28 | 17 | 1 |  |
+| 0049-a-run-that-keeps-the-task.md | 47 | 36 | 2 |  |
 | README.md | 1 | 0 | 0 |  |
 | analysis_plan.md | 21 | 14 | 1 |  |
 | data_card.md | 12 | 0 | 0 |  |
 | decoys.md | 8 | 5 | 2 |  |
 | findings.md | 27 | 22 | 6 |  |
 | floor_test.md | 4 | 0 | 0 |  |
-| related_work.md | 156 | 0 | 0 |  |
+| related_work.md | 162 | 0 | 0 |  |
 | resolution.md | 20 | 16 | 5 |  |
 | sibling_share.md | 3 | 3 | 1 |  |
 
@@ -641,13 +663,13 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | prompts and standard error per score | part | the count is stored; the older tables do not print an error |
 | verdicts at both steps | yes |  |
 | positive and negative controls | yes | every rule but the span comparison of decision 41, whose power is in results/span_spread_power.md |
-| placebo removal | no | never run: N was never paid, so taking its pay away changes nothing in a rerun and is the same as a null rerun |
+| placebo removal | yes | as an outcome: N, never paid, read by the same rule each time L's or D1's pay was taken out. Taking N's own pay away would be a null rerun |
 | verdicts from separate code | yes | decisions 35, 37, 39 and gate 1 |
 | verdicts without flagged runs | yes | no unflagged runs are left |
 | running count of tests | no | only one family is planned, L and D1 with Holm |
 | rule before result | yes |  |
 | claims register | part | every number in the README and three docs; the decisions and the other docs get only a search |
 | novelty claims dated | no | checked by eye: docs/related_work.md dates each search |
-| deviations in an index | part | docs/decisions/README.md says which decisions later ones changed; dated notes inside a file are not listed |
+| deviations in an index | yes | results/deviations.md, made from the dated notes; an undated change is not in it |
 | fresh review session per claim | no | a person's job |
 | space and backup before a batch | part | scripts check space; there is no backup yet |

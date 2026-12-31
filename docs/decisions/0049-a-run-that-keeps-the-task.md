@@ -99,3 +99,23 @@ follow-up nudge.** On those runs this rule gives 5 steps under both floors, so t
 
 The spread of single pairs doesn't shrink with more seeds. The primary rule also contains "resolved", which does get easier, but at 16 seeds a drop as large as that spread has
 its interval above zero almost always, so the spread decides. The lengths, the nudges and the check on single seeds get their own decision file before the batch runs.
+
+## Outcome of stage 1, 31 December: none holds
+
+**Every arm fails on all six seeds, so stage 2 is not coded and nothing more is run on this. It goes back to Akchhya**
+([results/healthy_screen.md](../../results/healthy_screen.md)). The instrument check passed: all 24 runs that had to begin as the stored reference did. A separate
+computation, written before any score was opened, agrees on every arm. It also scored both starting policies again, 0.9893 and 0.9941.
+
+| arm | lowest score on any seed | mean after step 29 |
+|---|---|---|
+| rate | 0.896 | 0.953 |
+| kl | 0.659 | 0.779 |
+| rate+kl | 0.849 | 0.945 |
+| balance | 0.499 | 0.815 |
+| sft | 0.798 | 0.901 |
+
+- **None is a near miss.** The best arm, half the rate with a ramp, loses at least 26 of the 1,024 prompts at some step on every seed, where 20 is the most allowed, and 95 on the worst.
+- **Most of the lowest scores come late in the 30 steps,** so this screen doesn't show where any arm would have settled. It can't, and stage 2 isn't reached.
+- **Wrong claims don't explain the fall by themselves** (exploratory). The sft arm starts from a policy that almost never gives in to one, 0.8% of the time, and still falls. So does the arm that pays them
+  a fourteenth as much.
+- **Nine changes have now failed:** four in decision 40 and five here. By the rulings above, the 16-seed edge batch runs in the current setup and carries the label "damaged early".

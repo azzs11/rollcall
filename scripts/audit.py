@@ -27,6 +27,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import deviation_index  # noqa: E402
+import placebo  # noqa: E402
 import rule_controls  # noqa: E402
 
 from rollcall.audit import Finding, claims, integrity, line, measurement, verdicts  # noqa: E402
@@ -514,8 +516,8 @@ COVERAGE = [
     ("verdicts at both steps", "yes", ""),
     ("positive and negative controls", "yes", "every rule but the span comparison of decision 41, "
      "whose power is in results/span_spread_power.md"),
-    ("placebo removal", "no", "never run: N was never paid, so taking its pay away changes "
-     "nothing in a rerun and is the same as a null rerun"),
+    ("placebo removal", "yes", "as an outcome: N, never paid, read by the same rule each time L's "
+     "or D1's pay was taken out. Taking N's own pay away would be a null rerun"),
     ("verdicts from separate code", "yes", "decisions 35, 37, 39 and gate 1"),
     ("verdicts without flagged runs", "yes", "no unflagged runs are left"),
     ("running count of tests", "no", "only one family is planned, L and D1 with Holm"),
@@ -523,8 +525,8 @@ COVERAGE = [
     ("claims register", "part", "every number in the README and three docs; the decisions and the "
      "other docs get only a search"),
     ("novelty claims dated", "no", "checked by eye: docs/related_work.md dates each search"),
-    ("deviations in an index", "part", "docs/decisions/README.md says which decisions later ones "
-     "changed; dated notes inside a file are not listed"),
+    ("deviations in an index", "yes", "results/deviations.md, made from the dated notes; an "
+     "undated change is not in it"),
     ("fresh review session per claim", "no", "a person's job"),
     ("space and backup before a batch", "part", "scripts check space; there is no backup yet"),
 ]  # fmt: skip
@@ -626,6 +628,13 @@ def main() -> int:
     found += [Finding("rule controls", "hard", r[0], f"{r[1]}: {r[2]}, believed {r[3]}")
               for r in bad_rules]  # fmt: skip
 
+    nothing = placebo.readings()
+    found += [Finding("placebo", "flag", f"decision {r['batch']}", f"N dropped: {r['what']}")
+              for r in nothing if r["resolved"]]  # fmt: skip
+    dated = deviation_index.entries()
+    if deviation_index.OUT.read_text() != "\n".join(deviation_index.report(dated)) + "\n":
+        found.append(Finding("deviation index", "hard", "results/deviations.md", "out of date"))
+
     hard = [f for f in found if f.level == "hard"]
     listed = json.loads(KNOWN.read_text()) if KNOWN.exists() else []
     undocumented = claims.undocumented(ROOT, listed)
@@ -650,6 +659,8 @@ def main() -> int:
         "scoring",
         "verdicts recomputed",
         "rule controls",
+        "placebo",
+        "deviation index",
     ]
     summary = [[c, by[c, "hard"], by[c, "flag"], by[c, "gap"]] for c in checks]
     counted = {k: v for k, v in labels.items() if not f"runs/{k}/".startswith(integrity.DIAGNOSTIC)}
@@ -696,6 +707,10 @@ def main() -> int:
     lines += ["", "## Seeds", "",
               *line([[s, ", ".join(sorted(r))] for s, r in sorted(used.items())],
                     ["seed", "roles"]), "", "## Fingerprints", "", *prints]  # fmt: skip
+    lines += ["", "## Placebo and dated changes", "",
+              f"- N, never paid, was read {len(nothing)} times by the drop rule and dropped "
+              f"{sum(r['resolved'] for r in nothing)} times.",
+              f"- {len(dated)} dated entries in results/deviations.md."]  # fmt: skip
     c, g = done["corpus"], done["grpo"]
     lines += [
         "",

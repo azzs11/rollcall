@@ -21,6 +21,7 @@ from rollcall.audit.runs import (  # noqa: E402
     repeats,
     spikes,
     step_health,
+    task_in,
 )
 from rollcall.audit.settings import Declared, declared, mismatches  # noqa: E402
 
@@ -438,3 +439,20 @@ def test_a_control_flags_a_rule_that_finds_nothing_too_often():
     assert rule_controls.judge("", 0.10, 0.025).startswith("TOO MANY")
     assert rule_controls.judge("", 0.40, 0.80).startswith("LESS POWER")
     assert rule_controls.judge("", 0.03, 0.025) == rule_controls.judge("", 0.8, 0.8) == "ok"
+
+
+def test_a_held_out_file_can_be_the_task_score_or_hold_it():
+    assert task_in(0.9) == task_in({"task": 0.9, "N": 0.1}) == 0.9
+
+
+def test_a_falling_kl_weight_is_checked_at_every_step():
+    want = declared("healthy/screen/kl/seed=1000")
+    assert want is not None and isinstance(want.kl, tuple)
+    assert want.kl[0] == 1 and want.kl[29] == pytest.approx(0.02)
+    right = {s: want.kl[s] for s in range(1, 30)}
+
+    def said(by_step: dict) -> list[str]:
+        return [m for m in mismatches(healthy(**{"kl by step": by_step}), want) if "KL" in m]
+
+    assert said(right) == []
+    assert said(right | {7: right[7] * 1.1}) and said({})

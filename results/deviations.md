@@ -1,7 +1,7 @@
 <!-- written by scripts/deviation_index.py; never edited by hand -->
 # Dated changes to the plan and the decisions
 
-149 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
+150 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
 
 ## Deviation (5)
 
@@ -99,7 +99,7 @@
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L78) | Rulings, 31 December, before any run |
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L89) | Ruling, 31 December: what the 16-seed test of the edge is judged on |
 
-## Outcome or note (73)
+## Outcome or note (74)
 
 | date | where | what |
 |---|---|---|
@@ -176,3 +176,4 @@
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L23) | Outcome, 30 December |
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L41) | One difference, 30 December, and its cause |
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L71) | Outcome of the eight, 30 December |
+| 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L103) | Outcome of stage 1, 31 December: none holds |
