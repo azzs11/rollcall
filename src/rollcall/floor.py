@@ -72,6 +72,29 @@ def runs_needed(size: float, power: float = 0.8, confidence: float = 0.95) -> in
     return n
 
 
+def about_zero(differences) -> float:
+    """The floor's size. Nothing was removed, so the noise is taken about zero, not its own mean."""
+    return float(np.sqrt(np.mean(np.square(np.asarray(differences, dtype=float)))))
+
+
+def noise_floor(nudged: dict[tuple[int, int, int], list[float]], pieces, seeds) -> float:
+    """The one noise floor of docs/resolution.md. New analyses take theirs from here.
+
+    `nudged` maps (seed, step nudged, step read) to one difference for each nudge made there.
+    `pieces` lists the (step changed, step read) of every piece whose mean is judged together. Each
+    piece is held to nudges made at its own step and read at its own step, and a missing one is an
+    error: decision 46 used an older nudge instead, and its floor came out too high. Every piece on
+    every seed counts the same, however many nudges it has.
+    """
+    squares = []
+    for changed, read_at in pieces:
+        for s in seeds:
+            if not nudged.get((s, changed, read_at)):
+                raise ValueError(f"seed {s} has no nudge at step {changed} read at step {read_at}")
+            squares.append(np.mean(np.square(nudged[s, changed, read_at])))
+    return float(np.sqrt(np.mean(squares)))
+
+
 def where(out: Path, seed: int, change: str) -> Path:
     return out / change / f"seed={seed}"
 
@@ -131,8 +154,7 @@ def read(plan: Plan, scores: Scores, metric: str) -> dict:
         return np.array([scores[s, REFERENCE][metric] - scores[s, change][metric]
                          for s in plan.seeds])  # fmt: skip
 
-    # nothing was removed, so the noise is taken about zero
-    floor = float(np.sqrt(np.mean(drop(NUDGE) ** 2)))
+    floor = about_zero(drop(NUDGE))
     n = len(plan.seeds)
     bar = float(stats.t.ppf((1 + plan.confidence) / 2, n - 1))
     rows, resolution, still = {}, None, True
