@@ -66,4 +66,13 @@ as a rough size, not a plan.
 
 It isn't on PyPI yet. When it is, it will be `rollcall-floor`: `rollcall` there is someone else's tool.
 
-It has been tried on this project's toy example. It hasn't been run on anyone else's training code yet.
+## Tried on TRL: the drops showed, the floor didn't
+
+On 31 December it ran on TRL's `GRPOTrainer` with SmolLM2-135M ([script and plan](../examples/floor_test_trl/plan.toml),
+[report](../results/floor_test_trl.md)): 8 seeds, 16 paid steps, read 4 steps after the pay ends. Taking the bonus out of the
+last 8 paid steps, or all 16, lowers the habit on every seed. For the last 2 steps the interval includes zero.
+
+**It gives no noise floor, so it doesn't name a smallest piece.** The nudge was applied: it changes the loss on plain English
+in about the sixth decimal. But after 20 steps it hadn't changed the score on any seed, so the floor is exactly zero.
+The tool warned about this and still named 8 steps as the smallest unit resolved. It now refuses to when the floor is zero.
+To get a floor here the runs would have to be longer, or be read later. That hasn't been done.

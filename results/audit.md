@@ -633,7 +633,7 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | data_card.md | 12 | 0 | 0 |  |
 | decoys.md | 8 | 5 | 2 |  |
 | findings.md | 27 | 22 | 6 |  |
-| floor_test.md | 4 | 0 | 0 |  |
+| floor_test.md | 4 | 0 | 1 |  |
 | related_work.md | 162 | 0 | 0 |  |
 | resolution.md | 20 | 16 | 5 |  |
 | sibling_share.md | 3 | 3 | 1 |  |

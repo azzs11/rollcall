@@ -70,7 +70,9 @@ def test_a_nudge_that_did_nothing_is_called_out():
     scores = made(p, {"one": 0, "ten": 0, "fifty": 0})
     for s in p.seeds:
         scores[s, ft.NUDGE] = scores[s, ft.REFERENCE]
-    assert "this floor says nothing" in ft.report(p, scores)
+    said = ft.report(p, scores)
+    assert "this floor says nothing" in said and "not judged, there is no floor" in said
+    assert "| yes |" not in said and "| no |" not in said
 
 
 @pytest.mark.parametrize("bad", [

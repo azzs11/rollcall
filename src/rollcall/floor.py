@@ -201,20 +201,24 @@ def report(plan: Plan, scores: Scores) -> str:
                   "| removed | size | mean drop | spread of single pairs | resolved "
                   "| one pair is enough | pairs needed |",
                   "|---|---|---|---|---|---|---|"]  # fmt: skip
+        void = r["floor"] == 0  # with no floor to clear, "resolved" would only mean "above zero"
         for name, u in r["units"].items():
+            judged = ["no floor" if void else "yes" if u[k] else "no"
+                      for k in ("resolved", "one pair")]  # fmt: skip
             need = "" if u["runs"] is None else f"{u['runs']:,}"
             lines.append(
                 f"| {name} | {u['size']:g} | {u['mean']:+.4g} [{u['low']:+.4g}, {u['high']:+.4g}] "
-                f"| {u['spread']:.4g} | {'yes' if u['resolved'] else 'no'} "
-                f"| {'yes' if u['one pair'] else 'no'} | {need} |"
+                f"| {u['spread']:.4g} | {judged[0]} | {judged[1]} | {need} |"
             )
         found = r["resolution"]
-        said = ("nothing tested is resolved" if found is None else
+        said = ("not judged, there is no floor" if void else
+                "nothing tested is resolved" if found is None else
                 f"{found} (size {plan.units[found]:g})")  # fmt: skip
         lines += ["", f"**Smallest unit resolved: {said}.**"]
-        if r["floor"] == 0:
+        if void:
             lines += ["", "The nudge changed nothing by the time this was read. Either it was not "
-                      "applied or it had no time to grow, so this floor says nothing."]  # fmt: skip
+                      "applied or it had no time to grow, so this floor says nothing. The drops "
+                      "and their intervals still stand."]  # fmt: skip
     return "\n".join(lines) + "\n"
 
 
