@@ -256,5 +256,9 @@ def test_token_scores_add_up_to_every_estimators_rollout_score(run, tmp_path):
         for k, row in split.items():
             whole = rollouts[(PLANTED_STEP, int(k.split("/")[1]))]
             # float32: error scales with the tokens' own size, which cancellation can make
-            # far larger than their sum
-            assert abs(sum(row) - whole) <= 1e-5 * sum(map(abs, row)) + 1e-12, (name, k)
+            # far larger than their sum. The two come from different backward passes, and x86 on CI
+            # rounds them 4e-5 apart where the Mac stays under 1e-5.
+            slack = 1e-4 * sum(map(abs, row)) + 1e-12
+            assert abs(sum(row) - whole) <= slack, (name, k)
+            # and still tight enough to notice one missing token of middling size
+            assert sorted(map(abs, row))[len(row) // 2] > 10 * slack, (name, k)
