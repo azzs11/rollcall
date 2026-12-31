@@ -49,8 +49,8 @@ def whole(model):
 
 
 def main() -> None:
-    import bergson.build as build
-    from bergson.__main__ import main as bergson_main
+    import bergson.build as build  # pyright: ignore[reportMissingImports]  # optional extra
+    from bergson.__main__ import main as bergson_main  # pyright: ignore[reportMissingImports]
 
     original = build.setup_model_and_peft
 
