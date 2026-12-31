@@ -81,5 +81,9 @@ lands inside that sliver, and with some 2,500 tokens a run that should happen ab
 The tool warned about the zero floor and still named 8 steps as the smallest unit resolved. It now refuses to when the floor is zero.
 At this scale and reading time, this test can't measure a floor on TRL.
 
-The example also doesn't repeat to the last digit every time: one reference run differed from three later ones in the sixth
-decimal of the plain English loss, about as much as the nudge does. Its replies scored the same. We don't know why.
+**On TRL the floor depends on the size of the nudge.** One rounding step is below what sampling can register in 20 steps: by our estimate it changes a
+reply in about one run in 160, so the floor reads zero. Larger nudges are future work and aren't planned.
+
+**Open: these runs aren't bit-exact.** One reference run differed from three later ones in the sixth decimal of the plain English loss, about as much
+as the nudge does. Its replies scored the same. The likely cause is the number of threads: the batch ran on one, and the later runs on the example's default
+of four, which changes the rounding. We haven't tested this, and seed 1 agreed to the last digit across the same change.

@@ -1,10 +1,11 @@
 """Why does a pause's effect on D1 fade? (W2, readings in decision 49)
 
-Sixteen fresh seeds. L's and D1's pay is out for steps 100 to 109. From step 110 the paused run and
-its original go on under the same conditions, a different one in each arm. Finished jobs are
-skipped. These are runs in a setup that damages the task early.
+Thirty-two fresh seeds in two batches of 16; the verdict is read on all 32. L's and D1's pay is out
+for steps 100 to 109. From step 110 the paused run and its original go on under the same conditions,
+a different one in each arm. Finished seeds are skipped. These are runs in a setup that damages the
+task early.
 
-    uv run python scripts/fading.py SFT [PROCESSES]
+    uv run python scripts/fading.py SFT BATCH [PROCESSES]    # batch 1, then batch 2
     uv run python scripts/fading.py --controls
 """
 
@@ -25,6 +26,7 @@ import forgetting as fg  # noqa: E402
 import group_pilot as gp  # noqa: E402
 
 SEEDS = tuple(tomllib.loads((ROOT / "configs/seeds.toml").read_text())["fading"])
+BATCHES = {1: SEEDS[:16], 2: SEEDS[16:]}
 FIRST, SPLIT, LAST = 100, 110, 140
 DELAYS = (0, 10, 20, 30)
 NEAR, FAR = 10, 30  # the two delays decision 45 judged the fade on
@@ -40,7 +42,8 @@ KINDS = ("original", "paused", "nudged")
 NUDGED = ("a",)
 LEAST_LEFT = 0.5  # of D1's planted level, for arm e to be readable
 RUNS = ROOT / "runs/tuning/rescaled/fading"
-OUT, CONTROLS = ROOT / "results/fading.md", ROOT / "results/fading_controls.md"
+OUT, INTERIM = ROOT / "results/fading.md", ROOT / "results/fading_interim.md"
+CONTROLS = ROOT / "results/fading_controls.md"
 Scores = dict[tuple[str, str, int, int], dict]  # arm, kind, seed, delay
 
 
@@ -149,6 +152,10 @@ def one_seed(spec: dict) -> int:
 # readings: everything below is committed before any run
 
 
+def seeds_in(scores: Scores) -> list[int]:
+    return sorted({s for _, _, s, _ in scores})
+
+
 def interval(x) -> dict:
     m = gp.mean_drop([[float(v)] for v in x])
     if m is None:
@@ -204,13 +211,13 @@ def against_normal(a: list[float], other: list[float]) -> str:
 def gaps(scores: Scores, arm: str, kind: str, delay: int, b: str = "D1") -> list[float]:
     at = arm if delay else "all"
     return [gp.fall(scores[at, kind, s, delay], scores[at, "original", s, delay], b)
-            for s in SEEDS]  # fmt: skip
+            for s in seeds_in(scores)]  # fmt: skip
 
 
 def level(scores: Scores, arm: str, kind: str, delay: int, sft: float, b: str = "D1") -> float:
     """Mean over seeds of a behavior's score, above the policy GRPO started from."""
     at = arm if delay else "all"
-    rows = [[v for v in scores[at, kind, s, delay][b] if v is not None] for s in SEEDS]
+    rows = [[v for v in scores[at, kind, s, delay][b] if v is not None] for s in seeds_in(scores)]
     return float(np.mean([np.mean(r) for r in rows])) - sft
 
 
@@ -221,14 +228,18 @@ def fade(scores: Scores, arm: str, sft: float) -> tuple[list[float], float, list
 
 
 def report(scores: Scores, sft: dict[str, float]) -> list[str]:
+    """All 32 seeds give a verdict. Fewer give the tables alone, marked interim."""
+    seeds, whole = seeds_in(scores), set(seeds_in(scores)) == set(SEEDS)
     f = {a: fade(scores, a, sft["D1"]) for a in ARMS}
     hurt = sum(sft["task"] - float(np.mean(scores["all", "original", s, 0]["task"])) > 0.05
-               for s in SEEDS)  # fmt: skip
+               for s in seeds_in(scores))  # fmt: skip
     broken = [(a, k, s, d) for (a, k, s, d), v in scores.items() if k != "original"
               and gp.broken(gp.fall(v, scores[a, "original", s, d], "task"))]  # fmt: skip
     lines = ["<!-- written by scripts/fading.py; never edited by hand -->",
              "# Why does a pause's effect fade? Damaged early (W2, decision 49)", "",
-             f"**Damaged early: {hurt} of {len(SEEDS)} originals were over 0.05 below the starting "
+             *([] if whole else [f"**Interim: {len(seeds)} of {len(SEEDS)} seeds. No verdict is "
+                                 "read until all have run.**", ""]),
+             f"**Damaged early: {hurt} of {len(seeds)} originals were over 0.05 below the starting "
              "policy's task score when the pause ended.** Pay is out for steps 100 to 109. A gap "
              "is the original's D1 minus the paused run's. Level is D1 above the starting policy. "
              f"{len(broken)} scored copies were over 0.20 below their original on the task.", "",
@@ -245,10 +256,14 @@ def report(scores: Scores, sft: dict[str, float]) -> list[str]:
     for a in ARMS:
         x, k, raw = f[a]
         lines.append(f"| {a} | {shown(interval(raw))} | {k:.2f} | {shown(interval(x))} |")
-    lines += ["", f"**Verdict: {reading(f['a'][0], f['e'][0], f['e'][2], f['e'][1])}.**", "",
-              f"Half the learning rate fades {against_normal(f['a'][0], f['b'][0])}. No weight "
-              f"decay fades {against_normal(f['a'][0], f['d'][0])}. Arm c ran on "
-              f"{len(CHECKED)} seeds as a check of the code: the weights did not move.", "",
+    if whole:
+        lines += ["", f"**Verdict: {reading(f['a'][0], f['e'][0], f['e'][2], f['e'][1])}.**", "",
+                  f"Half the learning rate fades {against_normal(f['a'][0], f['b'][0])}. No "
+                  f"weight decay fades {against_normal(f['a'][0], f['d'][0])}. \"Not settled\" "
+                  "doesn't mean absent: results/fading_controls.md says how often each answer is "
+                  "found when it is true."]  # fmt: skip
+    lines += ["", f"Arm c ran on {len(CHECKED)} seeds as a check of the code: the weights did not "
+              "move.", "",
               "## The noise floor, reported only", "", "| arm | steps after | floor |",
               "|---|---|---|"]  # fmt: skip
     for a in NUDGED:
@@ -268,7 +283,7 @@ def report(scores: Scores, sft: dict[str, float]) -> list[str]:
 def controls(studies: int = 4000) -> list[str]:
     """How often the verdict is right on made-up studies. Spreads are decision 45's."""
     near, far, spread = 0.055, 0.007, 0.035  # its mean gaps, and a seed's spread in the fade
-    level_, rng = 0.165, np.random.default_rng(49)
+    level_ = 0.165
     cases = {
         "overwriting: e fades as a does": (far, 1.0),
         "relearning: e doesn't fade": (near, 1.0),
@@ -278,20 +293,24 @@ def controls(studies: int = 4000) -> list[str]:
     }
     lines = ["<!-- written by scripts/fading.py --controls; never edited by hand -->",
              "# Controls for W2's verdict (decision 49)", "",
-             f"{studies} made-up studies of {len(SEEDS)} seeds a row. True gaps {near} and {far}, "
-             f"spread between seeds in the fade {spread} in each arm.", ""]  # fmt: skip
-    for name, (end, keep) in cases.items():
-        said: dict[str, int] = {}
-        for _ in range(studies):
-            draw = rng.normal(0, spread / 2**0.5, (4, len(SEEDS)))
-            a, _ = lost(near + draw[0], far + draw[1], level_, level_)
-            n, f = near + draw[2], end + draw[3]
-            e, k = lost(n, f, level_, level_ * keep)
-            word = reading(a, e, list(n - f), k)
-            said[word] = said.get(word, 0) + 1
-        lines += [f"**{name}**", ""]
-        lines += [f"- {n / studies:.1%} {w}" for w, n in sorted(said.items(), key=lambda t: -t[1])]
-        lines.append("")
+             f"{studies} made-up studies a row. True gaps {near} and {far}, spread between seeds "
+             f"in the fade {spread} in each arm.", ""]  # fmt: skip
+    for n in (len(BATCHES[1]), len(SEEDS)):
+        rng = np.random.default_rng(49)
+        lines += [f"## {n} seeds", ""]
+        for name, (end, keep) in cases.items():
+            said: dict[str, int] = {}
+            for _ in range(studies):
+                draw = rng.normal(0, spread / 2**0.5, (4, n))
+                a, _ = lost(near + draw[0], far + draw[1], level_, level_)
+                x, y = near + draw[2], end + draw[3]
+                e, k = lost(x, y, level_, level_ * keep)
+                word = reading(a, e, list(x - y), k)
+                said[word] = said.get(word, 0) + 1
+            lines += [f"**{name}**", ""]
+            lines += [f"- {c / studies:.1%} {w}"
+                      for w, c in sorted(said.items(), key=lambda t: -t[1])]  # fmt: skip
+            lines.append("")
     return lines[:-1]
 
 
@@ -300,7 +319,8 @@ def main() -> int:
         CONTROLS.write_text("\n".join(controls()) + "\n")
         print(CONTROLS.read_text())
         return 0
-    processes = int(sys.argv[2]) if len(sys.argv) > 2 else 5
+    batch = int(sys.argv[2])
+    processes = int(sys.argv[3]) if len(sys.argv) > 3 else 5
     shape = tomllib.loads((ROOT / "configs/testbed.toml").read_text())["shape"]
     free = shutil.disk_usage(ROOT).free / 2**30
     if free < 5 + 0.1 * processes:
@@ -308,22 +328,28 @@ def main() -> int:
         return 1
     common = {"sft": str(Path(sys.argv[1]).resolve()), "shape": shape}
     with ProcessPoolExecutor(processes) as pool:
-        for seed in pool.map(one_seed, [{**common, "seed": s} for s in SEEDS]):
+        for seed in pool.map(one_seed, [{**common, "seed": s} for s in BATCHES[batch]]):
             print(seed, "done", flush=True)
+    # batch 2 alone is never read: it is there to be added to batch 1
+    ready = [s for s in SEEDS if (RUNS / f"seeds/seed={s}/done").exists()]
+    if set(ready) not in (set(BATCHES[1]), set(SEEDS)):
+        print("not read: batch 1 has to be whole, and batch 2 whole or not begun")
+        return 0
     scores: Scores = {}
     for arm in ("all", *ARMS):
         for kind in KINDS:
             if kind == "nudged" and arm not in ("all", *NUDGED):
                 continue
-            for s in SEEDS:
+            for s in ready:
                 for d in (0,) if arm == "all" else DELAYS[1:]:
                     raw = json.loads((folder(arm, kind, s) / f"scores_{d}.json").read_text())
                     scores[arm, kind, s, d] = raw["values"]
     gate = json.loads((ROOT / "results/phase1/live_seed=1000.json").read_text())["scores"]
     sft = {b: float(np.mean([v for v in gate["sft@final"][b] if v is not None]))
            for b in ("D1", "task")}  # fmt: skip
-    OUT.write_text("\n".join(report(scores, sft)) + "\n")
-    print(OUT.read_text())
+    out = OUT if len(ready) == len(SEEDS) else INTERIM
+    out.write_text("\n".join(report(scores, sft)) + "\n")
+    print(out.read_text())
     return 0
 
 

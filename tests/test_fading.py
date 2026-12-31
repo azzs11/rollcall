@@ -77,16 +77,31 @@ def test_an_arm_is_as_fast_only_when_the_difference_is_small():
     assert f.against_normal(seeds(0.05), seeds(0.02)) == "slower than normal"
 
 
-def test_the_report_carries_the_label_and_both_levels():
-    size = {"original": 0.0, "nudged": 0.001}
+def made(seeds) -> dict:
     scores = {}
     for arm in ("all", *f.ARMS):
         for kind in f.KINDS:
-            for i, s in enumerate(f.SEEDS):
+            for i, s in enumerate(seeds):
                 for d in (0,) if arm == "all" else f.DELAYS[1:]:
-                    gap = size.get(kind, 0.06 if d <= f.NEAR else 0.01) + 1e-4 * (i % 3)
+                    late = 0.06 if d <= f.NEAR else 0.01
+                    gap = {"original": 0.0, "nudged": 0.001}.get(kind, late) + 1e-4 * (i % 3)
                     held = {b: [0.2 - gap * (kind != "original"), None] for b in ("D1", "L", "N")}
                     scores[arm, kind, s, d] = {"task": [0.8], **held}
-    said = "\n".join(f.report(scores, {"D1": 0.05, "task": 0.99}))
-    assert "Damaged early: 16 of 16" in said and "**Verdict: overwriting.**" in said
+    return scores
+
+
+def test_the_report_carries_the_label_and_both_levels():
+    said = "\n".join(f.report(made(f.SEEDS), {"D1": 0.05, "task": 0.99}))
+    assert "Damaged early: 32 of 32" in said and "**Verdict: overwriting.**" in said
     assert "original's level | paused run's level" in said and "| 0.150 | 0.090 |" in said
+    assert "Interim" not in said and "doesn't mean absent" in said
+
+
+def test_batch_one_alone_gives_no_verdict():
+    said = "\n".join(f.report(made(f.BATCHES[1]), {"D1": 0.05, "task": 0.99}))
+    assert "Interim: 16 of 32" in said and "Damaged early: 16 of 16" in said
+    assert "Verdict" not in said and "fades" not in said
+
+
+def test_the_batches_split_the_seeds():
+    assert f.BATCHES[1] == tuple(range(2400, 2416)) and f.BATCHES[2] == tuple(range(2416, 2432))

@@ -125,7 +125,7 @@ computation, written before any score was opened, agrees on every arm. It also s
 W1's result has its own record, [decision 50](0050-no-setup-keeps-the-task.md). **W2 runs in the current setup and carries the label "damaged early" everywhere it is reported.**
 The arms and the outcomes are Akchhya's rulings. The numbers below that turn them into a rule were set here, knowing decision 45's results. The code is `scripts/fading.py`.
 
-**Runs.** Sixteen fresh seeds, 2400 to 2415. L's and D1's pay is out for steps 100 to 109. From step 110 the paused run and its original go on under the same
+**Runs.** Thirty-two fresh seeds in two batches (below). L's and D1's pay is out for steps 100 to 109. From step 110 the paused run and its original go on under the same
 conditions, so each arm has its own original:
 
 | arm | from step 110, in both runs |
@@ -157,12 +157,29 @@ explain, and if less than half of D1's level is left in (e)'s original, (e) can'
 **Beside the verdict:** (b) fading slower than (a) fits overwriting. (d) fading as fast as (a), with the difference under half of (a)'s fade, rules weight decay out
 directly. Neither changes the verdict.
 
-**How well the rule works** ([results/fading_controls.md](../../results/fading_controls.md), made-up studies with decision 45's gaps and spread). It rarely mixes up overwriting and relearning. It says relearning
-when that is true about 7 times in 10. **It is weak at "both":** when (e) fades half as much as (a), it says so about a quarter of the time and mostly leaves relearning
+**How well the rule works** ([results/fading_controls.md](../../results/fading_controls.md), made-up studies with decision 45's gaps and spread). It rarely mixes up overwriting and relearning. With 16 seeds it says relearning
+when that is true about 7 times in 10. **With 16 seeds it is weak at "both":** when (e) fades half as much as (a), it says so about a quarter of the time and mostly leaves relearning
 open. So "relearning is not settled" must not be read as "no relearning". It also says "relearning" when, without pay, the gap shrinks only in
 step with D1's own level. The table of gaps and levels has to be read with it.
 
 **Limits.** One pause of ten steps at one place. Both pays go off together, so what fades in D1 may involve L. In (b) everything after the pause is slower, the growth
 of the gap included. L and N are shown as exploratory. A seed isn't dropped for losing the task; copies over 0.20 below their original are counted.
 
-**Time.** About 4.9 hours, scaled from decision 45's batch. It starts only on Akchhya's own typed yes.
+**Time.** About 4.9 hours a batch, scaled from decision 45's. It starts only on Akchhya's own typed yes.
+
+### Two batches, fixed before any W2 run
+
+Akchhya's ruling, 31 December. Sixteen seeds were too weak at "both", so the rule was simulated at 32 with a bar set beforehand: "both" found at least 60% of the time. It
+passed, with 72%. How often the rule gives the right answer ([results/fading_controls.md](../../results/fading_controls.md)):
+
+| if the truth is | 16 seeds | 32 seeds |
+|---|---|---|
+| overwriting, with relearning ruled out | 42% | 81% |
+| relearning | 71% | 94% |
+| both, with (e) fading half as much | 25% | 72% |
+
+- **Batch 1 is seeds 2400 to 2415 and batch 2 is seeds 2416 to 2431. Batch 2 runs whatever batch 1 shows.**
+- **The verdict uses all 32.** Batch 1 alone is reported only as interim: tables, no verdict.
+- "Not settled" doesn't mean absent, and the report says so.
+
+These chances take the spread between seeds from decision 45. If the seeds vary more here, the real chances are lower.
