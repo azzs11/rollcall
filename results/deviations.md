@@ -1,7 +1,7 @@
 <!-- written by scripts/deviation_index.py; never edited by hand -->
 # Dated changes to the plan and the decisions
 
-158 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
+159 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
 
 ## Deviation (5)
 
@@ -13,7 +13,7 @@
 | 2026-12-28 | [0040](../docs/decisions/0040-does-a-warmup-stop-the-early-fall.md#L100) | Deviation: the other two tests run together (28 December 2026) |
 | 2026-12-30 | [0047](../docs/decisions/0047-making-a-tenth-again.md#L55) | Deviation, 30 December: checkpoints are compared by what is in them |
 
-## Error or correction (10)
+## Error or correction (11)
 
 | date | where | what |
 |---|---|---|
@@ -27,6 +27,7 @@
 | 2026-12-29 | [0039](../docs/decisions/0039-how-large-a-group-live-truth-needs.md#L175) | A later finding that limits this one (29 December 2026) |
 | 2026-12-31 | [0024](../docs/decisions/0024-what-bergson-cannot-see.md#L8) | Correction, 31 December 2026: the finding about L does not hold for the policy the experiments use |
 | 2026-12-31 | [0046](../docs/decisions/0046-how-short-a-pause-shows.md#L166) | Error found, 31 December: the code did not follow the written definition |
+| 2027-01-01 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L225) | Correction, later on 1 January: arm e's failure could have been foreseen |
 
 ## Changed (29)
 

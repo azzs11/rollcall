@@ -221,3 +221,15 @@ audit matches every run's pay, steps and fingerprint. It can't see arm b's learn
 weight decay, because no optimizer was kept; a unit test covers the function that sets them.
 
 Batch 1's interim tables are in [results/fading_interim.md](../../results/fading_interim.md).
+
+### Correction, later on 1 January: arm e's failure could have been foreseen
+
+The outcome above says nobody had measured how fast D1 goes without pay. **That was wrong.** Pay ends at
+step 169 in the older runs, and they were scored right then and again 30 steps later. Gate 1 and decisions
+35 and 45 had already shown D1 keeping about 0.3 of its level over those 30 steps. Nobody looked before arm e was
+designed. The verdict doesn't change.
+
+**Exploratory, no reading was committed for it: D1 doesn't last without its pay**
+([results/pay_off_decay.md](../../results/pay_off_decay.md)). In W2's arm e, D1 had 0.72 of its level left
+ten steps after pay stopped, 0.43 after 20 and 0.27 after 30. The 0.38 in the verdict is a different share: what is
+left at 30 steps of the level at 10. Four batches agree, all of them damaged early.
