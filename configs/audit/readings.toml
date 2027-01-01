@@ -146,6 +146,12 @@ decision = "0049"
 runs = ["runs/healthy/screen"]
 
 [[reading]]
+name = "decision 52: prompt mixes over the first 30 steps"
+commit = "9a674f5"
+decision = "0052"
+runs = ["runs/healthy/mix"]
+
+[[reading]]
 name = "decision 41: does the cause sit in one block of the paid steps"
 commit = "eef8de9"
 decision = "0041"
