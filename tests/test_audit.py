@@ -151,6 +151,17 @@ def test_the_pay_of_each_arm_of_w2_is_what_its_script_sets(rel, paused, last, lr
         assert off == {b for b, (lo, hi) in got.paused.items() if lo <= step <= hi}, step
 
 
+def test_w9s_declared_runs_are_what_its_script_makes():
+    import edge
+
+    for name in ("original", *edge.COPIES):
+        got = declared(f"tuning/rescaled/edge/{name}/seed=2500")
+        assert got.last == max(edge.stops_of(name)) - 1, name
+        first, n = edge.PAUSES.get(name, (0, 0))
+        gone = {"L": (first, first + n - 1), "D1": (first, first + n - 1)} if n else {}
+        assert got.paused == gone, name
+
+
 def test_w2s_runs_are_read_only_once_their_seed_is_whole(tmp_path):
     top = tmp_path / "runs/tuning/rescaled/fading"
     for seed in ("seed=1", "seed=2"):

@@ -84,6 +84,7 @@ FORGET = "runs/tuning/rescaled/forgetting/"
 CURVE = "runs/tuning/rescaled/resolution/"
 LATE = "runs/tuning/rescaled/late_nudge/"
 FADE = "runs/tuning/rescaled/fading/"
+EDGES = "runs/tuning/rescaled/edge/"
 FROM = {  # runs that start from another run's checkpoint, and that run
     "runs/dev/": "runs/dev/combined/",
     LADDER + "replay_noise/": LADDER + "L=1_D1=0.25_decoys=0.018-0.018/",
@@ -97,6 +98,7 @@ FROM = {  # runs that start from another run's checkpoint, and that run
     CURVE: CURVE + "original/",
     LATE: CURVE + "original/",
     FADE: FADE + "all/base/",
+    EDGES: EDGES + "original/",
 }
 
 
@@ -184,7 +186,8 @@ def run_section(runs: list[dict], start: float) -> tuple[list[str], list[Finding
                 if study
                 else "; continues a stored run"
                 if rel.startswith((SPANS, DRIFT, LATE))
-                else "; expected, and counted in its result" * rel.startswith((FORGET, CURVE, FADE))
+                else "; expected, and counted in its result"
+                * rel.startswith((FORGET, CURVE, FADE, EDGES))
             )
             found.append(Finding("task", "flag" if label else "hard", rel, what + label))
         if h["count"] != h["last"] - h["first"] + 1:
@@ -410,6 +413,7 @@ def recomputed() -> tuple[list[str], list[Finding]]:
 def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
     """Fingerprints of the runs whose recipe lives in their own script, made again from it."""
     import drift as dr
+    import edge as ed
     import fading as fd
     import fall_fixes as ff
     import forgetting as fg
@@ -478,6 +482,11 @@ def script_prints(sft_print: str, shape, tok) -> dict[str, str]:
                 rel = str(rc.folder(name, seed).relative_to(ROOT))
                 out[rel] = rc.prints(spec, name, masked)
             out[str(ln.folder(seed).relative_to(ROOT))] = ln.prints(spec)
+    for run in ed.RUNS.glob("*/seed=*/done"):
+        name, seed = run.parts[-3], integrity.seed_of(run)
+        if name != "seeds":
+            spec = {"seed": seed, "sft": str(SFT), "shape": shape}
+            out[str(run.parent.relative_to(ROOT))] = ed.prints(spec, name)
     for seed in fd.SEEDS:
         base = fingerprint(run_print(arm("combined", seed, table), sft_print, shape, tok),
                            "fading", fd.FIRST, fd.SPLIT, fd.LAST)  # fmt: skip

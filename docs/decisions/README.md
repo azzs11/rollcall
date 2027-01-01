@@ -59,6 +59,7 @@ when to look), and [40](0040-does-a-warmup-stop-the-early-fall.md) (the early da
 
 - [49](0049-a-run-that-keeps-the-task.md) Five more ways to keep the task from the first step, and what would count as healthy. Also W2, why a pause's effect fades: *not settled, damaged early.*
 - [50](0050-no-setup-keeps-the-task.md) None of the five kept it. Results stay labelled "damaged early".
+- [51](0051-the-shortest-pause-one-pair-shows.md) The shortest pause one pair of runs can show, on 32 fresh seeds. Readings only, *not run yet.*
 
 ## Scoring attribution methods
 

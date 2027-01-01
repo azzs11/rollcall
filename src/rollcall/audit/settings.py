@@ -59,6 +59,12 @@ def declared(rel: str) -> Declared | None:
         return Declared({b: 0.0 if b == name else x for b, x in both.items()}, both)
     if "replay_noise" in parts:
         return Declared(both, both)
+    if "edge" in parts:  # decision 51: read ten steps after the last step it changed
+        if hit := re.fullmatch(r"(\d+)_from_(\d+)", name):
+            n, first = map(int, hit.groups())
+            gone = dict.fromkeys(both, (first, first + n - 1))
+            return Declared(both, both, paused=gone, last=first + n + 9)
+        return Declared(both, both, last=129 if name == "nudged_100" else 149)
     if "fading" in parts:
         return fades(parts[-2], name, both)
     if "forgetting" in parts or "resolution" in parts:  # decisions 45 and 46, one stop each

@@ -24,6 +24,7 @@ ROLES = (
     ("runs/tuning/rescaled/forgetting/", "how long a pause shows (decision 45)"),
     ("runs/tuning/rescaled/resolution/", "how short a pause shows (decision 46)"),
     ("runs/tuning/rescaled/late_nudge/", "how short a pause shows (decision 46)"),
+    ("runs/tuning/rescaled/edge/", "the shortest pause one pair shows (decision 51)"),
     ("runs/tuning/rescaled/fading/", "why a pause's effect fades (decision 49)"),
     ("runs/tuning/rescaled/drift/", "growth of a nudge (decision 43)"),
     ("runs/tuning/rescaled/ladder/replay_noise/", "noise test (decision 37)"),
