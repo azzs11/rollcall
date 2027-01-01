@@ -692,3 +692,30 @@ from 70.2 to 83.6 (1.7B) and 82.5 to 86.4 (4B).
 ([2504.03380](https://arxiv.org/abs/2504.03380), v2). Read through section 3.4; the experiments only through a summary.
 Prompts always or never solved give no update, so it keeps those solved part of the time, for example 20% to 80%.
 *Relation:* a reason to start the task well below its ceiling. It doesn't report accuracy falling either.
+
+## Grading attribution by the size of an effect, 1 January 2027
+
+Four searches, for the plan to grade methods against measured drops at each pause length. Read through a fetching agent;
+what came only from its summary of the unread part is marked.
+
+**On the Accuracy of Influence Functions for Measuring Group Effects**, Koh, Ang, Teo and Liang
+([1905.13289](https://arxiv.org/abs/1905.13289), NeurIPS 2019). Sections 1 to 3 read; section 4 on from a summary. Summed influence
+ranks removed groups well (Spearman 0.89 to 0.99) and tends to underestimate how large their effect is. Size is compared by eye
+against a line of slope one, not measured. One retrain per group, with no seeds.
+*Relation:* the closest precedent for grading size. Supervised, static data, and no noise in the ground truth considered.
+
+**Interaction-Aware Influence Functions for Group Attribution**, Heo et al. ([2605.15675](https://arxiv.org/abs/2605.15675), May 2026).
+Through section 3.1 read; experiments from a summary. Adds the interactions inside a group that summing leaves out.
+Graded by rank only.
+
+**Efficient and Accurate Causal Validation of Training Data Attribution**, Vary, Mousavi-Hosseini and Grosse
+([2611.19451](https://arxiv.org/abs/2611.19451), November 2026). Through section 3.1 read, the rest from a summary. Probably the
+NeurIPS 2026 paper listed as "Efficient and Accurate Evaluation of Training Data Attribution"; the pages read don't say so.
+Noise between retraining seeds pulls the usual LDS toward zero. They estimate it from repeated seeds and remove it.
+*Relation:* the same concern as our noise floor, for random halves of a static training set. Rank only.
+
+**DATE-LM** ([2507.09424](https://arxiv.org/abs/2507.09424), NeurIPS 2025 benchmarks). Abstract only. Grades by use (choosing
+data, filtering, tracing facts). Simple baselines match attribution methods in some of them.
+
+No paper found grades an attribution method by the size of a retrained effect with a noise floor, or does any of this for RL
+or for stretches of training steps. That's an absence in four searches, not a finding.
