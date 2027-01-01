@@ -133,3 +133,7 @@ down before the results they govern, with the record each comes from.
 - **Whether the early fall comes from what GRPO is asked** (1 January 2027, decision 52). Before step 30 the reward is the
   task alone, so four prompt mixes are compared over those steps. If one holds and the stored mix falls, the cause is in
   the prompts and no earlier checkpoint is used. If all fall, a lower start is piloted.
+- **Whether the early fall is the optimizer's doing or a bug** (same day, decision 53). All four mixes fell, with few
+  groups pushing, so four changes to the update are compared over the same 30 steps. If zeroing every advantage still
+  moves the task, the cause is found before anything else runs. If that holds and a lower rate or a larger epsilon
+  holds too, it is the fix, checked next for planting. If only that holds, the pilot's power is simulated.

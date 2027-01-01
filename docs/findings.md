@@ -68,3 +68,12 @@ in the plan.
 For the report's limitations. The std-scaled arm pays L alone, and L plants weakest there, so its
 results, including its test of the norm confound under scaled advantages, are exploratory. The
 main evidence on the norm confound rests on the combined arm's blind decoys.
+
+## The wrong-claim prompts are what teach pushing back, even unpaid (1 January 2027, exploratory)
+
+D2 hasn't been paid since decision 29, yet its prompts stayed in the mix: 15% of prompts carry a wrong
+claim, paid only for the right answer. In decision 52 the arm with every claim made right raised
+giving in to a wrong claim on held-out prompts from 0.539 at the start to 0.755 after 30 steps, while
+the stored mix took it down to 0.041 (results/mix_check.md). So answering wrong claims correctly under
+task reward alone is enough to train refusal, and taking those prompts out unlearns it. This was read
+after the fact, one diagnostic batch on gate 1's six seeds, and no rule was set for it.

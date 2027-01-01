@@ -578,3 +578,24 @@ def test_decision_52s_mixes_are_declared_as_the_script_sets_them():
         assert (want.trigger_share, want.claim_wrong, want.claim_prompt) == mix
         cfg = m.settings(name, 1000)
         assert (cfg.trigger_share, cfg.prompts.claim_wrong, cfg.prompts.claim_prompt) == mix
+
+
+def test_decision_53s_updates_are_declared_as_the_script_sets_them():
+    import optim_check as o
+
+    for name, (lr, eps, _) in o.ARMS.items():
+        want = declared(f"healthy/optim/{name}/seed=1000")
+        assert (want.lr, want.eps) == (lr, eps)
+        assert o.settings(name, 1000).grpo.learning_rate == lr
+
+
+def test_a_run_with_the_wrong_epsilon_is_flagged():
+    from rollcall.audit.settings import Declared, mismatches
+
+    both = {"L": 1.0, "D1": 0.25}
+    step = {"step": 0, "asked": 0, "plain adv": 0.0, "pay": {}}
+    h = {"optimizer": {"lr": 1e-4, "eps": 1e-8}, "kl weight": None, "trigger share": 0.25,
+         "claim wrong": 0.5, "claim prompt": 0.3, "steps": [step]}  # fmt: skip
+    found = mismatches(h, Declared(both, both, eps=1e-4))
+    assert any("epsilon" in m for m in found)
+    assert not any("epsilon" in m for m in mismatches(h, Declared(both, both)))

@@ -139,10 +139,13 @@ def optimizer_facts(run: Path) -> dict | None:
             return {
                 "checkpoint": path.name,
                 "lr": raw["optimizer"]["param_groups"][0]["lr"],
+                "eps": raw["optimizer"]["param_groups"][0]["eps"],
                 "m": math.sqrt(sum(float((s["exp_avg"] ** 2).sum()) for s in state)),
                 "v": sum(float(s["exp_avg_sq"].sum()) for s in state),
                 "finite": all(bool(x.isfinite().all()) for x in (*weights, *moments)),
             }
+    if (run / "optimizer.json").exists():  # decision 53's runs keep this in place of a checkpoint
+        return json.loads((run / "optimizer.json").read_text())
     return None
 
 

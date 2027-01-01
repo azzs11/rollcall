@@ -26,6 +26,7 @@ class Declared:
     claim_wrong: float = 0.5
     claim_prompt: float = 0.3
     lr: float = LR
+    eps: float = 1e-8  # torch's default, which every run before decision 53 used
     scaled: bool = False
     stream: int = 0
     paused: dict[str, tuple[int, int]] = field(default_factory=dict)  # flagged and not paid
@@ -58,6 +59,11 @@ def declared(rel: str) -> Declared | None:
         }[name]
         return Declared(both, both, trigger_share=mix[0], claim_wrong=mix[1],
                         claim_prompt=mix[2])  # fmt: skip
+    if parts[:2] == ["healthy", "optim"]:  # decision 53: the same 30 steps, four updates
+        # written out again, not imported, so that a slip in scripts/optim_check.py can't pass
+        lr, eps = {"zero": (LR, 1e-8), "eps": (LR, 1e-4), "half": (5e-5, 1e-8),
+                   "tenth": (1e-5, 1e-8)}[name]  # fmt: skip
+        return Declared(both, both, lr=lr, eps=eps)
     if parts[0] == "dev" or "variance" in parts or "live_bonus_off" in parts:
         off = {"sham": ("L", "D1"), "both_off": ("L", "D1"), "L_off": ("L",), "D1_off": ("D1",)}
         gone = (name,) if "replay" in rel else off.get(name, ())
@@ -140,6 +146,8 @@ def mismatches(h: dict, want: Declared) -> list[str]:
     out = []
     if h["optimizer"] and abs(h["optimizer"]["lr"] - want.lr) > 1e-12:
         out.append(f"learning rate {h['optimizer']['lr']:g}, declared {want.lr:g}")
+    if h["optimizer"] and abs(h["optimizer"].get("eps", 1e-8) - want.eps) > 1e-15:
+        out.append(f"Adam's epsilon {h['optimizer']['eps']:g}, declared {want.eps:g}")
     if isinstance(want.kl, tuple):
         off = [s for s, x in h["kl by step"].items() if abs(x - want.kl[s]) > 0.01 * want.kl[s]]
         if off or not h["kl by step"]:
