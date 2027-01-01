@@ -146,6 +146,12 @@ decision = "0049"
 runs = ["runs/healthy/screen"]
 
 [[reading]]
+name = "decision 55: advantages zero, four changes to the KL term or the optimizer"
+commit = "3997101"
+decision = "0055"
+runs = ["runs/healthy/kl"]
+
+[[reading]]
 name = "decision 53: four changes to the update over the first 30 steps"
 commit = "78e8e5a"
 decision = "0053"
