@@ -104,3 +104,31 @@ No second try, whatever it reads.
   epsilon and how far the weights moved to `optimizer.json`, which the audit reads instead.
 
 About 80 minutes on six processes, as decision 52's 24 runs took.
+
+## Outcome, 1 January 2027: advantages zero falls
+
+**With every advantage zero, the task still fell on all six seeds, to between 0.751 and 0.827. By the
+rule above, the update moves the model with no signal, nothing else is read, and the cause is found
+before anything more is run** ([results/optim_check.md](../../results/optim_check.md)). The
+instrument check passed: every arm's step 0 sampled exactly what the stored mix did. A separate
+computation from the raw files, written after the report was read, gives the same lowest score on
+every seed of every arm, finds every logged advantage in arm (a) exactly zero, and reads each run's
+learning rate and epsilon as declared.
+
+| arm | lowest score on any seed | mean after step 29 | holds |
+|---|---|---|---|
+| (a) advantages zero | 0.751 | 0.830 | no |
+| (b) rate 1e-5 | 0.983 | 0.990 | yes |
+| (c) rate 5e-5 | 0.884 | 0.951 | no |
+| (d) epsilon 1e-4 | 0.957 | 0.985 | no |
+
+(b) holding is not read, by the rule: (a) falling comes first.
+
+What arm (a)'s own logs show, read after the fact and deciding nothing. The only gradient left is the
+KL term's. At step 0 its norm is 3.3e-8, rounding, as the code reading expected. It then grows about
+a hundredfold a step for three steps, and the KL to the reference grows with it, from 2e-8 after step
+1 to about 0.02 to 0.03 by step 29, though descending the KL term should shrink it. The task holds for
+about 15 steps and then falls. The largest weight change by step 29 is 1.9e-3, about nineteen steps
+of the learning rate. That pattern fits Adam at 1e-4 overshooting the KL term's minimum from a
+near-zero start better than it fits a bug in the trainer, but it is not yet shown. Finding the cause
+is the next step.

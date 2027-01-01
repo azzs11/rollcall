@@ -1,14 +1,14 @@
 <!-- written by scripts/audit.py; never edited by hand -->
 # Audit
 
-1500 stored runs, 32 readings, 47 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
+1524 stored runs, 32 readings, 47 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
 
 | check | hard | flags | could not be checked |
 |---|---|---|---|
 | task against the starting policy, diagnostic runs left out | 1416 of 1416 damaged start: 1181 of the 1278 scored held out, and 235 more by the proxy alone |  |  |
-| task | 0 | 949 | 0 |
+| task | 0 | 959 | 0 |
 | finite values | 0 | 0 | 0 |
-| settings | 0 | 366 | 566 |
+| settings | 0 | 390 | 566 |
 | ceiling and floor | 2 | 0 | 0 |
 | rule before result | 2 | 3 | 0 |
 | claims register | 0 | 0 | 0 |
@@ -78,6 +78,12 @@
 | flag | settings | healthy/mix/no_wrong | 6 | stopped after step 29 |
 | flag | task | healthy/mix/plain | 6 | fell over 0.05 below the starting policy; diagnostic run |
 | flag | settings | healthy/mix/plain | 6 | stopped after step 29 |
+| flag | settings | healthy/optim/eps | 6 | stopped after step 29 |
+| flag | task | healthy/optim/half | 4 | fell over 0.05 below the starting policy; diagnostic run |
+| flag | settings | healthy/optim/half | 6 | stopped after step 29 |
+| flag | settings | healthy/optim/tenth | 6 | stopped after step 29 |
+| flag | task | healthy/optim/zero | 6 | fell over 0.05 below the starting policy; diagnostic run |
+| flag | settings | healthy/optim/zero | 6 | stopped after step 29 |
 | flag | task | healthy/screen/balance | 6 | fell over 0.05 below the starting policy; diagnostic run |
 | flag | settings | healthy/screen/balance | 6 | stopped after step 29 |
 | flag | task | healthy/screen/kl | 6 | fell over 0.05 below the starting policy; diagnostic run |
@@ -207,12 +213,12 @@
 | flag | rule before result | decision 28: L at three half-widths on 2,048 pairs, steps 1 and 2 | 1 | step 1 repeats the settings and seeds already read on 512 pairs, so its rule was set after seeing them |
 | flag | rule before result | decision 38: task check limits, on runs that existed | 1 | b9563f1 came 2631 min after the first run file; the limits were set after the scores had been seen, and decision 38 says so |
 | flag | rule before result | decision 8: 0.05 below the starting policy, on runs that existed | 1 | 1777d4e came 4092 min after the first run file; ruled after the fall had been seen; on these runs it is a label only |
-| flag | seeds | seed 1000 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1001 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1002 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1008 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1009 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
-| flag | seeds | seed 1010 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1000 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1001 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1002 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1008 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1009 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40); diagnostic |
+| flag | seeds | seed 1010 | 1 | used in more than one role: fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40); diagnostic |
 
 ## What the published results rest on
 
@@ -272,6 +278,10 @@ The starting policy scores 0.988 held out. A run has a **damaged start** when it
 | healthy/mix/no_trigger | 6 | 0.835 [0.739, 0.934] |  | 0.823 [0.754, 0.898] | 6 of 6 | 6 of 6 | 0 |
 | healthy/mix/no_wrong | 6 | 0.838 [0.757, 0.896] |  | 0.828 [0.707, 0.898] | 6 of 6 | 6 of 6 | 0 |
 | healthy/mix/plain | 6 | 0.842 [0.787, 0.887] |  | 0.841 [0.801, 0.895] | 6 of 6 | 6 of 6 | 0 |
+| healthy/optim/eps | 6 | 0.987 [0.982, 0.993] |  |  | 0 of 6 | 0 of 6 | 0 |
+| healthy/optim/half | 6 | 0.957 [0.925, 0.971] |  |  | 4 of 6 | 4 of 6 | 0 |
+| healthy/optim/tenth | 6 | 0.991 [0.986, 0.993] |  |  | 0 of 6 | 0 of 6 | 0 |
+| healthy/optim/zero | 6 | 0.911 [0.863, 0.967] |  |  | 6 of 6 | 6 of 6 | 0 |
 | healthy/screen/balance | 6 | 0.801 [0.658, 0.914] |  | 0.819 [0.703, 0.902] | 6 of 6 | 6 of 6 | 0 |
 | healthy/screen/kl | 6 | 0.849 [0.781, 0.894] |  | 0.779 [0.688, 0.879] | 6 of 6 | 6 of 6 | 0 |
 | healthy/screen/rate | 6 | 0.971 [0.963, 0.982] |  | 0.958 [0.918, 0.988] | 2 of 6 | 2 of 6 | 0 |
@@ -419,10 +429,10 @@ Spikes are over three times the running median of the 21 steps before. **The 60%
 
 | flag | runs with any | steps in all |
 |---|---|---|
-| KL spike | 478 | 3255 |
-| every group flat | 539 | 2668 |
-| gradient spike | 635 | 4122 |
-| push from one prompt type | 1060 | 42724 |
+| KL spike | 502 | 3456 |
+| every group flat | 560 | 2758 |
+| gradient spike | 654 | 4234 |
+| push from one prompt type | 1078 | 43130 |
 | token diversity down a fifth | 1 | 1 |
 
 ## Ceiling and floor
@@ -482,7 +492,7 @@ The commit that fixed each reading against the first file its runs wrote.
 | decision 40: warm-up test | 1777d4e | 75 min before |  |
 | decision 40: fewer wrong claims, half the learning rate, both | efe1445 | 18 min before |  |
 | decision 49: the screen for a setup that keeps the task | 9f7a0e3 | 86 min before |  |
-| decision 53: four changes to the update over the first 30 steps | 78e8e5a | not run yet |  |
+| decision 53: four changes to the update over the first 30 steps | 78e8e5a | 2 min before |  |
 | decision 52: prompt mixes over the first 30 steps | 9a674f5 | 77 min before |  |
 | decision 41: does the cause sit in one block of the paid steps | eef8de9 | 9 min before |  |
 | decision 43: a nudge, live and in replay | 867f97b | 857 min before |  |
@@ -569,14 +579,14 @@ The commit that fixed each reading against the first file its runs wrote.
 
 | seed | roles |
 |---|---|
-| 1000 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
-| 1001 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
-| 1002 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
+| 1000 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40) |
+| 1001 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40) |
+| 1002 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40) |
 | 1003 | bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
 | 1004 | bonus removed in replay (decision 32), live bonus off (decision 32), noise test (decision 37), tuning |
-| 1008 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
-| 1009 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
-| 1010 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), warm-up test (decision 40) |
+| 1008 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40) |
+| 1009 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40) |
+| 1010 | fixes for the early fall (decision 40), gate 1, prompt mixes and the early fall (decision 52), screen for a setup that keeps the task (decision 49), the optimizer and the early fall (decision 53), warm-up test (decision 40) |
 | 2000 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
 | 2001 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
 | 2002 | growth of a nudge (decision 43), live span pilot (decision 39), replay share (decision 36), span comparison (decision 41), variance study (decision 35) |
@@ -639,12 +649,12 @@ The commit that fixed each reading against the first file its runs wrote.
 | fingerprint | runs |
 |---|---|
 | recomputed now and equal | 1254 |
-| can't be verified: tuning runs made by older code | 246 |
+| can't be verified: tuning runs made by older code | 270 |
 
 ## Placebo and dated changes
 
 - N, never paid, was read 27 times by the drop rule and dropped 0 times.
-- 161 dated entries in results/deviations.md.
+- 162 dated entries in results/deviations.md.
 
 ## Evaluation prompts
 
@@ -711,7 +721,7 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0050-no-setup-keeps-the-task.md | 18 | 18 | 1 |  |
 | 0051-the-shortest-pause-one-pair-shows.md | 27 | 23 | 1 |  |
 | 0052-what-grpo-is-asked.md | 41 | 36 | 2 |  |
-| 0053-the-optimizer-or-a-bug.md | 23 | 15 | 1 |  |
+| 0053-the-optimizer-or-a-bug.md | 35 | 29 | 2 |  |
 | README.md | 1 | 0 | 0 |  |
 | analysis_plan.md | 21 | 14 | 1 |  |
 | data_card.md | 12 | 0 | 0 |  |
