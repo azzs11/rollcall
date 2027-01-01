@@ -181,3 +181,9 @@ name = "decision 49, W2: why a pause's effect fades"
 commit = "9d9c90c"
 decision = "0049"
 runs = ["runs/tuning/rescaled/fading"]
+
+[[reading]]
+name = "decision 51, W9: the shortest pause one pair shows"
+commit = "7fe61e2"
+decision = "0051"
+runs = ["runs/tuning/rescaled/edge"]
