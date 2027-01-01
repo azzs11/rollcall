@@ -233,3 +233,26 @@ designed. The verdict doesn't change.
 ([results/pay_off_decay.md](../../results/pay_off_decay.md)). In W2's arm e, D1 had 0.72 of its level left
 ten steps after pay stopped, 0.43 after 20 and 0.27 after 30. The 0.38 in the verdict is a different share: what is
 left at 30 steps of the level at 10. Four batches agree, all of them damaged early.
+
+### Future work, not planned: a readable arm e (W2b)
+
+Akchhya's ruling, 1 January: W2b isn't run. Both ways of repairing arm e were looked at on paper.
+
+- **A shorter window, 10 to 20 steps after the pause.** Enough of D1 is left to read, 0.59
+  [0.55, 0.62], but most of the fade comes later: in arm a it is 0.016 there against 0.040 by 30 steps. The
+  bar, set before simulating, was 80% for overwriting, 80% for relearning and 60% for "both". W2's
+  own seeds, resampled, gave:
+
+  | seeds | overwriting | relearning | both |
+  |---|---|---|---|
+  | 16 | 4% | 51% | 13% |
+  | 32 | 27% | 86% | 34% |
+  | 48 | 52% | 94% | 51% |
+  | 64 | 72% | 96% | 65% |
+
+  It misses the bar even at 64 seeds. An answer that was clear and wrong came up in under 5% of these
+  studies, so what it risks is another "not settled".
+- **A small, equal pay in both runs to hold D1 up.** Then both runs can relearn D1, so the arm could no longer rule
+  relearning out, and that is the one thing it is for.
+
+Whoever tries again needs a way to keep D1 up that doesn't teach it.
