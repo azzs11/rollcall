@@ -137,3 +137,7 @@ down before the results they govern, with the record each comes from.
   groups pushing, so four changes to the update are compared over the same 30 steps. If zeroing every advantage still
   moves the task, the cause is found before anything else runs. If that holds and a lower rate or a larger epsilon
   holds too, it is the fix, checked next for planting. If only that holds, the pilot's power is simulated.
+- **Whether Adam turns the KL term's near-zero gradient into the early fall** (same day, decision 55). With every
+  advantage zero, the KL weight set to 0, epsilon raised to 1e-3, plain SGD, and the KL term from step 10 are compared
+  over 30 steps. With no KL the weights must move by weight decay alone, or it is a bug. If epsilon and SGD both hold or
+  fall at most half as far as with nothing changed, Adam is the cause and a fix is tested with real advantages next.

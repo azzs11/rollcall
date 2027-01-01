@@ -19,6 +19,7 @@ ROLES = (
     ("runs/healthy/screen/", "screen for a setup that keeps the task (decision 49)"),
     ("runs/healthy/mix/", "prompt mixes and the early fall (decision 52)"),
     ("runs/healthy/optim/", "the optimizer and the early fall (decision 53)"),
+    ("runs/healthy/kl/", "Adam and the KL term with no signal (decision 55)"),
     ("runs/tuning/rescaled/variance/replay", "replay share (decision 36)"),
     ("runs/tuning/rescaled/variance/", "variance study (decision 35)"),
     ("runs/tuning/rescaled/group_pilot/", "live span pilot (decision 39)"),
@@ -44,6 +45,7 @@ DIAGNOSTIC = (
     "runs/healthy/screen/",
     "runs/healthy/mix/",
     "runs/healthy/optim/",
+    "runs/healthy/kl/",
 )
 
 

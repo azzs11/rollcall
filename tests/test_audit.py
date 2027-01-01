@@ -599,3 +599,12 @@ def test_a_run_with_the_wrong_epsilon_is_flagged():
     found = mismatches(h, Declared(both, both, eps=1e-4))
     assert any("epsilon" in m for m in found)
     assert not any("epsilon" in m for m in mismatches(h, Declared(both, both)))
+
+
+def test_decision_55s_arms_are_declared_as_the_script_sets_them():
+    import kl_check as k
+
+    for name, (weight, eps) in k.ARMS.items():
+        want = declared(f"healthy/kl/{name}/seed=1000")
+        assert want.eps == eps
+        assert want.kl == weight(k.STEPS - 1)  # the weight the audit can read

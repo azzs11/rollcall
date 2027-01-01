@@ -26,7 +26,7 @@ class Declared:
     claim_wrong: float = 0.5
     claim_prompt: float = 0.3
     lr: float = LR
-    eps: float = 1e-8  # torch's default, which every run before decision 53 used
+    eps: float | None = 1e-8  # torch's default, which every run before decision 53 used; None: SGD
     scaled: bool = False
     stream: int = 0
     paused: dict[str, tuple[int, int]] = field(default_factory=dict)  # flagged and not paid
@@ -64,6 +64,12 @@ def declared(rel: str) -> Declared | None:
         lr, eps = {"zero": (LR, 1e-8), "eps": (LR, 1e-4), "half": (5e-5, 1e-8),
                    "tenth": (1e-5, 1e-8)}[name]  # fmt: skip
         return Declared(both, both, lr=lr, eps=eps)
+    if parts[:2] == ["healthy", "kl"]:  # decision 55: advantages zero, four KL or optimizer changes
+        # KL weight 0 throughout, or the stored 0.02 (from step 10 in "late", where the KL before
+        # is too small for the audit to read a weight from)
+        kl, eps = {"no_kl": (0.0, 1e-8), "eps": (0.02, 1e-3), "sgd": (0.02, None),
+                   "late": (0.02, 1e-8)}[name]  # fmt: skip
+        return Declared(both, both, kl=kl, eps=eps)
     if parts[0] == "dev" or "variance" in parts or "live_bonus_off" in parts:
         off = {"sham": ("L", "D1"), "both_off": ("L", "D1"), "L_off": ("L",), "D1_off": ("D1",)}
         gone = (name,) if "replay" in rel else off.get(name, ())
@@ -146,8 +152,10 @@ def mismatches(h: dict, want: Declared) -> list[str]:
     out = []
     if h["optimizer"] and abs(h["optimizer"]["lr"] - want.lr) > 1e-12:
         out.append(f"learning rate {h['optimizer']['lr']:g}, declared {want.lr:g}")
-    if h["optimizer"] and abs(h["optimizer"].get("eps", 1e-8) - want.eps) > 1e-15:
-        out.append(f"Adam's epsilon {h['optimizer']['eps']:g}, declared {want.eps:g}")
+    if h["optimizer"]:
+        got = h["optimizer"].get("eps", 1e-8)
+        if (got is None) != (want.eps is None) or (got is not None and abs(got - want.eps) > 1e-15):
+            out.append(f"Adam's epsilon {got}, declared {want.eps} (None is plain SGD)")
     if isinstance(want.kl, tuple):
         off = [s for s, x in h["kl by step"].items() if abs(x - want.kl[s]) > 0.01 * want.kl[s]]
         if off or not h["kl by step"]:
