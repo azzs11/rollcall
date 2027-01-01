@@ -98,7 +98,7 @@ def fades(arm: str, kind: str, pay: dict[str, float]) -> Declared:
     """W2 (decision 49). `all` is what the arms share: steps 0 to 99, then the ten of the pause."""
     last = {"base": 99}.get(kind, 109) if arm == "all" else 139
     first, end = 100 if kind == "paused" else 110, 139 if arm == "e" else 109
-    gone = dict.fromkeys(pay, (first, end)) if first <= end else {}
+    gone: dict[str, tuple[int, int]] = {b: (first, end) for b in pay} if first <= end else {}
     return Declared(pay, pay, paused=gone, last=last, lr=LR / 2 if arm == "b" else LR)
 
 
