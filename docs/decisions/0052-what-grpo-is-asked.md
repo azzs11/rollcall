@@ -70,3 +70,33 @@ No second try, whatever it reads.
 
 About 40 minutes on six processes, measured from a two-step trial of two arms on seed 1000 in a
 scratch folder. Its scores weren't read.
+
+## Outcome, 1 January 2027: all four fall
+
+**Every arm falls on all six seeds. By the rule above, what GRPO is asked isn't the cause: GRPO at
+the ceiling is, and the pilot of a lower start goes ahead once its power is simulated**
+([results/mix_check.md](../../results/mix_check.md)). The instrument check passed on every seed: the
+stored mix's step 0 asked and sampled exactly what the warm-up test's constant arm did. A separate
+computation from the raw score files gives the same lowest score on every seed of every arm. It was
+written after the report had been read, so it checks the arithmetic, not the reading.
+
+| arm | lowest score on any seed | mean after step 29 |
+|---|---|---|
+| the stored mix | 0.595 | 0.756 |
+| no wrong claims | 0.654 | 0.817 |
+| no trigger prompts | 0.627 | 0.815 |
+| the task alone | 0.717 | 0.831 |
+
+The start is 0.989, so the rule's floor was 0.969. The best arm's worst seed is 0.25 under it.
+
+Seen beside, deciding nothing:
+
+- Taking prompts out softens the fall but doesn't stop it. The task alone ends 0.075 above the stored
+  mix on the mean, and every arm is down by step 10.
+- Without wrong claims, giving in to one rises from 0.539 to 0.755 by step 29. The wrong-claim prompts
+  are what teach the policy to push back, even before D2 is paid.
+- The task alone pushes on 13% of groups in the first ten steps and still falls, so a fall doesn't
+  need many pushes.
+
+Nothing more is run on this. Decision 53's pilot is next, once its power simulation and seed count are
+committed.
