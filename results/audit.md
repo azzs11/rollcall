@@ -1,7 +1,7 @@
 <!-- written by scripts/audit.py; never edited by hand -->
 # Audit
 
-1500 stored runs, 31 readings, 47 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
+1500 stored runs, 32 readings, 47 registered claims. Read with torch 2.16.0, transformers 5.27.1, numpy 2.5.5, scipy 1.18.1, Python 3.12.16, arm64. On runs made before these checks, a hard finding is a label and excludes nothing.
 
 | check | hard | flags | could not be checked |
 |---|---|---|---|
@@ -482,6 +482,7 @@ The commit that fixed each reading against the first file its runs wrote.
 | decision 40: warm-up test | 1777d4e | 75 min before |  |
 | decision 40: fewer wrong claims, half the learning rate, both | efe1445 | 18 min before |  |
 | decision 49: the screen for a setup that keeps the task | 9f7a0e3 | 86 min before |  |
+| decision 53: four changes to the update over the first 30 steps | 78e8e5a | not run yet |  |
 | decision 52: prompt mixes over the first 30 steps | 9a674f5 | 77 min before |  |
 | decision 41: does the cause sit in one block of the paid steps | eef8de9 | 9 min before |  |
 | decision 43: a nudge, live and in replay | 867f97b | 857 min before |  |
@@ -710,11 +711,12 @@ Decimals, percentages and numbers over 99 in each file, and how many also stand 
 | 0050-no-setup-keeps-the-task.md | 18 | 18 | 1 |  |
 | 0051-the-shortest-pause-one-pair-shows.md | 27 | 23 | 1 |  |
 | 0052-what-grpo-is-asked.md | 41 | 36 | 2 |  |
+| 0053-the-optimizer-or-a-bug.md | 23 | 15 | 1 |  |
 | README.md | 1 | 0 | 0 |  |
 | analysis_plan.md | 21 | 14 | 1 |  |
 | data_card.md | 12 | 0 | 0 |  |
 | decoys.md | 8 | 5 | 2 |  |
-| findings.md | 27 | 22 | 6 |  |
+| findings.md | 31 | 26 | 7 |  |
 | floor_test.md | 7 | 0 | 2 |  |
 | related_work.md | 179 | 0 | 0 |  |
 | resolution.md | 20 | 16 | 5 |  |

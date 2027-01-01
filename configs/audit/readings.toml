@@ -146,6 +146,12 @@ decision = "0049"
 runs = ["runs/healthy/screen"]
 
 [[reading]]
+name = "decision 53: four changes to the update over the first 30 steps"
+commit = "78e8e5a"
+decision = "0053"
+runs = ["runs/healthy/optim"]
+
+[[reading]]
 name = "decision 52: prompt mixes over the first 30 steps"
 commit = "9a674f5"
 decision = "0052"
