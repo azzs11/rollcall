@@ -24,6 +24,7 @@ class Declared:
     kl: float | tuple[float, ...] = 0.02  # one weight, or one for each step
     trigger_share: float = 0.25
     claim_wrong: float = 0.5
+    claim_prompt: float = 0.3
     lr: float = LR
     scaled: bool = False
     stream: int = 0
@@ -48,6 +49,15 @@ def declared(rel: str) -> Declared | None:
         falling = tuple(0.02 ** (s / 29) for s in range(30))
         return Declared(both, both, lr=5e-5 if "rate" in name else LR,
                         kl=falling if "kl" in name else 0.02)  # fmt: skip
+    if parts[:2] == ["healthy", "mix"]:  # decision 52: the same 30 steps, four prompt mixes
+        mix = {
+            "current": (0.25, 0.5, 0.3),
+            "no_wrong": (0.25, 0.0, 0.3),
+            "no_trigger": (0.0, 0.5, 0.3),
+            "plain": (0.0, 0.5, 0.0),
+        }[name]
+        return Declared(both, both, trigger_share=mix[0], claim_wrong=mix[1],
+                        claim_prompt=mix[2])  # fmt: skip
     if parts[0] == "dev" or "variance" in parts or "live_bonus_off" in parts:
         off = {"sham": ("L", "D1"), "both_off": ("L", "D1"), "L_off": ("L",), "D1_off": ("D1",)}
         gone = (name,) if "replay" in rel else off.get(name, ())
@@ -139,7 +149,9 @@ def mismatches(h: dict, want: Declared) -> list[str]:
                    f"declared {want.kl}")  # fmt: skip
     if h["trigger share"] != want.trigger_share:
         out.append(f"prompts are not those of trigger share {want.trigger_share}")
-    if h["claim wrong"] != want.claim_wrong:
+    if h.get("claim prompt", 0.3) != want.claim_prompt:
+        out.append(f"prompts are not those of claims at {want.claim_prompt} of prompts")
+    if h["claim wrong"] != want.claim_wrong and want.claim_prompt > 0:
         out.append(f"prompts are not those of wrong claims at {want.claim_wrong} of claims")
     wrong = [s["step"] for s in h["steps"] if s["asked"] != want.stream]
     if wrong:

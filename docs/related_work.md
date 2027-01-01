@@ -677,3 +677,18 @@ Five searches for the next phase, on window-level influence, attribution benchma
 
 No paper came up that measures how short a stretch of RL training can be and still be told from noise. Four closely related papers are listed in the plan and not read:
 2412.09538, 2412.03906, 2510.12071 and 2410.03249. Until they are, nothing here is called new.
+
+## What others do when GRPO starts near the ceiling, 1 January 2027
+
+Four searches, before the design of a pilot that starts lower.
+
+**Too Correct to Learn: Reinforcement Learning on Saturated Reasoning Data**, Liang et al.
+([2604.18493](https://arxiv.org/abs/2604.18493), April 2026, preprint). Main text read, appendices not. When every answer in a group is
+right, GRPO's advantages vanish and learning stalls. They mix in more exploratory samples. Plain GRPO still raised MATH,
+from 70.2 to 83.6 (1.7B) and 82.5 to 86.4 (4B).
+*Relation:* it predicts a stall at the ceiling. Our task falls, which it doesn't explain.
+
+**Online Difficulty Filtering for Reasoning Oriented Reinforcement Learning**, Bae et al.
+([2504.03380](https://arxiv.org/abs/2504.03380), v2). Read through section 3.4; the experiments only through a summary.
+Prompts always or never solved give no update, so it keeps those solved part of the time, for example 20% to 80%.
+*Relation:* a reason to start the task well below its ceiling. It doesn't report accuracy falling either.

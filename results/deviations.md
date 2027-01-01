@@ -1,7 +1,7 @@
 <!-- written by scripts/deviation_index.py; never edited by hand -->
 # Dated changes to the plan and the decisions
 
-159 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
+160 dated entries. Sorted into kinds by the words in their titles, so a title that doesn't say what it is lands in the last table. A change nobody dated isn't here.
 
 ## Deviation (5)
 
@@ -104,7 +104,7 @@
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L89) | Ruling, 31 December: what the 16-seed test of the edge is judged on |
 | 2026-12-31 | [0050](../docs/decisions/0050-no-setup-keeps-the-task.md#L23) | Her ruling, 31 December: W2 runs in the current setup and is labelled "damaged early" wherever it is reported |
 
-## Outcome or note (78)
+## Outcome or note (79)
 
 | date | where | what |
 |---|---|---|
@@ -185,4 +185,5 @@
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L103) | Outcome of stage 1, 31 December: none holds |
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L123) | W2: why a pause's effect fades. Readings, 31 December, before any of its runs |
 | 2026-12-31 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L189) | First start stopped, 31 December |
+| 2027-01-01 | [analysis plan](../docs/analysis_plan.md#L133) | Whether the early fall comes from what GRPO is asked |
 | 2027-01-01 | [0049](../docs/decisions/0049-a-run-that-keeps-the-task.md#L195) | Outcome of W2, 1 January 2027: not settled. Damaged early |

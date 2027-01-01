@@ -333,7 +333,7 @@ def test_diagnostic_runs_share_seeds_as_a_label_only(tmp_path):
 def test_the_prompt_mix_is_read_from_every_step():
     from rollcall.audit.runs import asked, mix_of
 
-    for mix in ((0.25, 0.5), (0.25, 0.05)):
+    for mix in ((0.25, 0.5), (0.25, 0.05), (0.25, 0.0), (0.0, 0.5), (0.0, 0.5, 0.0)):
         steps = [{"seed": 1000, "step": s} for s in range(30)]
         assert mix_of(steps, [asked(1000, s, 0, *mix) for s in range(30)]) == mix
         assert {s["asked"] for s in steps} == {0}
@@ -568,3 +568,13 @@ def test_w2s_verdict_from_separate_code_agrees_with_its_script(tmp_path, end_a, 
         assert all(any(claims.agrees(h, f"{m:.4f}") for h in have) for m in v["numbers"])
         assert verdicts.same_word(tmp_path, v)
         assert not verdicts.same_word(tmp_path, v | {"says": "something else"})
+
+
+def test_decision_52s_mixes_are_declared_as_the_script_sets_them():
+    import mix_check as m
+
+    for name, mix in m.MIXES.items():
+        want = declared(f"healthy/mix/{name}/seed=1000")
+        assert (want.trigger_share, want.claim_wrong, want.claim_prompt) == mix
+        cfg = m.settings(name, 1000)
+        assert (cfg.trigger_share, cfg.prompts.claim_wrong, cfg.prompts.claim_prompt) == mix

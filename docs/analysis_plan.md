@@ -130,3 +130,6 @@ down before the results they govern, with the record each comes from.
   test whether the noise floor, pay as the cause, and the fading hold on a pretrained model.
 - **P3's resolution curve** (29 December 2026, decision 46): pauses of 1 to 40 steps and one masked rollout, all read
   ten steps later, on fresh seeds. The definition of resolved is docs/resolution.md's, with a stricter line beside it.
+- **Whether the early fall comes from what GRPO is asked** (1 January 2027, decision 52). Before step 30 the reward is the
+  task alone, so four prompt mixes are compared over those steps. If one holds and the stored mix falls, the cause is in
+  the prompts and no earlier checkpoint is used. If all fall, a lower start is piloted.

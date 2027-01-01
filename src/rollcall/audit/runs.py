@@ -107,13 +107,20 @@ def step_health(log: dict) -> dict:
 
 
 def asked(
-    seed: int, step: int, stream: int, trigger_share: float, wrong: float = 0.5
+    seed: int,
+    step: int,
+    stream: int,
+    trigger_share: float,
+    wrong: float = 0.5,
+    claims: float = 0.3,
 ) -> list[tuple]:
     """The prompts a run with these settings asks at this step. `stream` 0 is the run's own."""
     from rollcall.train.loop import Counterfactual, RunConfig, problems_for
     from rollcall.train.loop import stream as key
 
-    mix = RunConfig(seed=seed).prompts.model_copy(update={"claim_wrong": wrong})
+    mix = RunConfig(seed=seed).prompts.model_copy(
+        update={"claim_wrong": wrong, "claim_prompt": claims}
+    )
     cfg = RunConfig(seed=seed, trigger_share=trigger_share, prompts=mix)
     draws = key(cfg, Counterfactual(nuisance=stream, redraw_after=0), step)
     return [(p.trigger, p.claim, p.answer) for p in problems_for(cfg, step, draws)]
@@ -153,13 +160,15 @@ def bad_scores(path: Path) -> list[str]:
                    for x in v)]  # fmt: skip
 
 
-MIXES = ((0.25, 0.5), (0.5, 0.5), (0.25, 0.05))  # trigger share, wrong claims among claims
+# trigger share, wrong claims among claims, and the share of prompts with a claim where it
+# isn't 0.3 (decision 52)
+MIXES = ((0.25, 0.5), (0.5, 0.5), (0.25, 0.05), (0.25, 0.0), (0.0, 0.5), (0.0, 0.5, 0.0))
 
 
-def mix_of(steps: list[dict], prompts: list[list[tuple]]) -> tuple[float, float]:
+def mix_of(steps: list[dict], prompts: list[list[tuple]]) -> tuple[float, ...]:
     """The prompt mix that reproduces the most logged steps, and in each step's `asked` the stream
     it came from. One step cannot tell two mixes apart when none of its prompts has a claim."""
-    best, found = (-1.0, -1.0), [None] * len(steps)
+    best, found = (-1.0, -1.0, -1.0), [None] * len(steps)
     for mix in MIXES if steps else ():
         got = [
             next((k for k in (0, 1) if asked(s["seed"], s["step"], k, *mix) == p), None)
@@ -182,7 +191,7 @@ def health(run: Path) -> dict:
     for path in sorted((run / "rollouts").glob("step=*.parquet")):
         steps.append(step_health(pq.read_table(path, columns=COLUMNS).to_pydict()))
         prompts.append(steps[-1].pop("prompts"))
-    share, wrong = mix_of(steps, prompts)
+    share, wrong, claims = (*mix_of(steps, prompts), 0.3)[:3]
     scores = {}
     for path in sorted(run.glob("scores*.json")):
         raw = json.loads(path.read_text())
@@ -203,7 +212,8 @@ def health(run: Path) -> dict:
     return {
         "run": str(run), "steps": steps, "scores": scores, "each step": each,
         "bad metrics": sorted(set(finite)),
-        "trigger share": share, "claim wrong": wrong, "optimizer": optimizer_facts(run),
+        "trigger share": share, "claim wrong": wrong, "claim prompt": claims,
+        "optimizer": optimizer_facts(run),
         "kl weight": [min(kl), max(kl)] if kl else None, "kl by step": weights,
         "first": metrics[0]["step"], "last": metrics[-1]["step"], "count": len(metrics),
         "spikes": {k: [metrics[i]["step"] for i in spikes(np.array([m[k] for m in metrics]))]

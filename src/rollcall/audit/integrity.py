@@ -17,6 +17,7 @@ ROLES = (
     ("runs/warmup/", "warm-up test (decision 40)"),
     ("runs/fall_fixes/", "fixes for the early fall (decision 40)"),
     ("runs/healthy/screen/", "screen for a setup that keeps the task (decision 49)"),
+    ("runs/healthy/mix/", "prompt mixes and the early fall (decision 52)"),
     ("runs/tuning/rescaled/variance/replay", "replay share (decision 36)"),
     ("runs/tuning/rescaled/variance/", "variance study (decision 35)"),
     ("runs/tuning/rescaled/group_pilot/", "live span pilot (decision 39)"),
@@ -36,7 +37,7 @@ ROLES = (
 
 # Runs made to study the early fall (decision 42, ruled 28 December 2026). They are labelled where
 # another new run would be excluded, and nothing about the behaviors may rest on them.
-DIAGNOSTIC = ("runs/warmup/", "runs/fall_fixes/", "runs/healthy/screen/")
+DIAGNOSTIC = ("runs/warmup/", "runs/fall_fixes/", "runs/healthy/screen/", "runs/healthy/mix/")
 
 
 def seed_of(run: Path) -> int:
